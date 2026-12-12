@@ -2,3 +2,7 @@
 *.log
 clab-*/
 screenshots/
+images/
+engines/netbox/env/
+engines/netbox/gen-secrets.sh
+engines/oxidized/.rendered/

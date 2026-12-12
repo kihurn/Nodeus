@@ -1,0 +1,126 @@
+# Based on netbox-community/netbox-docker docker-compose.yml (images unmodified).
+# Secrets come from ../../.env via ./dc.sh (--env-file ../../.env)
+name: netbox
+
+x-netbox-env: &netbox-env
+  TZ: Asia/Kuala_Lumpur
+  CORS_ORIGIN_ALLOW_ALL: "True"
+  DB_HOST: postgres
+  DB_NAME: netbox
+  DB_USER: netbox
+  DB_PASSWORD: ${NETBOX_DB_PASSWORD:?}
+  REDIS_HOST: redis
+  REDIS_DATABASE: "0"
+  REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?}
+  REDIS_SSL: "false"
+  REDIS_CACHE_HOST: redis-cache
+  REDIS_CACHE_DATABASE: "1"
+  REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?}
+  REDIS_CACHE_SSL: "false"
+  SECRET_KEY: ${NETBOX_SECRET_KEY:?}
+  API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER_1:?}
+  SKIP_SUPERUSER: "false"
+  SUPERUSER_NAME: admin
+  SUPERUSER_EMAIL: admin@example.com
+  SUPERUSER_PASSWORD: ${NETBOX_SUPERUSER_PASSWORD:?}
+  SUPERUSER_API_TOKEN: ${NETBOX_SUPERUSER_API_TOKEN:?}
+  SUPERUSER_API_KEY: ${NETBOX_SUPERUSER_API_KEY:?}
+  TIME_ZONE: Asia/Kuala_Lumpur
+  GRAPHQL_ENABLED: "false"
+  WEBHOOKS_ENABLED: "false"
+  METRICS_ENABLED: "false"
+  RELEASE_CHECK_URL: ""
+  MEDIA_ROOT: /opt/netbox/netbox/media
+  EMAIL_FROM: netbox@localhost
+  EMAIL_SERVER: localhost
+  EMAIL_PORT: "25"
+  EMAIL_TIMEOUT: "5"
+  EMAIL_USE_SSL: "false"
+  EMAIL_USE_TLS: "false"
+
+x-netbox-volumes: &netbox-volumes
+  - netbox-media-files:/opt/netbox/netbox/media:rw
+  - netbox-reports-files:/opt/netbox/netbox/reports:rw
+  - netbox-scripts-files:/opt/netbox/netbox/scripts:rw
+
+services:
+  netbox:
+    image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7-5.1.2}
+    depends_on: [postgres, redis, redis-cache]
+    environment: *netbox-env
+    user: "netbox:root"
+    ports:
+      - "127.0.0.1:8001:8080"
+    networks:
+      default: {}
+      clab:
+        ipv4_address: 172.20.20.50
+    healthcheck:
+      test: /opt/netbox/health.sh
+      start_period: 90s
+      timeout: 3s
+      interval: 15s
+    volumes: *netbox-volumes
+  netbox-worker:
+    image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7-5.1.2}
+    depends_on:
+      netbox:
+        condition: service_healthy
+    environment: *netbox-env
+    user: "netbox:root"
+    command: [/opt/netbox/venv/bin/python, /opt/netbox/netbox/manage.py, rqworker]
+    healthcheck:
+      test: ps -aux | grep -v grep | grep -q rqworker || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+    volumes: *netbox-volumes
+
+  postgres:
+    image: docker.io/postgres:18-alpine
+    environment:
+      POSTGRES_DB: netbox
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:?}
+    healthcheck:
+      test: pg_isready -q -t 2 -d $$POSTGRES_DB -U $$POSTGRES_USER
+      start_period: 20s
+      timeout: 30s
+      interval: 10s
+      retries: 5
+    volumes:
+      - netbox-postgres:/var/lib/postgresql
+
+  redis:
+    image: docker.io/valkey/valkey:9.1-alpine
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?}
+    command: [sh, -c, "valkey-server --appendonly yes --requirepass $$REDIS_PASSWORD"]
+    healthcheck: &redis-healthcheck
+      test: '[ $$(valkey-cli --pass "$${REDIS_PASSWORD}" ping) = ''PONG'' ]'
+      start_period: 5s
+      timeout: 3s
+      interval: 1s
+      retries: 5
+    volumes:
+      - netbox-redis-data:/data
+  redis-cache:
+    image: docker.io/valkey/valkey:9.1-alpine
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?}
+    command: [sh, -c, "valkey-server --requirepass $$REDIS_PASSWORD"]
+    healthcheck: *redis-healthcheck
+    volumes:
+      - netbox-redis-cache-data:/data
+
+networks:
+  clab:
+    external: true
+
+volumes:
+  netbox-media-files:
+  netbox-postgres:
+  netbox-redis-cache-data:
+  netbox-redis-data:
+  netbox-reports-files:
+  netbox-scripts-files:

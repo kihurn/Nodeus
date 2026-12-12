@@ -10,14 +10,19 @@ sh lab/verify.sh
 
 sh engines/netdisco/dc.sh up -d
 (cd engines/librenms && docker compose --env-file ../../.env up -d)
+sh engines/netbox/dc.sh up -d
 
 echo "waiting for engines..."
 until docker exec netdisco-netdisco-backend-1 true 2>/dev/null \
-   && docker exec -u librenms librenms lnms --version >/dev/null 2>&1; do sleep 5; done
+   && docker exec -u librenms librenms lnms --version >/dev/null 2>&1 \
+   && curl -sf -o /dev/null http://127.0.0.1:8001/login/; do sleep 5; done
 sleep 20
 
 sh engines/librenms/add-devices.sh >/dev/null 2>&1 || true   # fails harmlessly if already added
 sh engines/librenms/create-admin.sh >/dev/null 2>&1 || true
+sh engines/librenms/create-api-token.sh
 sh engines/librenms/refresh.sh
-sh engines/netdisco/discover.sh >/dev/null   # last, so every switch's LLDP has settled
-echo "done: Netdisco http://localhost:5000  LibreNMS http://localhost:8000"
+sh engines/netdisco/discover.sh >/dev/null   # after refresh, so every switch's LLDP has settled
+sh sync/run.sh                               # LibreNMS -> NetBox
+sh engines/oxidized/dc.sh up -d              # reads its device list from NetBox
+echo "done: Netdisco :5000  LibreNMS :8000  NetBox :8001  Oxidized :8888 (all on http://localhost)"

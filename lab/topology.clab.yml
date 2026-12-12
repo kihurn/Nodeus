@@ -15,6 +15,7 @@ topology:
       image: ideabase/labswitch:dev
       env:
         SNMP_RO: ${LAB_SNMP_RO}
+        SSH_PASSWORD: ${LAB_SSH_PASSWORD}
   nodes:
     core1:
       kind: linux

@@ -10,6 +10,9 @@ Lab for the Ideabase network platform: discovery, inventory and MAC/port tracing
 | Test PCs `pc1`–`pc3` | Containerlab | 172.20.20.21–23; data 10.10.10.11, 10.20.20.12, 10.10.10.13 |
 | Netdisco (trace, MAC/ARP) | `engines/netdisco` | http://localhost:5000 |
 | LibreNMS (discovery, versions, map) | `engines/librenms` | http://localhost:8000 (user `admin`, password in `.env`) |
+| NetBox (inventory, cables, OS version field) | `engines/netbox` | http://localhost:8001 (user `admin`, `NETBOX_SUPERUSER_PASSWORD`) |
+| Oxidized (config backups + diffs, secrets masked) | `engines/oxidized` | http://localhost:8888 |
+| LibreNMS to NetBox sync | `sync/` | `sh sync/run.sh` |
 
 Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VLAN 10/20). `pc1` on acc1 eth2 (VLAN 10), `pc2` on acc1 eth3 (VLAN 20), `pc3` on acc2 eth2 (VLAN 10). `core1` routes between VLANs.
 
@@ -48,4 +51,6 @@ Stop: `sh lab/down.sh`, `sh engines/netdisco/dc.sh down`, `(cd engines/librenms 
 - Switch version is the `SYS_DESCR` env per node in `lab/topology.clab.yml`. LibreNMS logs version changes in the event log.
 - Containerlab cannot emulate switch stacks; stacks will be tested with recorded SNMP data.
 - After wiping LibreNMS volumes (`down -v`), open http://localhost:8000 once and click **Finish Install**, then log in as `admin`.
-- Next: NetBox, Oxidized, vendor switch images, OpenSearch.
+- Data flow: LibreNMS discovers, `sync/` copies devices, versions, interfaces, mgmt IPs and LLDP cables into NetBox, Oxidized backs up whatever NetBox lists. Lab switches are backed up over SSH as user `netops` (`LAB_SSH_PASSWORD`).
+- NetBox's first start runs migrations for several minutes; if `start.sh` stops there, run it again.
+- Next: Cisco IOL-L2 node, Aruba AOS-CX, OpenSearch.

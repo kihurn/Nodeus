@@ -18,6 +18,12 @@ pass_persist .1.3.6.1.2.1.17 /usr/local/bin/bridge_mib.py
 master agentx
 agentXSocket /var/agentx/master
 CONF
+# SSH login for config backups (Oxidized). Lab password from .env via SSH_PASSWORD.
+if [ "$1" != restart ] && [ -n "$SSH_PASSWORD" ]; then
+  id netops >/dev/null 2>&1 || useradd -m -s /bin/bash netops
+  echo "netops:$SSH_PASSWORD" | chpasswd
+  /usr/sbin/sshd
+fi
 snmpd -Lo -C -c /etc/snmp/snmpd.conf
 sleep 1
 lldpd -x -X /var/agentx/master

@@ -1,0 +1,43 @@
+# Oxidized config template. dc.sh renders it to .rendered/config with secrets from ../../.env.
+# Lab only: device list comes from NetBox (site Lab); never add real devices here.
+username: netops
+password: ${LAB_SSH_PASSWORD}
+model: linuxgeneric
+resolve_dns: false
+interval: 3600
+use_syslog: false
+debug: false
+threads: 4
+timeout: 20
+retries: 1
+rest: 0.0.0.0:8888
+pid: /home/oxidized/.config/oxidized/pid
+crash:
+  directory: /home/oxidized/.config/oxidized/crashes
+  hostnames: false
+# Mask passwords, keys and SNMP communities in stored configs
+vars:
+  remove_secret: true
+input:
+  default: ssh
+  ssh:
+    secure: false
+output:
+  default: git
+  git:
+    user: oxidized
+    email: oxidized@lab.local
+    repo: /home/oxidized/.config/oxidized/repo/configs.git
+source:
+  default: http
+  http:
+    url: http://172.20.20.50:8080/api/dcim/devices/?site=lab&has_primary_ip=true&limit=0
+    hosts_location: results
+    headers:
+      Authorization: Bearer nbt_${NETBOX_SUPERUSER_API_KEY}.${NETBOX_SUPERUSER_API_TOKEN}
+    map:
+      name: name
+      ip: primary_ip4.address
+      model: platform.slug
+model_map:
+  linux: linuxgeneric
