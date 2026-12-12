@@ -1,0 +1,50 @@
+# Nodeus dashboard
+
+Sunway-facing view of the network. Reads LibreNMS (live) and NetBox (intended) through their APIs.
+It sends only GET requests to the tools and never touches network devices.
+
+## Run
+
+Needs the tools running (lab: `sh start.sh`; desktop: `sh desktop/start.sh`) and the repo `.env`.
+
+```sh
+cd dashboard
+docker compose --env-file ../.env up -d --build
+```
+
+Open http://localhost:8090. Self-check: `python3 test_nodeus.py`.
+
+## Pages
+
+Overview, Devices, Topology, Alerts, Drift, Logs (LibreNMS event log), and Trace after Ideabase login.
+Config backups shows "not connected yet" until phase 2.
+
+## Settings (`.env`)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `IDEABASE_PASSWORD` | empty (login off) | Ideabase login, needed for Trace |
+| `GUI_BIND` | `127.0.0.1` | Where the page listens. Without login it shows every IP and MAC: decide access control before changing this |
+| `NODEUS_REFRESH` | `60` | Seconds between reads of the tools |
+| `NODEUS_MEM` | `128m` | Container memory limit |
+
+## Data layer
+
+`nodeus_data/` has no web code, so the `nodeus` CLI can import it:
+
+```python
+from nodeus_data import Cache
+cache = Cache()
+cache.refresh()
+cache.view["drift"]
+```
+
+Only allowlisted fields leave `sources.py`: the LibreNMS device API also returns SNMP credentials.
+
+## Limits
+
+- LibreNMS has no alert rules by default, so it raises no alerts. Unreachable devices still show.
+- "Seen for" counts from when the dashboard first saw the problem.
+- Links update as often as LibreNMS discovery runs.
+- Topology layers follow NetBox device roles (`firewall`, `core`, ...). Without them the busiest switch is the top.
+- Fonts come from the Alpine `font-inter` and `font-jetbrains-mono` packages (OFL), added at build time.

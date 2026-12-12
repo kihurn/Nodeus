@@ -7,3 +7,4 @@ engines/netbox/env/
 engines/netbox/gen-secrets.sh
 engines/oxidized/.rendered/
 desktop/devices.txt
+__pycache__/
