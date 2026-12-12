@@ -15,6 +15,7 @@ body{font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.45;colo
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   -webkit-font-smoothing:antialiased}
 ::selection{background:#D6E1FF}
+html{accent-color:var(--accent);scrollbar-color:#C4C4BC transparent}
 input,select,button{font:inherit;color:inherit;caret-color:var(--accent)}
 a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -38,7 +39,7 @@ h1{font-size:22px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
 .sub{margin-top:4px;color:var(--muted)}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-weight:500;background:var(--card);
   border:1px solid var(--line);text-decoration:none;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--off);transition:background-color .2s ease}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--off)}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
 .banner{background:#FCF3DE;border:1px solid #EBD59B;color:#6F4C00;border-radius:6px;padding:10px 14px;margin-bottom:14px}
 
@@ -71,8 +72,10 @@ td a{font-weight:500}
 .empty{color:var(--muted);padding:6px 0}
 
 .events{display:flex;flex-direction:column}
-.ev{display:grid;grid-template-columns:86px 8px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px dashed var(--line);font-size:12.5px;overflow-wrap:anywhere}
+.ev{display:grid;grid-template-columns:max-content 8px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px dashed var(--line);font-size:12.5px;overflow-wrap:anywhere}
 .ev .dot{margin-top:5px}
+.ev>.mono{white-space:nowrap;min-width:12ch}
+.after{margin-top:8px}
 .bars{display:flex;flex-direction:column;gap:12px}
 .bar-row{display:grid;grid-template-columns:minmax(0,110px) 1fr 34px;align-items:center;gap:10px;font-size:12px}
 .bar{height:8px;background:#F1F1EC;border-radius:0 4px 4px 0}
@@ -115,6 +118,7 @@ svg.topo.mini .node,svg.topo.mini{cursor:pointer}
 .panel{position:absolute;top:12px;right:12px;width:260px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;
   box-shadow:0 8px 24px rgba(22,24,27,.10);transform-origin:top right;transition:opacity .15s var(--ease-out),transform .15s var(--ease-out)}
 @starting-style{.panel{opacity:0;transform:scale(.97)}}
+.panel.instant{transition:none}
 .panel h3{font:500 13px var(--mono);display:flex;align-items:center;gap:8px;margin-bottom:8px;overflow-wrap:anywhere}
 .panel dl{display:grid;grid-template-columns:74px minmax(0,1fr);gap:4px 10px;font-size:12px}
 .panel dt{color:var(--muted)}
@@ -131,6 +135,7 @@ svg.topo.mini .node,svg.topo.mini{cursor:pointer}
   box-shadow:0 8px 24px rgba(22,24,27,.12);max-width:340px;text-decoration:none;
   transition:opacity .2s var(--ease-out),transform .2s var(--ease-out)}
 @starting-style{.toast{opacity:0;transform:translateY(8px)}}
+.toast.leaving{opacity:0;transform:translateY(8px);transition-duration:.15s}
 
 @media (hover:hover) and (pointer:fine){
   nav a:hover{background:var(--card)}
@@ -153,5 +158,6 @@ svg.topo.mini .node,svg.topo.mini{cursor:pointer}
   .panel{position:static;width:auto;margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms!important}
+  /* keep the fades, drop the movement */
+  .panel,.toast,button:active{transform:none!important}
 }

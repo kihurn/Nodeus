@@ -208,7 +208,7 @@ const PAGES = {
           card("Core topology", "from LLDP",
             S.links.length ? h("div.topo-scroll", { onclick: () => { location.hash = "topology"; } }, topologySvg(true))
                            : h("p.empty", {}, "No links yet."),
-            h("p", {}, h("a", { href: "#topology" }, "Open topology"))),
+            h("p.after", {}, h("a", { href: "#topology" }, "Open topology"))),
           card("Recent events", "LibreNMS event log", eventList(S.events.slice(0, 6)))),
         h("div.cols-3", {},
           card("Devices by vendor", null, vendors.length ? h("div.bars", {}, vendors.map(([name, count]) => {
@@ -269,7 +269,13 @@ const PAGES = {
       pinned = pin;
       picked = id;
       if (pin) return draw();
-      side.replaceChildren(devicePanel(id));
+      showPanel(id);
+    };
+    // Animate only when the panel opens, not on every move between devices.
+    const showPanel = (id) => {
+      const panel = devicePanel(id);
+      if (side.firstChild) panel.classList.add("instant");
+      side.replaceChildren(panel);
     };
     const draw = () => {
       if (picked !== null && !node(picked)) picked = null;
@@ -277,7 +283,8 @@ const PAGES = {
       const scroll = [chart.scrollLeft, chart.scrollTop];
       chart.replaceChildren(S.nodes.length ? topologySvg(false, pick) : h("p.empty", {}, "No devices yet."));
       [chart.scrollLeft, chart.scrollTop] = scroll;
-      side.replaceChildren(...(picked === null ? [] : [devicePanel(picked)]));
+      if (picked === null) side.replaceChildren();
+      else showPanel(picked);
     };
     const buildings = () => S.nodes.filter((n) => n.parent !== null && n.building && node(n.parent).building !== n.building);
     const buttons = h("div.filters", {},
@@ -466,7 +473,7 @@ function drawHeader() {
 function toast(text) {
   const t = h("a.toast", { href: "#alerts" }, dot("bad"), text);
   $("toasts").append(t);
-  setTimeout(() => t.remove(), 8000);
+  setTimeout(() => { t.classList.add("leaving"); setTimeout(() => t.remove(), 200); }, 8000);
 }
 
 function mount() {
