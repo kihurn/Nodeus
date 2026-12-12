@@ -3,7 +3,11 @@
 cd "$(dirname "$0")"
 set -a; . ../.env; set +a
 fail=0
-check() { if eval "$2" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+# retry up to ~60s: LLDP and MAC learning settle a few seconds after deploy
+check() {
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do eval "$2" >/dev/null 2>&1 && { echo "ok   $1"; return; }; sleep 5; done
+  echo "FAIL $1"; fail=1
+}
 x() { docker exec "clab-ideabase-$1" sh -c "$2"; }
 
 check "pc1 -> pc3 (VLAN 10 across core)" "x pc1 'ping -c2 -W1 10.10.10.13'"

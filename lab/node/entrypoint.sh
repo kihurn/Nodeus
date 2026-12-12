@@ -1,9 +1,13 @@
 #!/bin/sh
-# Render snmpd.conf from env, start lldpd + snmpd, then idle.
+# Render snmpd.conf from env, start snmpd + lldpd, then idle.
+# `entrypoint.sh restart` restarts both daemons (used once ports are renamed and configured).
+if [ "$1" = restart ]; then
+  kill $(pidof lldpd snmpd) 2>/dev/null; sleep 1
+fi
 : "${SNMP_RO:?SNMP_RO not set}"
 : "${SYS_DESCR:=IdeabaseLab-Switch 1.0.0}"
 mkdir -p /var/agentx
-cat > /etc/snmp/snmpd.conf <<CONF
+[ "$1" = restart ] || cat > /etc/snmp/snmpd.conf <<CONF
 agentAddress udp:161
 rocommunity ${SNMP_RO} default
 sysName $(hostname)
@@ -23,4 +27,4 @@ lldpcli configure system interface pattern "eth*,!eth0"
 lldpcli configure system ip management pattern eth0
 # Port ID = interface name, like real switches (otherwise tools show a MAC)
 lldpcli configure lldp portidsubtype ifname
-exec sleep infinity
+[ "$1" = restart ] || exec sleep infinity

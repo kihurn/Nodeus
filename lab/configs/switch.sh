@@ -15,3 +15,5 @@ for a in $2; do
   bridge vlan del dev "$p" vid 1
   bridge vlan add dev "$p" vid "$v" pvid untagged
 done
+# snmpd caches interface names from before containerlab renamed them to ethN; restart daemons.
+/entrypoint.sh restart
