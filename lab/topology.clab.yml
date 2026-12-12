@@ -1,0 +1,68 @@
+# Ideabase lab: 1 core + 2 access "switches" (Linux bridge), 3 test PCs.
+# Lab only. Deploy with ./up.sh (loads SNMP community from ../.env).
+name: ideabase
+
+mgmt:
+  network: clab
+  ipv4-subnet: 172.20.20.0/24
+
+topology:
+  defaults:
+    binds:
+      - configs:/cfg:ro
+  kinds:
+    linux:
+      image: ideabase/labswitch:dev
+      env:
+        SNMP_RO: ${LAB_SNMP_RO}
+  nodes:
+    core1:
+      kind: linux
+      mgmt-ipv4: 172.20.20.11
+      env:
+        SYS_DESCR: IdeabaseLab-Switch 1.0.0 core
+      exec:
+        - sh /cfg/switch.sh "eth1 eth2" ""
+        - sh /cfg/core-svi.sh
+    acc1:
+      kind: linux
+      mgmt-ipv4: 172.20.20.12
+      env:
+        SYS_DESCR: IdeabaseLab-Switch 1.0.0 access
+      exec:
+        - sh /cfg/switch.sh "eth1" "eth2:10 eth3:20"
+    acc2:
+      kind: linux
+      mgmt-ipv4: 172.20.20.13
+      env:
+        SYS_DESCR: IdeabaseLab-Switch 1.0.0 access
+      exec:
+        - sh /cfg/switch.sh "eth1" "eth2:10"
+    pc1:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      mgmt-ipv4: 172.20.20.21
+      exec:
+        - sh /cfg/pc.sh 02:00:00:00:00:01 10.10.10.11/24 10.10.10.1
+    pc2:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      mgmt-ipv4: 172.20.20.22
+      exec:
+        - sh /cfg/pc.sh 02:00:00:00:00:02 10.20.20.12/24 10.20.20.1
+    pc3:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      mgmt-ipv4: 172.20.20.23
+      exec:
+        - sh /cfg/pc.sh 02:00:00:00:00:03 10.10.10.13/24 10.10.10.1
+
+  links:
+    - endpoints: ["core1:eth1", "acc1:eth1"]
+    - endpoints: ["core1:eth2", "acc2:eth1"]
+    - endpoints: ["acc1:eth2", "pc1:eth1"]
+    - endpoints: ["acc1:eth3", "pc2:eth1"]
+    - endpoints: ["acc2:eth2", "pc3:eth1"]

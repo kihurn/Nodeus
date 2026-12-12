@@ -17,4 +17,8 @@ CONF
 snmpd -Lo -C -c /etc/snmp/snmpd.conf
 sleep 1
 lldpd -x -X /var/agentx/master
+sleep 1
+# LLDP on data ports only; advertise the mgmt IP so tools can follow neighbours
+lldpcli configure system interface pattern "eth*,!eth0"
+lldpcli configure system ip management pattern eth0
 exec sleep infinity
