@@ -1,0 +1,4 @@
+# One management IPv4 per line. Only these are polled (LibreNMS auto-discovery is off).
+# Start with 10-20 devices. Copy to devices.txt (not in Git).
+# 10.0.0.1    # core
+# 10.0.0.11   # access switch, level 1

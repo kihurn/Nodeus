@@ -14,6 +14,7 @@ Lab for the Ideabase network platform: discovery, inventory and MAC/port tracing
 | NetBox (inventory, cables, OS version field) | `engines/netbox` | http://localhost:8001 (user `admin`, `NETBOX_SUPERUSER_PASSWORD`) |
 | Oxidized (config backups + diffs, secrets masked) | `engines/oxidized` | http://localhost:8888 |
 | VictoriaLogs (syslog on UDP/TCP 514, LogsQL search) | `engines/victorialogs` | http://localhost:9428/select/vmui |
+| Desktop test kit (read-only, real network) | `desktop/` | see `desktop/README.md` |
 | LibreNMS to NetBox sync (add new devices, report drift) | `sync/` | `sh sync/run.sh` |
 
 Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VLAN 10/20). `pc1` on acc1 eth2 (VLAN 10), `pc2` on acc1 eth3 (VLAN 20), `pc3` on acc2 eth2 (VLAN 10). `core1` eth3 ↔ `srl1` ethernet-1/1 (VLAN 10 tagged), `pc4` on srl1 ethernet-1/2. `core1` routes between VLANs.
