@@ -19,7 +19,7 @@ NB = os.environ.get("NETBOX_URL", "http://127.0.0.1:8001").rstrip("/")
 SITE = os.environ.get("NETBOX_SITE", "Lab")
 
 
-def call(url, headers, method="GET", body=None):
+def call(url, headers, method="GET", body=None, missing_ok=False):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={
         **headers, "Accept": "application/json", "Content-Type": "application/json"})
@@ -28,11 +28,14 @@ def call(url, headers, method="GET", body=None):
             raw = r.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
+        if missing_ok and e.code in (400, 404):
+            return {}
         sys.exit(f"{method} {url} -> {e.code}: {e.read().decode()[:300]}")
 
 
-def lnms(path):
-    return call(LNMS + "/api/v0/" + path, {"X-Auth-Token": os.environ["LIBRENMS_API_TOKEN"]})
+def lnms(path, missing_ok=False):
+    return call(LNMS + "/api/v0/" + path, {"X-Auth-Token": os.environ["LIBRENMS_API_TOKEN"]},
+                missing_ok=missing_ok)
 
 
 def nb(path, method="GET", body=None):
@@ -80,6 +83,10 @@ def sync():
         nb(f"dcim/devices/{dev}/", "PATCH", {"custom_fields": {"os_version": d["version"] or ""},
                                              "serial": d.get("serial") or ""})
 
+        # Management port: the port holding the polled IP (from IP-MIB). Some NOSes (SR Linux)
+        # do not report it over SNMP, so fall back to a port named mgmt*/eth0 and a /32.
+        ips = lnms(f"devices/{d['device_id']}/ip", missing_ok=True).get("addresses", [])
+        hit = next((a for a in ips if a.get("ipv4_address") == d.get("ip")), None)
         mgmt_if = None
         for p in lnms(f"devices/{d['device_id']}/ports?columns=port_id,ifName,ifAlias")["ports"]:
             ifname = p["ifName"]
@@ -89,12 +96,12 @@ def sync():
                          {"device": dev, "name": ifname, "type": iface_type(ifname)})
             nb(f"dcim/interfaces/{iid}/", "PATCH", {"description": p.get("ifAlias") or ""})
             port_map[p["port_id"]] = iid
-            if ifname == "eth0":
+            if (hit and p["port_id"] == hit["port_id"]) or (
+                    not hit and mgmt_if is None and re.match(r"(mgmt|eth0$)", ifname, re.I)):
                 mgmt_if = iid
 
         if mgmt_if and d.get("ip"):
-            # shortcut: assumes /24 management subnet (lab); read the real prefix when moving to production
-            addr = f"{d['ip']}/24"
+            addr = f"{d['ip']}/{hit['ipv4_prefixlen'] if hit else 32}"
             ip = ensure("ipam/ip-addresses/", {"address": addr},
                         {"address": addr, "assigned_object_type": "dcim.interface",
                          "assigned_object_id": mgmt_if})

@@ -13,6 +13,7 @@ x() { docker exec "clab-ideabase-$1" sh -c "$2"; }
 check "pc1 -> pc3 (VLAN 10 across core)" "x pc1 'ping -c2 -W1 10.10.10.13'"
 check "pc1 -> gateway 10.10.10.1"        "x pc1 'ping -c2 -W1 10.10.10.1'"
 check "pc2 -> pc1 (routed via core)"     "x pc2 'ping -c2 -W1 10.10.10.11'"
+check "pc4 -> pc1 (via Nokia SR Linux)"  "x pc4 'ping -c2 -W1 10.10.10.11'"
 check "acc1 learned pc1 MAC on eth2"     "x acc1 'bridge fdb show br br0' | grep -q '02:00:00:00:00:01 dev eth2 vlan 10'"
 check "core1 ARP has pc1"                "x core1 'ip neigh' | grep -q '10.10.10.11 .*02:00:00:00:00:01'"
 check "acc1 LLDP sees core1"             "x acc1 'lldpcli show neighbors' | grep -q core1"

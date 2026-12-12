@@ -1,0 +1,7 @@
+set / interface ethernet-1/1 admin-state enable vlan-tagging true
+set / interface ethernet-1/1 subinterface 10 type bridged vlan encap single-tagged vlan-id 10
+set / interface ethernet-1/2 admin-state enable vlan-tagging true
+set / interface ethernet-1/2 subinterface 0 type bridged vlan encap untagged
+set / network-instance vlan10 type mac-vrf
+set / network-instance vlan10 interface ethernet-1/1.10
+set / network-instance vlan10 interface ethernet-1/2.0

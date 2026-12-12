@@ -7,14 +7,15 @@ Lab for the Ideabase network platform: discovery, inventory and MAC/port tracing
 | Part | Where | Address |
 | --- | --- | --- |
 | Lab switches `core1`, `acc1`, `acc2` (Linux bridge + net-snmp + lldpd) | Containerlab | 172.20.20.11–13 |
-| Test PCs `pc1`–`pc3` | Containerlab | 172.20.20.21–23; data 10.10.10.11, 10.20.20.12, 10.10.10.13 |
+| Nokia SR Linux switch `srl1` (real NOS, public image `ghcr.io/nokia/srlinux`) | Containerlab | 172.20.20.14 |
+| Test PCs `pc1`–`pc4` | Containerlab | 172.20.20.21–24; data 10.10.10.11, 10.20.20.12, 10.10.10.13, 10.10.10.14 |
 | Netdisco (trace, MAC/ARP) | `engines/netdisco` | http://localhost:5000 |
 | LibreNMS (discovery, versions, map) | `engines/librenms` | http://localhost:8000 (user `admin`, password in `.env`) |
 | NetBox (inventory, cables, OS version field) | `engines/netbox` | http://localhost:8001 (user `admin`, `NETBOX_SUPERUSER_PASSWORD`) |
 | Oxidized (config backups + diffs, secrets masked) | `engines/oxidized` | http://localhost:8888 |
 | LibreNMS to NetBox sync | `sync/` | `sh sync/run.sh` |
 
-Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VLAN 10/20). `pc1` on acc1 eth2 (VLAN 10), `pc2` on acc1 eth3 (VLAN 20), `pc3` on acc2 eth2 (VLAN 10). `core1` routes between VLANs.
+Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VLAN 10/20). `pc1` on acc1 eth2 (VLAN 10), `pc2` on acc1 eth3 (VLAN 20), `pc3` on acc2 eth2 (VLAN 10). `core1` eth3 ↔ `srl1` ethernet-1/1 (VLAN 10 tagged), `pc4` on srl1 ethernet-1/2. `core1` routes between VLANs.
 
 ## Host setup (once, Windows)
 
@@ -49,6 +50,8 @@ Stop: `sh lab/down.sh`, `sh engines/netdisco/dc.sh down`, `(cd engines/librenms 
 
 - Stock net-snmp has no BRIDGE-MIB for Linux bridges; `lab/node/bridge_mib.py` serves the MAC table (dot1d/dot1q FDB, base ports, PVID) so Netdisco and LibreNMS can read it.
 - Switch version is the `SYS_DESCR` env per node in `lab/topology.clab.yml`. LibreNMS logs version changes in the event log.
+- SR Linux exposes version, interfaces and LLDP over SNMP but **not its MAC table** (no BRIDGE-MIB), so Netdisco cannot trace MACs behind `srl1`. Real mixed-vendor networks will have the same gap; trace for those needs a CLI/API collector.
+- SR Linux needs real Linux file permissions, so `lab/up.sh` keeps Containerlab node folders in `~/clab` inside WSL, not on D:.
 - Containerlab cannot emulate switch stacks; stacks will be tested with recorded SNMP data.
 - After wiping LibreNMS volumes (`down -v`), open http://localhost:8000 once and click **Finish Install**, then log in as `admin`.
 - Data flow: LibreNMS discovers, `sync/` copies devices, versions, interfaces, mgmt IPs and LLDP cables into NetBox, Oxidized backs up whatever NetBox lists. Lab switches are backed up over SSH as user `netops` (`LAB_SSH_PASSWORD`).

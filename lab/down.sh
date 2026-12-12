@@ -1,2 +1,2 @@
 #!/bin/sh
-cd "$(dirname "$0")" && sudo containerlab destroy -t topology.clab.yml --cleanup
+cd "$(dirname "$0")" && CLAB_LABDIR_BASE="$HOME/clab" sudo -E containerlab destroy -t topology.clab.yml --cleanup

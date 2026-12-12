@@ -1,4 +1,4 @@
-# Ideabase lab: 1 core + 2 access "switches" (Linux bridge), 3 test PCs.
+# Ideabase lab: 1 core + 2 access "switches" (Linux bridge), 1 Nokia SR Linux access switch, 4 test PCs.
 # Lab only. Deploy with ./up.sh (loads SNMP community from ../.env).
 name: ideabase
 
@@ -23,7 +23,7 @@ topology:
       env:
         SYS_DESCR: IdeabaseLab-Switch 1.0.0 core
       exec:
-        - sh /cfg/switch.sh "eth1 eth2" ""
+        - sh /cfg/switch.sh "eth1 eth2 eth3" ""
         - sh /cfg/core-svi.sh
     acc1:
       kind: linux
@@ -39,6 +39,17 @@ topology:
         SYS_DESCR: IdeabaseLab-Switch 1.0.0 access
       exec:
         - sh /cfg/switch.sh "eth1" "eth2:10"
+    srl1:
+      # Real vendor NOS (public image, no account). VLAN 10: e1-1 tagged uplink, e1-2 access.
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:26.7.2
+      mgmt-ipv4: 172.20.20.14
+      startup-config: configs/srl1.cli
+      exec:
+        # lab SNMP community + backup user from .env (expanded by containerlab)
+        - bash -c 'echo "set / system snmp access-group SNMPv2-RO-Community community-entry RO-Community community ${LAB_SNMP_RO}" | sr_cli -ed --post "commit now"'
+        # shortcut: superuser for Oxidized; use a read-only role before any real device
+        - bash -c 'echo "set / system aaa authentication user netops password ${LAB_SSH_PASSWORD} superuser true" | sr_cli -ed --post "commit now"'
     pc1:
       kind: linux
       image: alpine:3.20
@@ -60,6 +71,13 @@ topology:
       mgmt-ipv4: 172.20.20.23
       exec:
         - sh /cfg/pc.sh 02:00:00:00:00:03 10.10.10.13/24 10.10.10.1
+    pc4:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      mgmt-ipv4: 172.20.20.24
+      exec:
+        - sh /cfg/pc.sh 02:00:00:00:00:04 10.10.10.14/24 10.10.10.1
 
   links:
     - endpoints: ["core1:eth1", "acc1:eth1"]
@@ -67,3 +85,5 @@ topology:
     - endpoints: ["acc1:eth2", "pc1:eth1"]
     - endpoints: ["acc1:eth3", "pc2:eth1"]
     - endpoints: ["acc2:eth2", "pc3:eth1"]
+    - endpoints: ["core1:eth3", "srl1:e1-1"]
+    - endpoints: ["srl1:e1-2", "pc4:eth1"]
