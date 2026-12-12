@@ -21,4 +21,6 @@ sleep 1
 # LLDP on data ports only; advertise the mgmt IP so tools can follow neighbours
 lldpcli configure system interface pattern "eth*,!eth0"
 lldpcli configure system ip management pattern eth0
+# Port ID = interface name, like real switches (otherwise tools show a MAC)
+lldpcli configure lldp portidsubtype ifname
 exec sleep infinity

@@ -1,0 +1,92 @@
+# LibreNMS (official images). Run: docker compose --env-file ../../.env up -d
+name: librenms
+
+x-common-env: &common-env
+  TZ: Asia/Kuala_Lumpur
+  PUID: "1000"
+  PGID: "1000"
+  DB_HOST: db
+  DB_NAME: librenms
+  DB_USER: librenms
+  DB_PASSWORD: ${LIBRENMS_DB_PASSWORD:?set in ../../.env}
+  REDIS_HOST: redis
+  MEMORY_LIMIT: 256M
+  MAX_INPUT_VARS: "1000"
+
+services:
+  db:
+    image: mariadb:10.11
+    container_name: librenms-db
+    command:
+      - mariadbd
+      - --innodb-file-per-table=1
+      - --lower-case-table-names=0
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=60
+    volumes:
+      - db:/var/lib/mysql
+    environment:
+      TZ: Asia/Kuala_Lumpur
+      MYSQL_ALLOW_EMPTY_PASSWORD: "no"
+      MYSQL_ROOT_PASSWORD: ${LIBRENMS_DB_PASSWORD}
+      MYSQL_DATABASE: librenms
+      MYSQL_USER: librenms
+      MYSQL_PASSWORD: ${LIBRENMS_DB_PASSWORD}
+    networks: [private]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: librenms-redis
+    environment:
+      TZ: Asia/Kuala_Lumpur
+    networks: [private]
+    restart: unless-stopped
+
+  librenms:
+    image: librenms/librenms:latest
+    container_name: librenms
+    hostname: librenms
+    cap_add: [NET_ADMIN, NET_RAW]
+    depends_on: [db, redis]
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/data
+    env_file: ../../.env   # gives LAB_SNMP_RO to lnms commands
+    environment:
+      <<: *common-env
+    networks:
+      private:
+      clab:
+        ipv4_address: 172.20.20.40
+    restart: unless-stopped
+
+  dispatcher:
+    image: librenms/librenms:latest
+    container_name: librenms-dispatcher
+    hostname: librenms-dispatcher
+    cap_add: [NET_ADMIN, NET_RAW]
+    depends_on: [librenms, redis]
+    volumes:
+      - data:/data
+    environment:
+      <<: *common-env
+      DISPATCHER_NODE_ID: dispatcher1
+      SIDECAR_DISPATCHER: "1"
+    networks:
+      private:
+      clab:
+        ipv4_address: 172.20.20.41
+    restart: unless-stopped
+
+networks:
+  private:
+  clab:
+    external: true
+
+volumes:
+  db:
+  data:

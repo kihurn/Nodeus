@@ -1,0 +1,76 @@
+# Netdisco (official images, unmodified), trimmed from netdisco/netdisco-docker.
+# Lab only: backend/web attach to the containerlab mgmt network `clab`.
+# Start: set -a; . ../../.env; set +a; docker compose up -d
+name: netdisco
+
+x-env: &env
+  NETDISCO_DOMAIN: discover
+  NETDISCO_DB_HOST: netdisco-postgresql
+  NETDISCO_RO_COMMUNITY: ${LAB_SNMP_RO:?set in .env}
+  NETDISCO_CURRENT_PG_VERSION: "18"
+
+services:
+  netdisco-postgresql:
+    image: netdisco/netdisco:latest-postgresql
+    hostname: netdisco-postgresql
+    shm_size: 128mb
+    volumes:
+      - pgdata:/var/lib/postgresql
+    environment: *env
+    networks: [nd]
+    restart: unless-stopped
+
+  netdisco-db-init:
+    image: netdisco/netdisco:latest-backend
+    entrypoint: ""
+    command: /home/netdisco/bin/netdisco-env /home/netdisco/bin/netdisco-updatedb.sh
+    user: postgres
+    depends_on:
+      netdisco-postgresql: {condition: service_healthy}
+    volumes:
+      - pgdata:/var/lib/pgversions/new
+      - ./config:/home/netdisco/environments
+    environment:
+      <<: *env
+      DEPLOY_ADMIN_USER: "YES"
+    networks: [nd]
+
+  netdisco-backend:
+    image: netdisco/netdisco:latest-backend
+    hostname: netdisco-backend
+    init: true
+    depends_on:
+      netdisco-db-init: {condition: service_completed_successfully}
+    volumes:
+      - ./config:/home/netdisco/environments
+      - logs:/home/netdisco/logs
+    environment: *env
+    networks:
+      nd: {}
+      clab: {ipv4_address: 172.20.20.30}
+    restart: unless-stopped
+
+  netdisco-web:
+    image: netdisco/netdisco:latest-web
+    hostname: netdisco-web
+    init: true
+    depends_on:
+      netdisco-db-init: {condition: service_completed_successfully}
+    volumes:
+      - ./config:/home/netdisco/environments
+    environment: *env
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks:
+      nd: {}
+      clab: {ipv4_address: 172.20.20.31}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  logs:
+
+networks:
+  nd: {}
+  clab:
+    external: true
