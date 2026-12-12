@@ -60,7 +60,7 @@ services:
       - ./config:/home/netdisco/environments
     environment: *env
     ports:
-      - "127.0.0.1:5000:5000"
+      - "${GUI_BIND:-127.0.0.1}:5000:5000"
     networks:
       nd: {}
       clab: {ipv4_address: 172.20.20.31}

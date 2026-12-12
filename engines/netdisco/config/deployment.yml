@@ -39,6 +39,8 @@ no_auth: true  # lab only: web UI is bound to 127.0.0.1
 # Lab: read-only community comes from NETDISCO_RO_COMMUNITY (.env); no write community.
 # Never discover outside the containerlab mgmt subnet.
 discover_only: ['172.20.20.0/24']
+# Read-only: only our CLI may change devices. Block port control on every device.
+portctl_no: ['group:__ANY__']
 #device_auth:
 #  - tag: 'default_v2_for_write'
 #    community: 'private'

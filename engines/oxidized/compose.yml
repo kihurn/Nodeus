@@ -6,11 +6,12 @@ services:
     image: oxidized/oxidized:latest
     environment:
       CONFIG_RELOAD_INTERVAL: 600
+    mem_limit: ${OXIDIZED_MEM:-256m}
     volumes:
       - ./.rendered:/home/oxidized/.config/oxidized
       - repo:/home/oxidized/.config/oxidized/repo   # git needs a Linux filesystem (ownership check)
     ports:
-      - "127.0.0.1:8888:8888"
+      - "${GUI_BIND:-127.0.0.1}:8888:8888"
     networks:
       clab: {ipv4_address: 172.20.20.60}
     restart: unless-stopped

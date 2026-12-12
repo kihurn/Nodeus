@@ -49,8 +49,9 @@ services:
     depends_on: [postgres, redis, redis-cache]
     environment: *netbox-env
     user: "netbox:root"
+    mem_limit: ${NETBOX_WEB_MEM:-2g}
     ports:
-      - "127.0.0.1:8001:8080"
+      - "${GUI_BIND:-127.0.0.1}:8001:8080"
     networks:
       default: {}
       clab:
@@ -69,6 +70,7 @@ services:
     environment: *netbox-env
     user: "netbox:root"
     command: [/opt/netbox/venv/bin/python, /opt/netbox/netbox/manage.py, rqworker]
+    mem_limit: ${NETBOX_WORKER_MEM:-512m}
     healthcheck:
       test: ps -aux | grep -v grep | grep -q rqworker || exit 1
       start_period: 20s
@@ -78,6 +80,7 @@ services:
 
   postgres:
     image: docker.io/postgres:18-alpine
+    mem_limit: ${NETBOX_DB_MEM:-512m}
     environment:
       POSTGRES_DB: netbox
       POSTGRES_USER: netbox
@@ -95,6 +98,7 @@ services:
     image: docker.io/valkey/valkey:9.1-alpine
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?}
+    mem_limit: 128m
     command: [sh, -c, "valkey-server --appendonly yes --requirepass $$REDIS_PASSWORD"]
     healthcheck: &redis-healthcheck
       test: '[ $$(valkey-cli --pass "$${REDIS_PASSWORD}" ping) = ''PONG'' ]'
@@ -108,6 +112,7 @@ services:
     image: docker.io/valkey/valkey:9.1-alpine
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?}
+    mem_limit: 128m
     command: [sh, -c, "valkey-server --requirepass $$REDIS_PASSWORD"]
     healthcheck: *redis-healthcheck
     volumes:

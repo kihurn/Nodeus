@@ -15,7 +15,7 @@ Prove the open-source tools can discover, map and trace a mixed-vendor network b
 
 ## Non-goals (this round)
 
-- The AI layer, Ollama, and the `netai` AI assistant.
+- The AI layer, Ollama, and the `nodeus` AI assistant.
 - Vendor CLI templates and port changes (wait until real switch versions are known from LibreNMS).
 - Client dashboard, OpenSearch, Sangfor/snmpsim.
 

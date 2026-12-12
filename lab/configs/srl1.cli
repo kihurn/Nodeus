@@ -5,3 +5,4 @@ set / interface ethernet-1/2 subinterface 0 type bridged vlan encap untagged
 set / network-instance vlan10 type mac-vrf
 set / network-instance vlan10 interface ethernet-1/1.10
 set / network-instance vlan10 interface ethernet-1/2.0
+set / system logging remote-server 172.20.20.70 network-instance mgmt transport udp remote-port 514 facility local6 priority match-above informational

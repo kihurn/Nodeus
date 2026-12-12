@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Copy what LibreNMS discovered into NetBox: devices (with OS version),
-interfaces, management IPs and LLDP links as cables. Idempotent: safe to rerun.
+"""Onboard what LibreNMS discovered into NetBox, and report drift.
+
+NetBox is the intended state, LibreNMS the live state. So this script only ADDS
+devices NetBox has never seen (with interfaces, management IP and LLDP cables).
+For devices already in NetBox it changes nothing: it prints every difference
+(OS version, serial, interfaces, descriptions, cables) for an engineer to review.
+To accept a difference, edit NetBox. Idempotent: safe to rerun.
 
 Talks to both tools only through their REST APIs. Never copies SNMP
 communities or other credentials. Env (from the repo .env):
@@ -69,36 +74,63 @@ def sync():
     role = ensure("dcim/device-roles/", {"slug": "switch"},
                   {"name": "Switch", "slug": "switch", "color": "2196f3"})
 
-    port_map = {}  # LibreNMS port_id -> NetBox interface id
+    drift, added = [], []
+    port_map = {}   # LibreNMS port_id -> NetBox interface id
+    new_ifs = set()  # NetBox interface ids created this run
     for d in lnms("devices")["devices"]:
         name = d["sysName"] or d["hostname"]
-        os_name = d["os"] or "unknown"
-        mfr = ensure("dcim/manufacturers/", {"slug": slug(os_name)}, {"name": os_name.title(), "slug": slug(os_name)})
-        model = d["hardware"] or f"{os_name} device"
-        dtype = ensure("dcim/device-types/", {"slug": slug(model)},
-                       {"manufacturer": mfr, "model": model, "slug": slug(model)})
-        plat = ensure("dcim/platforms/", {"slug": slug(os_name)}, {"name": os_name, "slug": slug(os_name)})
-        dev = ensure("dcim/devices/", {"name": name, "site_id": site},
-                     {"name": name, "site": site, "role": role, "device_type": dtype, "platform": plat})
-        nb(f"dcim/devices/{dev}/", "PATCH", {"custom_fields": {"os_version": d["version"] or ""},
-                                             "serial": d.get("serial") or ""})
+        found = nb(f"dcim/devices/?{urllib.parse.urlencode({'name': name, 'site_id': site})}")["results"]
+        nb_ifs = {}
+        if found:
+            dev = found[0]
+            want = {"os_version": (dev["custom_fields"].get("os_version") or "", d["version"] or ""),
+                    "serial": (dev["serial"] or "", d.get("serial") or "")}
+            for field, (nb_val, live) in want.items():
+                if nb_val != live:
+                    drift.append(f"{name}: {field} NetBox={nb_val!r} live={live!r}")
+            dev = dev["id"]
+            nb_ifs = {i["name"]: i for i in nb(f"dcim/interfaces/?device_id={dev}&limit=0")["results"]}
+        else:
+            os_name = d["os"] or "unknown"
+            mfr = ensure("dcim/manufacturers/", {"slug": slug(os_name)}, {"name": os_name.title(), "slug": slug(os_name)})
+            model = d["hardware"] or f"{os_name} device"
+            dtype = ensure("dcim/device-types/", {"slug": slug(model)},
+                           {"manufacturer": mfr, "model": model, "slug": slug(model)})
+            plat = ensure("dcim/platforms/", {"slug": slug(os_name)}, {"name": os_name, "slug": slug(os_name)})
+            dev = nb("dcim/devices/", "POST", {
+                "name": name, "site": site, "role": role, "device_type": dtype, "platform": plat,
+                "serial": d.get("serial") or "", "custom_fields": {"os_version": d["version"] or ""}})["id"]
+            added.append(name)
 
         # Management port: the port holding the polled IP (from IP-MIB). Some NOSes (SR Linux)
         # do not report it over SNMP, so fall back to a port named mgmt*/eth0 and a /32.
         ips = lnms(f"devices/{d['device_id']}/ip", missing_ok=True).get("addresses", [])
         hit = next((a for a in ips if a.get("ipv4_address") == d.get("ip")), None)
         mgmt_if = None
+        live_names = set()
         for p in lnms(f"devices/{d['device_id']}/ports?columns=port_id,ifName,ifAlias")["ports"]:
-            ifname = p["ifName"]
+            ifname, alias = p["ifName"], p.get("ifAlias") or ""
             if not ifname:
                 continue
-            iid = ensure("dcim/interfaces/", {"device_id": dev, "name": ifname},
-                         {"device": dev, "name": ifname, "type": iface_type(ifname)})
-            nb(f"dcim/interfaces/{iid}/", "PATCH", {"description": p.get("ifAlias") or ""})
+            live_names.add(ifname)
+            if found:
+                i = nb_ifs.get(ifname)
+                if not i:
+                    drift.append(f"{name}: interface {ifname} is live but not in NetBox")
+                    continue
+                if i["description"] != alias:
+                    drift.append(f"{name} {ifname}: description NetBox={i['description']!r} live={alias!r}")
+                port_map[p["port_id"]] = i["id"]
+                continue
+            iid = nb("dcim/interfaces/", "POST", {"device": dev, "name": ifname,
+                                                  "type": iface_type(ifname), "description": alias})["id"]
             port_map[p["port_id"]] = iid
+            new_ifs.add(iid)
             if (hit and p["port_id"] == hit["port_id"]) or (
                     not hit and mgmt_if is None and re.match(r"(mgmt|eth0$)", ifname, re.I)):
                 mgmt_if = iid
+        for ifname in sorted(set(nb_ifs) - live_names):
+            drift.append(f"{name}: interface {ifname} is in NetBox but not live")
 
         if mgmt_if and d.get("ip"):
             addr = f"{d['ip']}/{hit['ipv4_prefixlen'] if hit else 32}"
@@ -107,20 +139,39 @@ def sync():
                          "assigned_object_id": mgmt_if})
             nb(f"dcim/devices/{dev}/", "PATCH", {"primary_ip4": ip})
 
-    cables = 0
+    # LLDP links vs NetBox cables. A link touching a new device is cabled; others are reported.
+    by_id = {v: k for k, v in port_map.items()}
+    live_pairs, cables = set(), 0
     for link in lnms("resources/links")["links"]:
         a, b = port_map.get(link["local_port_id"]), port_map.get(link["remote_port_id"])
         if not a or not b:
             continue
-        if nb(f"dcim/interfaces/{a}/")["cable"] or nb(f"dcim/interfaces/{b}/")["cable"]:
-            continue  # already cabled (LLDP reports each link from both ends)
-        nb("dcim/cables/", "POST", {
-            "a_terminations": [{"object_type": "dcim.interface", "object_id": a}],
-            "b_terminations": [{"object_type": "dcim.interface", "object_id": b}],
-            "status": "connected", "label": "lldp"})
-        cables += 1
+        live_pairs.add(frozenset((a, b)))
+    for pair in live_pairs:
+        a, b = sorted(pair)
+        ia, ib = nb(f"dcim/interfaces/{a}/"), nb(f"dcim/interfaces/{b}/")
+        peers = {t["id"] for t in ia["link_peers"]} if ia["cable"] else set()
+        if b in peers:
+            continue
+        label = f"{ia['device']['name']} {ia['name']} <-> {ib['device']['name']} {ib['name']}"
+        if (a in new_ifs or b in new_ifs) and not ia["cable"] and not ib["cable"]:
+            nb("dcim/cables/", "POST", {
+                "a_terminations": [{"object_type": "dcim.interface", "object_id": a}],
+                "b_terminations": [{"object_type": "dcim.interface", "object_id": b}],
+                "status": "connected", "label": "lldp"})
+            cables += 1
+        else:
+            drift.append(f"cable: LLDP sees {label}, NetBox does not")
+    for c in nb(f"dcim/cables/?site_id={site}&limit=0")["results"]:
+        ends = [t["object_id"] for t in c["a_terminations"] + c["b_terminations"]
+                if t["object_type"] == "dcim.interface"]
+        if len(ends) == 2 and all(e in by_id for e in ends) and frozenset(ends) not in live_pairs:
+            drift.append(f"cable: NetBox cable #{c['id']} ({c.get('label') or 'no label'}) not seen by LLDP")
     # shortcut: no virtual chassis (stacks) yet; add when stack member data comes from real switches
-    print(f"synced {len(lnms('devices')['devices'])} devices, {len(port_map)} interfaces, {cables} new cables")
+
+    print(f"added {len(added)} devices {added}, {cables} new cables; {len(drift)} drift items")
+    for line in drift:
+        print("  DRIFT", line)
 
 
 if __name__ == "__main__":

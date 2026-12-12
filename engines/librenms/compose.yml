@@ -23,8 +23,9 @@ services:
       - --lower-case-table-names=0
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
-      - --innodb-buffer-pool-size=128M
+      - --innodb-buffer-pool-size=${LIBRENMS_DB_POOL:-256M}
       - --max-connections=60
+    mem_limit: ${LIBRENMS_DB_MEM:-768m}
     volumes:
       - db:/var/lib/mysql
     environment:
@@ -40,6 +41,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: librenms-redis
+    command: [redis-server, --maxmemory, "${LIBRENMS_REDIS_MAX:-96mb}", --maxmemory-policy, allkeys-lru]
+    mem_limit: 128m
     environment:
       TZ: Asia/Kuala_Lumpur
     networks: [private]
@@ -51,8 +54,9 @@ services:
     hostname: librenms
     cap_add: [NET_ADMIN, NET_RAW]
     depends_on: [db, redis]
+    mem_limit: ${LIBRENMS_WEB_MEM:-768m}
     ports:
-      - "8000:8000"
+      - "${GUI_BIND:-127.0.0.1}:8000:8000"
     volumes:
       - data:/data
     env_file: ../../.env   # gives LAB_SNMP_RO to lnms commands
@@ -76,6 +80,7 @@ services:
       <<: *common-env
       DISPATCHER_NODE_ID: dispatcher1
       SIDECAR_DISPATCHER: "1"
+    mem_limit: ${LIBRENMS_POLLER_MEM:-512m}
     networks:
       private:
       clab:
