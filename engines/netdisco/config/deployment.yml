@@ -27,7 +27,7 @@ site_local_files: true
 # set to true to globally disable authentication/login.
 # the user called "guest" has full admin/port-control rights.
 # this user will be created by default on your first deploy.
-no_auth: true
+no_auth: true  # lab only: web UI is bound to 127.0.0.1
 
 # --------------------
 # RECOMMENDED SETTINGS
@@ -36,11 +36,10 @@ no_auth: true
 # Device authentication settings
 # define snmp communities and ssh credentials here
 # ````````````````````````````````````````````````
-device_auth:
-  - tag: 'default_v2_readonly'
-    community: 'public'
-    read: true
-    write: false
+# Lab: read-only community comes from NETDISCO_RO_COMMUNITY (.env); no write community.
+# Never discover outside the containerlab mgmt subnet.
+discover_only: ['172.20.20.0/24']
+#device_auth:
 #  - tag: 'default_v2_for_write'
 #    community: 'private'
 #    read: false
