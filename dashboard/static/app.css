@@ -115,6 +115,26 @@ svg.topo .node.picked circle.body{stroke:var(--accent);stroke-width:2.5}
 svg.topo .toggle rect{fill:var(--card);stroke:var(--line)}
 svg.topo .toggle{cursor:pointer}
 svg.topo.mini .node,svg.topo.mini{cursor:pointer}
+.campus{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+.bldg[open]{grid-column:1/-1}
+summary{cursor:pointer;list-style:none;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+.bldg h2{margin:0}
+.bldg[open] h2{margin-bottom:12px}
+.bname{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.bldg>summary h2::after,.sw>summary::after{content:"+";font:500 13px var(--mono);color:var(--muted)}
+.bldg>summary h2 small{margin-left:auto}
+.bldg[open]>summary h2::after,.sw[open]>summary::after{content:"\2212"}
+.floor{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--row)}
+.floor h3{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:9px}
+.switches{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.sw{border:1px solid var(--line);border-radius:6px;min-width:0;max-width:100%}
+.sw[open]{width:280px}
+.sw.hit{border-color:var(--accent)}
+.sw>summary{display:flex;align-items:center;gap:8px;padding:7px 10px}
+.sw>summary::after{margin-left:auto;padding-left:4px}
+.sw-body{display:flex;flex-direction:column;gap:5px;padding:2px 10px 10px;font-size:12px;overflow-wrap:anywhere}
+
 .panel{position:absolute;top:12px;right:12px;width:260px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;
   box-shadow:0 8px 24px rgba(22,24,27,.10);transform-origin:top right;transition:opacity .15s var(--ease-out),transform .15s var(--ease-out)}
 @starting-style{.panel{opacity:0;transform:scale(.97)}}
@@ -155,6 +175,8 @@ svg.topo.mini .node,svg.topo.mini{cursor:pointer}
   nav .sect{display:none}
   nav .foot{margin:0;padding:0}
   main{padding:18px 14px 40px}
+  .floor{grid-template-columns:minmax(0,1fr);gap:6px}
+  .floor h3{padding:0}
   .panel{position:static;width:auto;margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){

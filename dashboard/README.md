@@ -16,7 +16,7 @@ Open http://localhost:8090. Self-check: `python3 test_nodeus.py`.
 
 ## Pages
 
-Overview, Devices, Topology, Alerts, Drift, Logs (LibreNMS event log), and Trace after Ideabase login.
+Overview, Devices, Topology, Campus map (buildings and floors from NetBox Locations), Alerts, Drift, Logs (LibreNMS event log), and Trace after Ideabase login.
 Config backups shows "not connected yet" until phase 2.
 
 ## Settings (`.env`)

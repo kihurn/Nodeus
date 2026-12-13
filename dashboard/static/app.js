@@ -20,6 +20,7 @@ const ICONS = {
   overview: "M2.5 2.5h4.5v4.500H2.500zM9 2.5h4.5v4.500H9zM2.5 9h4.500v4.500H2.500zM9 9h4.500v4.500H9z",
   devices: "M2 4h12v3.500H2zM2 8.500h12V12H2zM4.500 5.750h.010M4.500 10.250h.010",
   topology: "M6.500 2h3v3h-3zM2 11h3v3H2zM11 11h3v3h-3zM8 5v3M3.500 11V8h9v3",
+  campus: "M2.500 13.500h11M4 13.500V3h5v10.500M9 7h3v6.500M5.750 5.500h1.500M5.750 8h1.500M5.750 10.500h1.500",
   alerts: "M8 2a4 4 0 0 1 4 4c0 3 1.500 4.500 1.500 4.500h-11S4 9 4 6a4 4 0 0 1 4-4zM6.500 13a1.500 1.500 0 0 0 3 0",
   drift: "M2 5h9M8.500 2.500 11 5 8.500 7.500M14 11H5M7.500 8.500 5 11l2.500 2.500",
   backups: "M3 3h8l2 2v8H3zM5 3v3h5V3M5 13V9h6v4",
@@ -177,6 +178,26 @@ function devicePanel(id) {
       h("button", { type: "button", onclick: () => { picked = null; page.update(); } }, "Close")));
 }
 
+// ---------- campus map ----------
+const opened = new Set(); // building and switch rows the user has open
+
+// shortcut: floor names are not agreed yet (B1, LG, G, 3, 3M assumed); revisit when NetBox Locations are filled.
+function floorRank(name) {
+  const m = /(?:^|[ _-])(lg|g|b(\d+)|(\d+)(m?))$/i.exec(name);
+  if (!m) return -99;
+  if (m[2]) return -Number(m[2]);
+  if (m[3]) return Number(m[3]) + (m[4] ? 0.5 : 0);
+  return m[1].toLowerCase() === "g" ? 0 : -0.5;
+}
+console.assert(["B1", "LG", "Level G", "3", "3M", "10"].map(floorRank).every((r, i, a) => !i || r > a[i - 1]), "floor order");
+
+// <details> that stays open across refreshes. A click reaches the summary before the browser toggles it.
+function fold(key, cls, force, head, ...body) {
+  const box = h(`details.${cls}`, { open: force || opened.has(key) },
+    h("summary", { "data-key": key, onclick: () => { box.open ? opened.delete(key) : opened.add(key); } }, head), body);
+  return box;
+}
+
 // ---------- pages ----------
 const PAGES = {
   overview(root) {
@@ -294,6 +315,49 @@ const PAGES = {
       h("p.legend", {}, h("span", {}, h("i.key"), "Up (green centre)"), h("span", {}, h("i.key.down"), "Down (!)"),
         h("span", {}, h("i.key.un"), "Not monitored"))));
     return { update: draw };
+  },
+
+  campus(root) {
+    let q = "";
+    const results = h("div");
+    const hit = (d) => q !== "" && `${d.name} ${d.ip}`.toLowerCase().includes(q);
+    const chip = (d) => {
+      const box = fold(`d:${d.id}`, "sw", hit(d), [dot(d.status === "up" ? "ok" : "bad"), h("span.mono", {}, d.name)],
+        h("div.sw-body", {},
+          h("p", {}, d.status === "up" ? "Up" : `Down, seen ${ago(d.since)} ago`),
+          h("p.mono", {}, d.ip),
+          h("p.muted", {}, "Connected access points: not connected yet."),
+          h("p", {}, h("a", { href: `#devices/${d.id}` }, "Open device"))));
+      if (hit(d)) box.classList.add("hit");
+      return box;
+    };
+    const building = (name, devices) => {
+      const down = devices.filter((d) => d.status === "down").length;
+      const floors = uniq(devices.map((d) => d.floor)).sort((a, b) => floorRank(b) - floorRank(a));
+      if (devices.some((d) => !d.floor)) floors.push(null);
+      return fold(`b:${name}`, "card.bldg", devices.some(hit),
+        h("h2", {}, h("span.bname", {}, dot(down ? "bad" : "ok"), name),
+          h("small", {}, `${devices.length} device${devices.length > 1 ? "s" : ""} · ${down ? `${down} down` : "all up"}`)),
+        floors.map((f) => h("div.floor", {}, h("h3", {}, f || "Unassigned"),
+          h("div.switches", {}, devices.filter((d) => (d.floor || null) === f).sort(byName).map(chip)))));
+    };
+    const list = () => {
+      if (!S.sources.netbox?.updated) {
+        return results.replaceChildren(card("Buildings", null, h("p.empty", {}, "Locations come from NetBox: not connected yet.")));
+      }
+      const groups = new Map();
+      for (const d of S.devices) groups.set(d.building || null, [...(groups.get(d.building || null) || []), d]);
+      const names = uniq([...groups.keys()]);
+      if (groups.has(null)) names.push(null);
+      const shown = names.filter((n) => !q || groups.get(n).some(hit));
+      const focused = document.activeElement?.dataset.key;
+      results.replaceChildren(shown.length ? h("div.campus", {}, shown.map((n) => building(n || "Unassigned", groups.get(n))))
+        : card("Buildings", null, h("p.empty", {}, S.devices.length ? "No device matches that name or IP." : "None monitored yet.")));
+      if (focused) [...results.querySelectorAll("summary")].find((s) => s.dataset.key === focused)?.focus({ preventScroll: true });
+    };
+    root.replaceChildren(h("div.filters", {}, h("input", { type: "search", placeholder: "Search name or IP",
+      "aria-label": "Search the campus", oninput: (e) => { q = e.target.value.trim().toLowerCase(); list(); } })), results);
+    return { update: list };
   },
 
   alerts(root) {
@@ -441,7 +505,7 @@ function drawNav() {
   const logout = async (e) => { e.preventDefault(); await api("api/logout", {}); await poll(); location.hash = "overview"; };
   $("nav").replaceChildren(...[
     h("div.brand", {}, h("span.logo", {}, "N"), "Nodeus"),
-    item("overview", "Overview"), item("devices", "Devices"), item("topology", "Topology"),
+    item("overview", "Overview"), item("devices", "Devices"), item("topology", "Topology"), item("campus", "Campus map"),
     item("alerts", "Alerts", S ? issues().filter((r) => r.tag === "bad").length + S.alerts.length : 0),
     S?.logged_in ? item("trace", "Trace") : null,
     h("div.sect", {}, "Assurance"),
