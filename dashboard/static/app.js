@@ -118,7 +118,7 @@ function miniView() {
   S.nodes.forEach((n) => n.parent !== null && kids.get(n.parent).push(n));
   const under = (n) => kids.get(n.id).flatMap((k) => [k, ...under(k)]);
   const root = S.nodes.filter((n) => n.parent === null).sort((a, b) => under(b).length - under(a).length)[0];
-  if (!root) return { nodes: [], more: new Map() };
+  if (!root) return { nodes: [], more: new Map(), apart: [] };
   let near = kids.get(root.id);
   if (near.length > 12) near = near.filter((n) => kids.get(n.id).length || n.status === "down");
   const nodes = [root, ...near], shown = new Set(nodes.map((n) => n.id));
@@ -126,7 +126,8 @@ function miniView() {
     const hidden = (n === root ? kids.get(n.id).filter((k) => !shown.has(k.id)).flatMap((k) => [k, ...under(k)]) : under(n));
     return [n.id, { count: hidden.length, down: hidden.filter((x) => x.status === "down").length }];
   }));
-  return { nodes, more };
+  const linked = new Set([root.id, ...under(root).map((n) => n.id)]);
+  return { nodes, more, apart: S.nodes.filter((n) => !linked.has(n.id)) };
 }
 
 // Overview: the root on top, its neighbours wrapped into rows so labels stay readable in a card.
@@ -138,6 +139,14 @@ function wrapped(nodes) {
     pos.set(n.id, { x: ((cols - inRow) / 2 + i % cols + 0.5) * gapX, y: (row + 1) * gapY + 34, n });
   });
   return { pos, width: cols * gapX, height: Math.ceil(near.length / cols) * gapY + 92 };
+}
+
+// The overview draws one tree only; say what it leaves out, so an outage there is not missed.
+function apartNote() {
+  const { apart } = miniView();
+  if (!apart.length) return null;
+  const down = apart.filter((n) => n.status === "down").length;
+  return h("p.muted", {}, `${apart.length} more not linked to these${down ? `, ${down} down` : ""}. `, h("a", { href: "#topology" }, "See them"));
 }
 
 function layout(nodes) {
@@ -269,9 +278,10 @@ const PAGES = {
                 : kpi("#drift", "Drift from intended", na("Cannot compare"), "needs NetBox and LibreNMS"),
           kpi("#backups", "Configs backed up", na("Not connected yet"), "Oxidized comes in phase 2")),
         h("div.cols-2", {},
-          card("Core topology", "busiest switch and its neighbours",
+          card("Core topology", "top of the network and its neighbours",
             S.links.length ? h("div.topo-scroll", { onclick: () => { location.hash = "topology"; } }, topologySvg(true))
                            : h("p.empty", {}, "No links yet."),
+            apartNote(),
             h("p.after", {}, h("a", { href: "#topology" }, "Open topology"))),
           card("Recent events", "LibreNMS event log", eventList(S.events.slice(0, 6)))),
         h("div.cols-3", {},
@@ -365,7 +375,8 @@ const PAGES = {
     const results = h("div");
     const hit = (d) => q !== "" && `${d.name} ${d.ip}`.toLowerCase().includes(q);
     const apHit = (a) => {
-      const hex = /^[0-9a-f:.-]{4,}$/.test(q) ? q.replace(/[:.-]/g, "") : "";
+      // digits and dots are an IP fragment, not part of a MAC
+      const hex = /^[0-9a-f:.-]{4,}$/.test(q) && !/^[\d.]+$/.test(q) ? q.replace(/[:.-]/g, "") : "";
       return q !== "" && (`${a.name} ${a.mac}`.toLowerCase().includes(q) || (hex !== "" && a.mac.toLowerCase().replace(/[:.-]/g, "").includes(hex)));
     };
     const chip = (d) => {
