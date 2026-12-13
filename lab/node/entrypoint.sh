@@ -10,9 +10,9 @@ mkdir -p /var/agentx
 [ "$1" = restart ] || cat > /etc/snmp/snmpd.conf <<CONF
 agentAddress udp:161
 rocommunity ${SNMP_RO} default
-sysName $(hostname)
+sysName ${SYS_NAME:-$(hostname)}
 sysDescr ${SYS_DESCR}
-sysLocation lab
+sysLocation ${SYS_LOCATION:-lab}
 sysServices 6
 pass_persist .1.3.6.1.2.1.17 /usr/local/bin/bridge_mib.py
 master agentx

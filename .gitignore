@@ -7,3 +7,6 @@ engines/netbox/env/
 engines/netbox/gen-secrets.sh
 engines/oxidized/.rendered/
 desktop/devices.txt
+lab/sunway/data/
+lab/sunway/topology.clab.yml
+__pycache__/

@@ -2,7 +2,8 @@
 # Usage: switch.sh "<trunk ports>" "<access port:vlan> ..."
 # Trunks carry VLANs 10 and 20 tagged; access ports are untagged in one VLAN.
 set -e
-ip link add br0 type bridge vlan_filtering 1 2>/dev/null || true
+# BR_STP=1 turns on spanning tree before any port joins (labs with redundant links)
+ip link add br0 type bridge vlan_filtering 1 ${BR_STP:+stp_state 1} 2>/dev/null || true
 ip link set br0 up
 for p in $1; do
   ip link set "$p" master br0 && ip link set "$p" up

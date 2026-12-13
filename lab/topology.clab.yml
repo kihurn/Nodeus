@@ -4,7 +4,7 @@ name: ideabase
 
 mgmt:
   network: clab
-  ipv4-subnet: 172.20.20.0/24
+  ipv4-subnet: 172.20.0.0/16   # /16 so the Sunway simulation (172.20.16-17.x) shares it
 
 topology:
   defaults:
