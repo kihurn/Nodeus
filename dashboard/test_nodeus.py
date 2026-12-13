@@ -50,7 +50,9 @@ ln = {
 }
 nb = {
     "devices": [{"id": n, "name": name, "serial": "", "os_version": "1", "role": "core" if n == 1 else "switch", "vendor": "V",
-                 "site": "S", "building": None, "floor": None} for n, name in ((1, "core"), (2, "dist"), (9, "gone"))],
+                 "site": "S", "building": None, "floor": None} for n, name in ((1, "core"), (2, "dist"), (9, "gone"))]
+    + [{"id": 50, "name": "ap1", "serial": "", "os_version": "", "role": "access-point", "vendor": "V", "site": "S",
+        "building": "B", "floor": "F", "ap_mac": "aa:bb:cc:00:00:01", "uplink_switch": "dist"}],
     "interfaces": [{"id": 11, "device_id": 1, "name": "e1", "description": "e1"},
                    {"id": 12, "device_id": 1, "name": "e2", "description": "old"},
                    {"id": 21, "device_id": 2, "name": "e1", "description": "e1"},
@@ -66,6 +68,8 @@ assert nodes["dist"]["down_behind"] is None and nodes["access"]["down_behind"] =
 kinds = {(r["device"], r["kind"]) for r in v["drift"]}
 assert kinds == {("dist", "OS version"), ("access", "new device"), ("gone", "device not monitored"),
                  ("core", "description"), ("core", "cable not in NetBox"), ("core", "cable not seen")}, kinds
+assert v["aps"] == [{"name": "ap1", "mac": "aa:bb:cc:00:00:01", "switch": "dist", "building": "B", "floor": "F"}]
+assert all(n["name"] != "ap1" for n in v["devices"] + v["nodes"]), "an AP is inventory, not a monitored device"
 later = build({**ln, "links": ln["links"][:2]}, nb, state, now=200)
 assert [c["kind"] for c in later["changes"]] == ["lost link"]
 assert all(r["first_seen"] == 100 for r in later["drift"] if r["kind"] == "OS version")

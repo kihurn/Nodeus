@@ -95,6 +95,8 @@ def netbox():
             "vendor": name((d.get("device_type") or {}).get("manufacturer")),
             "site": name(d.get("site")),
             "building": parent or loc, "floor": loc if parent else None,
+            "ap_mac": (d.get("custom_fields") or {}).get("ap_mac") or "",
+            "uplink_switch": (d.get("custom_fields") or {}).get("uplink_switch") or "",
         })
     interfaces = [{"id": i["id"], "device_id": i["device"]["id"], "name": i["name"],
                    "description": i.get("description") or ""} for i in all_of("dcim/interfaces/")]

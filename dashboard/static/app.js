@@ -111,16 +111,45 @@ function eventList(events) {
 const collapsed = new Set();
 let picked = null;
 
-function layout(nodes, mini) {
+// The overview cannot fit the whole campus: the busiest tree's root and its direct neighbours. With many
+// neighbours, only those that feed others (or hold an outage) get a circle; "+n" counts what is left out.
+function miniView() {
+  const kids = new Map(S.nodes.map((n) => [n.id, []]));
+  S.nodes.forEach((n) => n.parent !== null && kids.get(n.parent).push(n));
+  const under = (n) => kids.get(n.id).flatMap((k) => [k, ...under(k)]);
+  const root = S.nodes.filter((n) => n.parent === null).sort((a, b) => under(b).length - under(a).length)[0];
+  if (!root) return { nodes: [], more: new Map() };
+  let near = kids.get(root.id);
+  if (near.length > 12) near = near.filter((n) => kids.get(n.id).length || n.status === "down");
+  const nodes = [root, ...near], shown = new Set(nodes.map((n) => n.id));
+  const more = new Map(nodes.map((n) => {
+    const hidden = (n === root ? kids.get(n.id).filter((k) => !shown.has(k.id)).flatMap((k) => [k, ...under(k)]) : under(n));
+    return [n.id, { count: hidden.length, down: hidden.filter((x) => x.status === "down").length }];
+  }));
+  return { nodes, more };
+}
+
+// Overview: the root on top, its neighbours wrapped into rows so labels stay readable in a card.
+function wrapped(nodes) {
+  const [root, ...near] = nodes, cols = Math.max(1, Math.min(5, near.length)), gapX = 128, gapY = 86;
+  const pos = new Map(root ? [[root.id, { x: cols * gapX / 2, y: 34, n: root }]] : []);
+  near.forEach((n, i) => {
+    const row = Math.floor(i / cols), inRow = Math.min(cols, near.length - row * cols);
+    pos.set(n.id, { x: ((cols - inRow) / 2 + i % cols + 0.5) * gapX, y: (row + 1) * gapY + 34, n });
+  });
+  return { pos, width: cols * gapX, height: Math.ceil(near.length / cols) * gapY + 92 };
+}
+
+function layout(nodes) {
   const kids = new Map(nodes.map((n) => [n.id, []]));
   const roots = [];
   for (const n of nodes) (n.parent === null ? roots : kids.get(n.parent)).push(n);
   const order = (a, b) => place(a).localeCompare(place(b)) || byName(a, b);
-  const gapX = mini ? 84 : 104, gapY = mini ? 82 : 104;
+  const gapX = 104, gapY = 104;
   const pos = new Map();
   let leaf = 0, deepest = 0;
   const walk = (n, depth) => {
-    const open = !collapsed.has(n.id) || mini;
+    const open = !collapsed.has(n.id);
     const below = open ? kids.get(n.id).sort(order).map((k) => walk(k, depth + 1)) : [];
     const x = below.length ? (below[0] + below[below.length - 1]) / 2 : leaf++ * gapX;
     pos.set(n.id, { x: x + gapX / 2, y: depth * gapY + 34, n, children: kids.get(n.id).length });
@@ -128,11 +157,12 @@ function layout(nodes, mini) {
     return x;
   };
   roots.sort(order).forEach((r) => walk(r, 0));
-  return { pos, width: Math.max(1, leaf) * gapX, height: deepest * gapY + (mini ? 74 : 92) };
+  return { pos, width: Math.max(1, leaf) * gapX, height: deepest * gapY + 92 };
 }
 
 function topologySvg(mini, onPick) {
-  const { pos, width, height } = layout(S.nodes, mini);
+  const view = mini ? miniView() : { nodes: S.nodes, more: new Map() };
+  const { pos, width, height } = mini ? wrapped(view.nodes) : layout(view.nodes);
   const edges = S.links.filter((l) => pos.has(l.a) && pos.has(l.b)).map((l) => {
     const [p, q] = [pos.get(l.a), pos.get(l.b)].sort((a, b) => a.y - b.y);
     const down = p.n.status === "down" || q.n.status === "down";
@@ -150,8 +180,12 @@ function topologySvg(mini, onPick) {
       h("circle.body", { cx: x, cy: y, r: 13 }),
       n.status === "down" ? h("text.bang", { x, y: y + 4, "text-anchor": "middle" }, "!") : null,
       n.status === "up" ? h("circle.state", { cx: x, cy: y, r: 4 }) : null,
-      h("text", { x, y: y + 30, "text-anchor": "middle" }, n.name.length > 15 ? n.name.slice(0, 14) + "…" : n.name),
+      h("text", { x, y: y + 30, "text-anchor": "middle" }, // campus names share a prefix, so the overview keeps both ends
+        mini && n.name.length > 18 ? `${n.name.slice(0, 3)}…${n.name.slice(-14)}`
+          : !mini && n.name.length > 15 ? n.name.slice(0, 14) + "…" : n.name),
       !mini && top && n.building ? h("text.muted", { x, y: y - 21, "text-anchor": "middle" }, n.building) : null,
+      view.more.get(n.id)?.count ? h(`text.${view.more.get(n.id).down ? "alarm" : "muted"}`, { x, y: y + 44, "text-anchor": "middle" },
+        `+${view.more.get(n.id).count}${view.more.get(n.id).down ? `, ${view.more.get(n.id).down} down` : ""}`) : null,
       h("title", {}, `${n.name}, ${n.status}`));
     if (mini || !children) return g;
     const shut = collapsed.has(n.id);
@@ -181,15 +215,15 @@ function devicePanel(id) {
 // ---------- campus map ----------
 const opened = new Set(); // building and switch rows the user has open
 
-// shortcut: floor names are not agreed yet (B1, LG, G, 3, 3M assumed); revisit when NetBox Locations are filled.
+// shortcut: floor names are not agreed yet (B1, LG, G, M between G and 1, 3, 3M assumed); revisit with the real list.
 function floorRank(name) {
-  const m = /(?:^|[ _-])(lg|g|b(\d+)|(\d+)(m?))$/i.exec(name);
+  const m = /(?:^|[ _-])(lg|g|m|b(\d+)|(\d+)(m?))$/i.exec(name);
   if (!m) return -99;
   if (m[2]) return -Number(m[2]);
   if (m[3]) return Number(m[3]) + (m[4] ? 0.5 : 0);
-  return m[1].toLowerCase() === "g" ? 0 : -0.5;
+  return { g: 0, m: 0.5, lg: -0.5 }[m[1].toLowerCase()];
 }
-console.assert(["B1", "LG", "Level G", "3", "3M", "10"].map(floorRank).every((r, i, a) => !i || r > a[i - 1]), "floor order");
+console.assert(["B1", "LG", "Level G", "Level M", "3", "3M", "10"].map(floorRank).every((r, i, a) => !i || r > a[i - 1]), "floor order");
 
 // <details> that stays open across refreshes. A click reaches the summary before the browser toggles it.
 function fold(key, cls, force, head, ...body) {
@@ -197,6 +231,15 @@ function fold(key, cls, force, head, ...body) {
     h("summary", { "data-key": key, onclick: () => { box.open ? opened.delete(key) : opened.add(key); } }, head), body);
   return box;
 }
+
+// Nothing polls the access points (no wireless controller), so they never get a status colour.
+function apTable(aps, withSwitch) {
+  return table(withSwitch ? ["Access point", "MAC", "Uplink switch"] : ["Access point", "MAC"], [...aps].sort(byName).map((a) => h("tr", {},
+    h("td.mono", {}, a.name), h("td.mono.muted", {}, a.mac || "–"),
+    withSwitch ? h("td", {}, S.devices.some((d) => d.name === a.switch) ? deviceLink(a.switch)
+      : h("span.muted", {}, a.switch ? `${a.switch} (not monitored)` : "unknown")) : null)), "None recorded in NetBox.");
+}
+const apsOn = (name) => S.aps.filter((a) => a.switch === name);
 
 // ---------- pages ----------
 const PAGES = {
@@ -226,7 +269,7 @@ const PAGES = {
                 : kpi("#drift", "Drift from intended", na("Cannot compare"), "needs NetBox and LibreNMS"),
           kpi("#backups", "Configs backed up", na("Not connected yet"), "Oxidized comes in phase 2")),
         h("div.cols-2", {},
-          card("Core topology", "from LLDP",
+          card("Core topology", "busiest switch and its neighbours",
             S.links.length ? h("div.topo-scroll", { onclick: () => { location.hash = "topology"; } }, topologySvg(true))
                            : h("p.empty", {}, "No links yet."),
             h("p.after", {}, h("a", { href: "#topology" }, "Open topology"))),
@@ -321,41 +364,55 @@ const PAGES = {
     let q = "";
     const results = h("div");
     const hit = (d) => q !== "" && `${d.name} ${d.ip}`.toLowerCase().includes(q);
+    const apHit = (a) => {
+      const hex = /^[0-9a-f:.-]{4,}$/.test(q) ? q.replace(/[:.-]/g, "") : "";
+      return q !== "" && (`${a.name} ${a.mac}`.toLowerCase().includes(q) || (hex !== "" && a.mac.toLowerCase().replace(/[:.-]/g, "").includes(hex)));
+    };
     const chip = (d) => {
       const box = fold(`d:${d.id}`, "sw", hit(d), [dot(d.status === "up" ? "ok" : "bad"), h("span.mono", {}, d.name)],
         h("div.sw-body", {},
           h("p", {}, d.status === "up" ? "Up" : `Down, seen ${ago(d.since)} ago`),
           h("p.mono", {}, d.ip),
-          h("p.muted", {}, "Connected access points: not connected yet."),
+          apsOn(d.name).length ? [h("p.muted", {}, `${apsOn(d.name).length} access points, not monitored`), apTable(apsOn(d.name), false)]
+            : h("p.muted", {}, "No access points recorded in NetBox."),
           h("p", {}, h("a", { href: `#devices/${d.id}` }, "Open device"))));
       if (hit(d)) box.classList.add("hit");
       return box;
     };
-    const building = (name, devices) => {
+    const building = (name, devices, aps) => {
       const down = devices.filter((d) => d.status === "down").length;
-      const floors = uniq(devices.map((d) => d.floor)).sort((a, b) => floorRank(b) - floorRank(a));
-      if (devices.some((d) => !d.floor)) floors.push(null);
-      return fold(`b:${name}`, "card.bldg", devices.some(hit),
-        h("h2", {}, h("span.bname", {}, dot(down ? "bad" : "ok"), name),
-          h("small", {}, `${devices.length} device${devices.length > 1 ? "s" : ""} · ${down ? `${down} down` : "all up"}`)),
-        floors.map((f) => h("div.floor", {}, h("h3", {}, f || "Unassigned"),
-          h("div.switches", {}, devices.filter((d) => (d.floor || null) === f).sort(byName).map(chip)))));
+      const all = [...devices, ...aps];
+      const floors = uniq(all.map((d) => d.floor)).sort((a, b) => floorRank(b) - floorRank(a));
+      if (all.some((d) => !d.floor)) floors.push(null);
+      const count = [devices.length ? `${devices.length} switch${devices.length > 1 ? "es" : ""}` : null,
+        aps.length ? `${aps.length} AP${aps.length > 1 ? "s" : ""}` : null, down ? `${down} down` : devices.length ? "all up" : null];
+      return fold(`b:${name}`, "card.bldg", devices.some(hit) || aps.some(apHit),
+        h("h2", {}, h("span.bname", {}, dot(down ? "bad" : devices.length ? "ok" : "off"), name), h("small", {}, count.filter(Boolean).join(" · "))),
+        floors.map((f) => {
+          const here = aps.filter((a) => (a.floor || null) === f);
+          return h("div.floor", {}, h("h3", {}, f || "Unassigned"),
+            h("div.switches", {}, devices.filter((d) => (d.floor || null) === f).sort(byName).map(chip),
+              here.length ? fold(`a:${name}:${f}`, "sw.aps", here.some(apHit), [dot("off"), h("span", {}, `${here.length} access point${here.length > 1 ? "s" : ""}`)],
+                h("div.sw-body", {}, h("p.muted", {}, "Not monitored: no wireless controller connected."), apTable(here, true))) : null));
+        }));
     };
     const list = () => {
       if (!S.sources.netbox?.updated) {
         return results.replaceChildren(card("Buildings", null, h("p.empty", {}, "Locations come from NetBox: not connected yet.")));
       }
       const groups = new Map();
-      for (const d of S.devices) groups.set(d.building || null, [...(groups.get(d.building || null) || []), d]);
+      const group = (key) => groups.get(key) || groups.set(key, { devices: [], aps: [] }).get(key);
+      S.devices.forEach((d) => group(d.building || null).devices.push(d));
+      S.aps.forEach((a) => group(a.building || null).aps.push(a));
       const names = uniq([...groups.keys()]);
       if (groups.has(null)) names.push(null);
-      const shown = names.filter((n) => !q || groups.get(n).some(hit));
+      const shown = names.filter((n) => !q || groups.get(n).devices.some(hit) || groups.get(n).aps.some(apHit));
       const focused = document.activeElement?.dataset.key;
-      results.replaceChildren(shown.length ? h("div.campus", {}, shown.map((n) => building(n || "Unassigned", groups.get(n))))
-        : card("Buildings", null, h("p.empty", {}, S.devices.length ? "No device matches that name or IP." : "None monitored yet.")));
+      results.replaceChildren(shown.length ? h("div.campus", {}, shown.map((n) => building(n || "Unassigned", groups.get(n).devices, groups.get(n).aps)))
+        : card("Buildings", null, h("p.empty", {}, S.devices.length ? "No switch or access point matches that name, IP or MAC." : "None monitored yet.")));
       if (focused) [...results.querySelectorAll("summary")].find((s) => s.dataset.key === focused)?.focus({ preventScroll: true });
     };
-    root.replaceChildren(h("div.filters", {}, h("input", { type: "search", placeholder: "Search name or IP",
+    root.replaceChildren(h("div.filters", {}, h("input", { type: "search", placeholder: "Search name, IP or MAC",
       "aria-label": "Search the campus", oninput: (e) => { q = e.target.value.trim().toLowerCase(); list(); } })), results);
     return { update: list };
   },
@@ -481,13 +538,14 @@ function deviceDetail(root, id) {
         card("Drift", null, S.drift === null ? h("p.empty", {}, "Cannot compare yet.")
           : table(["Difference", "NetBox says", "Network says"], drift.map((r) => h("tr", {},
             h("td", {}, `${r.kind} ${r.subject}`), h("td.mono.muted", {}, r.netbox ?? "not recorded"), h("td.mono", {}, r.live ?? "not seen"))), "Matches NetBox."))),
+      card("Access points", "from NetBox, not monitored", apTable(apsOn(d.name), false)),
       card("Ports", `${detail.ports.length}`, table(["Port", "Link", "Description", "Speed", "MAC"], detail.ports.map((p) => h("tr", {},
         h("td.mono", {}, p.name),
         h("td", {}, h(`span.tag${p.oper === "up" ? ".ok" : ""}`, {}, p.admin === "down" ? "disabled" : p.oper || "–")),
         h("td", {}, p.alias || "–"), h("td.mono.muted", {}, p.speed ? (p.speed >= 1e9 ? `${p.speed / 1e9} G` : `${p.speed / 1e6} M`) : "–"),
         h("td.mono.muted", {}, p.mac || "–"))), "No ports reported.")),
       h("div.cols-2", {}, card("Events", null, eventList(detail.events)),
-        card("Backups and access points", null, h("p.empty", {}, "Config backup: not connected yet."), h("p.empty", {}, "Connected access points: not connected yet.")))));
+        card("Backups", null, h("p.empty", {}, "Config backup: not connected yet.")))));
   };
   return { update: async () => {
     try { detail = await api(`api/device/${id}`); } catch (err) { if (err.status !== 404) throw err; }

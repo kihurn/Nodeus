@@ -19,7 +19,7 @@ PASSWORD = os.environ.get("IDEABASE_PASSWORD", "")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"} | set(filter(None, os.environ.get("ALLOWED_HOSTS", "").split(",")))
 SESSION_SECONDS = 8 * 3600
 CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
-SUMMARY = ("devices", "nodes", "links", "drift", "alerts", "rules", "changes", "sources")
+SUMMARY = ("devices", "aps", "nodes", "links", "drift", "alerts", "rules", "changes", "sources")
 
 cache = Cache(os.environ.get("NODEUS_STATE"))
 sessions = {}  # token -> expiry. In memory: a restart logs everyone out.

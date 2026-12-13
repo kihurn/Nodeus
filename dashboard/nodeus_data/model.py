@@ -108,7 +108,8 @@ def build_drift(devices, ports, links, nb):
         for ifname in sorted(set(have) - live_names):
             add(d["name"], "interface not live", ifname, None, ifname)
     live_names_all = {d["name"] for d in devices}
-    for name in sorted(set(by_name) - live_names_all):
+    # Access points are inventory only: nothing polls them, so their absence is not drift.
+    for name in sorted(n for n in set(by_name) - live_names_all if by_name[n].get("role") != "access-point"):
         add(name, "device not monitored", name, None)
 
     cabled = {frozenset(c["ends"]) for c in nb["cables"]}
@@ -214,6 +215,9 @@ def build(ln, nb, state, now=None):
 
     return {
         "devices": devices, "nodes": list(nodes.values()),
+        "aps": [{"name": d["name"], "mac": d.get("ap_mac", ""), "switch": d.get("uplink_switch", ""),
+                 "building": d.get("building"), "floor": d.get("floor")}
+                for d in (nb or {}).get("devices", []) if d.get("role") == "access-point"],
         "links": [{k: l[k] for k in ("a", "a_port", "b", "b_port")} for l in links],
         "drift": drift, "alerts": alerts, "rules": ln["rules"], "events": events,
         "changes": changes, "detail": detail,
