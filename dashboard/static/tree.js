@@ -38,7 +38,7 @@ function treeView(stage, state, { onPick, onDrop, onBack }) {
   world.append(edges);
   stage.replaceChildren(world);
   const boxes = new Map();
-  let model = null, last = null, dragging = false;
+  let model = null, last = null, dragging = false, hover = null;
 
   const chain = (id) => {
     const up = [];
@@ -46,9 +46,15 @@ function treeView(stage, state, { onPick, onDrop, onBack }) {
     return up;
   };
 
+  // a box with a single child opens it too: a building shows its core's switches, not one lonely box
+  function deepen(path) {
+    for (let kids; path.length && (kids = model.node(path[path.length - 1]).kids).length === 1 && model.node(kids[0]).kids.length;) path.push(kids[0]);
+    return path;
+  }
+
   function toggle(id) {
     const open = state.path.includes(id);
-    state.path = open || !model.node(id).kids.length ? chain(id) : [...chain(id), id];
+    state.path = open || !model.node(id).kids.length ? chain(id) : deepen([...chain(id), id]);
     state.hits = new Set();
     draw();
     camera();
@@ -77,6 +83,8 @@ function treeView(stage, state, { onPick, onDrop, onBack }) {
     el.type = "button";
     el.append(document.createElement("span"), document.createElement("small"));
     el.addEventListener("click", () => toggle(id));
+    const point = (on) => () => { hover = on ? id : null; connect(); };
+    for (const [type, on] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) el.addEventListener(type, point(on));
     el.addEventListener("dragstart", (e) => {
       dragging = true;
       e.dataTransfer.setData("text/plain", id);
@@ -126,31 +134,52 @@ function treeView(stage, state, { onPick, onDrop, onBack }) {
       el.style.opacity = "0";
       setTimeout(() => el.remove(), 140);
     }
-    // Children hang off a shared bar above their row; other links are a shallow curve between the two.
-    const line = (a, b, kind) => {
-      const [p, q] = [last.pos.get(a), last.pos.get(b)];
-      const [top, low] = p.y <= q.y ? [p, q] : [q, p];
-      const x1 = top.x + BOX.w / 2, x2 = low.x + BOX.w / 2, path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      const bar = low.y - BOX.row / 2;
-      path.setAttribute("d", kind === "tree" ? `M${x1} ${top.y + BOX.h}V${bar}H${x2}V${low.y}`
-        : top.y === low.y ? `M${x1} ${top.y + BOX.h}Q${(x1 + x2) / 2} ${top.y + BOX.h + 24} ${x2} ${low.y + BOX.h}`
-        : `M${x1} ${top.y + BOX.h}L${x2} ${low.y}`);
-      path.setAttribute("class", kind);
-      return path;
-    };
+    connect();
+  }
+
+  // Every line runs in the gaps between rows and beside the blocks, so none passes behind a box it does not join.
+  function connect() {
+    const at = (id) => last.pos.get(id);
+    const block = (ids) => ({ x: Math.min(...ids.map((id) => at(id).x)) - BOX.gx / 2, y: Math.min(...ids.map((id) => at(id).y)) });
+    const groups = new Map();
+    for (const [id, from] of last.parent) if (from) groups.set(from, [...(groups.get(from) || []), id]);
+    const left = block([...last.pos.keys()]).x;
     const wanted = [];
-    for (const [id, from] of last.parent) if (from) wanted.push([from, id, "tree"]);
-    const lead = model.head[0];
+    // from a box down to one in the block below it: later rows are reached down the block's left side
+    const drop = (a, b, ids) => {
+      const [top, low, { x, y }] = [at(a), at(b), block(ids)];
+      const x1 = top.x + BOX.w / 2, x2 = low.x + BOX.w / 2, bar = low.y - BOX.row / 2;
+      const side = low.y > y ? `V${y - BOX.row / 2}H${x}` : "";
+      wanted.push({ a, b, kind: "tree", d: `M${x1} ${top.y + BOX.h}${side}V${bar}H${x2}V${low.y}` });
+    };
+    for (const [from, ids] of groups) for (const id of ids) drop(from, id, ids);
+    const lead = model.head[0], below = model.rest.filter((id) => last.pos.has(id));
     for (const [a, b] of model.links) {
       if (!last.pos.has(a) || !last.pos.has(b) || last.parent.get(a) === b || last.parent.get(b) === a) continue;
-      wanted.push([a, b, a === lead || b === lead ? "tree" : "cross"]);
+      if (a === lead || b === lead) {
+        // the main building's lines only make sense while nothing is opened between it and the rest
+        const other = a === lead ? b : a;
+        if (!state.path.length && below.includes(other)) drop(lead, other, below);
+      } else if ([a, b].some((id) => id === hover || state.path.includes(id) || state.hits.has(id))) {
+        const [p, q] = [at(a), at(b)], under = (r) => r.y + BOX.h + BOX.row / 2 - 2;
+        wanted.push({ a, b, kind: "cross", d: `M${p.x + BOX.w / 2} ${p.y + BOX.h}V${under(p)}H${left}V${under(q)}H${q.x + BOX.w / 2}V${q.y + BOX.h}` });
+      }
     }
-    const sig = JSON.stringify(wanted.map(([a, b]) => [last.pos.get(a), last.pos.get(b)]));
-    if (sig !== edges.dataset.sig) {
-      edges.dataset.sig = sig;
-      edges.replaceChildren(...wanted.map(([a, b, cls]) => line(a, b, cls)));
-      edges.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
-    }
+    const sig = JSON.stringify(wanted.map((w) => w.d));
+    if (sig === edges.dataset.sig) return;
+    const moved = edges.dataset.tree !== JSON.stringify([...last.pos.values()]);
+    edges.dataset.sig = sig;
+    edges.dataset.tree = JSON.stringify([...last.pos.values()]);
+    edges.replaceChildren(...wanted.map((w) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", w.d);
+      path.setAttribute("class", w.kind);
+      path.dataset.a = w.a;
+      path.dataset.b = w.b;
+      return path;
+    }));
+    // lines wait for the boxes to arrive; hovering only adds a line, so it must not blink the rest
+    if (moved) edges.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
   }
 
   const resize = new ResizeObserver(() => { if (model && stage.isConnected) { draw(); camera(); } });
@@ -167,7 +196,9 @@ function treeView(stage, state, { onPick, onDrop, onBack }) {
     show() { draw(); camera(); },
     up() {
       state.focus = null;
-      state.path = state.path.slice(0, -1);
+      // skip the levels that opened by themselves
+      do state.path = state.path.slice(0, -1);
+      while (state.path.length && model.node(state.path[state.path.length - 1]).kids.length === 1);
       draw();
       camera();
       onBack();

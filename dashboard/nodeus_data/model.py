@@ -33,6 +33,14 @@ def build_links(ln, ports, nodes):
     return links
 
 
+def is_cable(link):
+    """False for a neighbour seen port-to-port over management interfaces.
+
+    shortcut: those share one flat bridge in the lab; drift still compares them, the topology does not draw them.
+    """
+    return not all(str(link[p]).lower().startswith(("eth0", "mgmt", "management")) for p in ("a_port", "b_port"))
+
+
 def build_tree(nodes, links):
     """Set parent and depth on every node: breadth-first from the top of the network."""
     near = {n: set() for n in nodes}
@@ -42,7 +50,9 @@ def build_tree(nodes, links):
 
     def top_first(n):
         rank = ROLE_RANK.get(nodes[n].get("role"), 99)
-        return (rank, -len(near[n]), nodes[n]["name"])
+        # a core feeds other buildings; a big building's own distribution switch only has many links
+        reach = {nodes[m].get("building") for m in near[n]} - {nodes[n].get("building"), None}
+        return (rank, -len(reach), -len(near[n]), nodes[n]["name"])
 
     done = set()
     for root in sorted(nodes, key=top_first):
@@ -193,7 +203,8 @@ def build(ln, nb, state, now=None):
     for l in links:
         if l["b"] not in nodes:
             nodes[l["b"]] = {"id": l["b"], "name": l["b"][2:], "status": "unmonitored", "role": None}
-    build_tree(nodes, links)
+    cabled = [l for l in links if is_cable(l)]
+    build_tree(nodes, cabled)
     group_down(nodes)
 
     drift = None  # None means "cannot compare", which is not the same as "no drift"
@@ -251,7 +262,7 @@ def build(ln, nb, state, now=None):
     return {
         "devices": devices, "nodes": list(nodes.values()),
         "aps": aps, "locations": locations,
-        "links": [{k: l[k] for k in ("a", "a_port", "b", "b_port")} for l in links],
+        "links": [{k: l[k] for k in ("a", "a_port", "b", "b_port")} for l in cabled],
         "drift": drift, "alerts": alerts, "rules": ln["rules"], "events": events,
         "changes": changes, "detail": detail,
         "trace": {"fdb": [{"device": names.get(f["device_id"]), "port": ports.get(f["port_id"], {}).get("ifName"),

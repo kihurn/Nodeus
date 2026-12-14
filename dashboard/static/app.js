@@ -287,11 +287,34 @@ function mapModel(kind) {
   for (const [a, b] of pairs.values()) for (const id of [a, b]) degree.set(id.slice(2), (degree.get(id.slice(2)) || 0) + 1);
   const top = [...inside.keys()].filter((n) => n !== NOWHERE).sort((a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || a.localeCompare(b))[0]
     ?? (inside.has(NOWHERE) ? NOWHERE : null);
-  const names = [...inside.keys()].filter((n) => n !== top && n !== NOWHERE).sort();
+  let names = [...inside.keys()].filter((n) => n !== top && n !== NOWHERE).sort();
+  if (kind === "topology" && top) names = showCores(nodes, pairs, byId, home, top, names);
   if (inside.has(NOWHERE) && top !== NOWHERE) names.push(NOWHERE);
   return { nodes, node: (id) => nodes.get(id), head: top ? [`b:${top}`] : [], rest: names.map((n) => `b:${n}`),
     // the campus view is a location hierarchy: only the lead's lines, no cabling across it
     links: kind === "topology" ? [...pairs.values(), ...deviceLinks] : [...pairs.values()].filter((p) => p.includes(`b:${top}`)) };
+}
+
+// Names the main and second core, says how unlinked-to-main buildings are reached, and orders them by that.
+function showCores(nodes, pairs, byId, home, top, names) {
+  const count = new Map(), peers = new Set();
+  for (const l of S.links) for (const id of [l.a, l.b]) count.set(id, (count.get(id) || 0) + 1);
+  const busiest = (list) => list.sort((a, b) => (count.get(b.id) || 0) - (count.get(a.id) || 0))[0];
+  const main = busiest(S.nodes.filter((n) => home(n) === top && n.parent === null));
+  if (main) for (const l of S.links) if (l.a === main.id || l.b === main.id) peers.add(l.a === main.id ? l.b : l.a);
+  const second = main && busiest(S.nodes.filter((n) => peers.has(n.id) && home(n) !== top));
+  const tag = (id, text) => { const n = nodes.get(id); if (n) n.sub = [text, n.sub].filter(Boolean).join(" · "); };
+  const near = (name) => [...pairs.values()].filter((p) => p.includes(`b:${name}`)).map((p) => p.find((id) => id !== `b:${name}`).slice(2));
+  const direct = new Set(near(top)), order = new Map();
+  for (const name of names) {
+    const via = near(name).find((n) => direct.has(n));
+    order.set(name, direct.has(name) ? 1 : via ? 2 : 3);
+    const box = nodes.get(`b:${name}`);
+    if (!direct.has(name)) box.sub = `${box.sub} · ${via ? `via ${via}` : "no link seen"}`;
+  }
+  if (main) { tag(`d:${main.id}`, "main core"); tag(`b:${top}`, "main core"); }
+  if (second) { tag(`d:${second.id}`, "2nd core"); tag(`b:${home(second)}`, "2nd core"); order.set(home(second), 0); }
+  return names.sort((a, b) => order.get(a) - order.get(b));
 }
 
 // Ids from the top down to `id`, for jumping to a search hit.

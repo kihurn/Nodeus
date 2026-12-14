@@ -5,6 +5,7 @@ import os
 import tempfile
 
 import campus3d
+from nodeus_data import model
 
 from nodeus_data import build, netbox_write, sources, trace
 from nodeus_data.model import suggest
@@ -124,4 +125,10 @@ with tempfile.TemporaryDirectory() as root:
     assert campus3d.resolve(root, "/campus/") and campus3d.resolve(root, "/3d/minimal.html")
     for bad in ("/campus/shot.png", "/3d/export.py", "/college.json", "/campus/../college.json", "/3d/../../x.json", "/"):
         assert campus3d.resolve(root, bad) is None, bad
+# the top is the switch that feeds other buildings, not the one with the most ports used
+net = {i: {"name": n, "building": b, "role": "switch"} for i, (n, b) in enumerate(
+    [("core", "S"), ("dist", "U"), ("u1", "U"), ("u2", "U"), ("u3", "U"), ("n1", "N"), ("e1", "E")])}
+model.build_tree(net, [{"a": a, "b": b} for a, b in [(0, 1), (0, 5), (0, 6), (1, 2), (1, 3), (1, 4)]])
+assert net[0]["parent"] is None and net[1]["parent"] == 0
+assert not model.is_cable({"a_port": "eth0", "b_port": "mgmt0"}) and model.is_cable({"a_port": "eth0", "b_port": "ethernet-1/1"})
 print("ok")
