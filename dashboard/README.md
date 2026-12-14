@@ -22,6 +22,8 @@ geometry, so they stay outside Git). The Campus map then gets a 2D/3D toggle. Th
 The viewer cannot call the API. The dashboard posts it `{type: "nodeus:switches", v: 1, buildings: {nb: {G: [{name, status}]}}}`
 on load, on each refresh, and when the viewer posts `{type: "nodeus:ready"}` to its parent. Buildings `nb`, `sb`, `nub`,
 `eb`, `gc`; floors without the word "Level". There are no x/y positions.
+To show details on a click, the viewer posts `{type: "nodeus:select", name}` (switch or access point name, any case) to its
+parent; the dashboard shows them in its own panel, so addresses never enter the frame.
 
 ## Pages
 

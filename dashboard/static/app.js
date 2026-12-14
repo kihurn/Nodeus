@@ -223,20 +223,42 @@ function view3dPage(root) {
   let loaded = false; // before that the frame is still blank, on this origin
   const send = () => loaded && frame.contentWindow?.postMessage(switches3d(), `http://${location.hostname}:${S.campus3d}`);
   frame.addEventListener("load", () => { loaded = true; send(); });
+  // A click in the viewer sends back only a name; the details are shown here, so they never enter the frame.
+  const side = h("div"), choice = {};
+  let picked = null, shown = "";
+  const panel = () => {
+    const same = (x) => x.name.toLowerCase() === picked.toLowerCase();
+    const dev = picked && S.devices.find(same), ap = picked && !dev && S.aps.find(same);
+    const sig = picked ? JSON.stringify([picked, dev?.status, dev?.since, (dev || ap)?.location_id, dev?.version, S.logged_in]) : "";
+    if (sig === shown) return;
+    const again = shown && side.firstChild;
+    shown = sig;
+    if (!picked) return side.replaceChildren();
+    const close = () => { picked = null; panel(); };
+    const el = dev || ap ? mapPanel(dev ? { dev, status: dev.status } : { ap, status: "off" }, choice, close)
+      : h("aside.panel", { "aria-label": picked }, h("h3", {}, dot("off"), picked), h("p", {}, "Not found in NetBox or LibreNMS."),
+        h("p.more", {}, h("span"), h("button", { type: "button", onclick: close }, "Close")));
+    if (again) el.classList.add("instant");
+    side.replaceChildren(el);
+  };
   const ready = (e) => {
     if (!frame.isConnected) return removeEventListener("message", ready);
-    if (e.source === frame.contentWindow && e.data?.type === "nodeus:ready") { loaded = true; send(); }
+    if (e.source !== frame.contentWindow) return;
+    if (e.data?.type === "nodeus:ready") { loaded = true; send(); }
+    if (e.data?.type === "nodeus:select" && typeof e.data.name === "string") { picked = e.data.name; choice.to = undefined; panel(); }
   };
   addEventListener("message", ready);
   const tabs = VIEWERS.map(([path, label]) => toggle(label, viewer3d === path, () => {
     viewer3d = path;
     loaded = false;
+    picked = null;
+    panel();
     frame.src = src(path);
     tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(VIEWERS[i][0] === path)));
   }));
   root.replaceChildren(h("div.filters", {}, dims(), tabs, h("small", {}, "drag to turn, scroll to zoom · switches are listed per floor in Campus, without positions")),
-    h("div.stagewrap", {}, frame));
-  return { update: send };
+    h("div.stagewrap", {}, frame, side));
+  return { update() { send(); panel(); } };
 }
 
 // One model per page. Ids: b:building, f:building:floor, d:device id, a:access point name.
