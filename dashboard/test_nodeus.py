@@ -118,12 +118,14 @@ for bad in ({**good, "device": 8}, {**good, "location": 99}, {**good, "location"
 assert netbox_write.move(None, good)[0] == 503 and calls == []
 # the 3D folder: pages and data from two sub-folders, nothing else
 with tempfile.TemporaryDirectory() as root:
-    for name in ("campus/campus.json", "campus/index.html", "campus/shot.png", "3d/minimal.html", "3d/export.py", "college.json"):
+    for name in ("campus/campus.json", "campus/index.html", "campus/shot.png", "3d/minimal.html", "3d/export.py", "college.json",
+                 "campus/vendor/three/three.module.js", "campus/app.js", "3d/vendor/x.js"):
         os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
         open(os.path.join(root, name), "w").close()
     assert campus3d.available(root) and not campus3d.available(os.path.join(root, "3d"))
     assert campus3d.resolve(root, "/campus/") and campus3d.resolve(root, "/3d/minimal.html")
-    for bad in ("/campus/shot.png", "/3d/export.py", "/college.json", "/campus/../college.json", "/3d/../../x.json", "/"):
+    assert campus3d.resolve(root, "/campus/vendor/three/three.module.js")
+    for bad in ("/campus/app.js", "/3d/vendor/x.js", "/campus/vendor/../app.js", "/campus/shot.png", "/3d/export.py", "/college.json", "/campus/../college.json", "/3d/../../x.json", "/"):
         assert campus3d.resolve(root, bad) is None, bad
 # the top is the switch that feeds other buildings, not the one with the most ports used
 net = {i: {"name": n, "building": b, "role": "switch"} for i, (n, b) in enumerate(

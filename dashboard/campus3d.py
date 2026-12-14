@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler
 
 TYPES = {".html": "text/html; charset=utf-8", ".json": "application/json"}
 PARTS = ("campus", "3d")  # the only sub-folders served
+VENDOR = ("campus", "vendor")  # the only place scripts are served from (Three.js)
 
 
 def available(root):
@@ -16,7 +17,7 @@ def available(root):
 
 
 def resolve(root, path):
-    """The file behind a URL path, or None. Pages and data only: no pictures, models or scripts."""
+    """The file behind a URL path, or None. Pages, data and vendored scripts: no pictures, models or other files."""
     parts = path.lstrip("/").split("/")
     if parts[0] not in PARTS:
         return None
@@ -24,7 +25,9 @@ def resolve(root, path):
         parts[-1] = "index.html"
     full = os.path.realpath(os.path.join(root, *parts))
     base = os.path.realpath(os.path.join(root, parts[0]))
-    ok = full.startswith(base + os.sep) and os.path.splitext(full)[1] in TYPES and os.path.isfile(full)
+    ext = os.path.splitext(full)[1]
+    vendored = ext == ".js" and full.startswith(os.path.realpath(os.path.join(root, *VENDOR)) + os.sep)
+    ok = full.startswith(base + os.sep) and (ext in TYPES or vendored) and os.path.isfile(full)
     return full if ok else None
 
 
@@ -43,7 +46,7 @@ def handler(root, hosts, dashboard_port):
             with open(found, "rb") as f:
                 body = f.read()
             self.send_response(200)
-            for k, v in (("Content-Type", TYPES[os.path.splitext(found)[1]]), ("Content-Length", str(len(body))),
+            for k, v in (("Content-Type", TYPES.get(os.path.splitext(found)[1], "text/javascript; charset=utf-8")), ("Content-Length", str(len(body))),
                          ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                          ("Referrer-Policy", "no-referrer"),
                          ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
