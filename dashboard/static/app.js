@@ -220,19 +220,21 @@ function switches3d() {
 function view3dPage(root) {
   const src = (path) => `http://${location.hostname}:${S.campus3d}/${path}`;
   const frame = h("iframe.stage", { title: "3D campus map", src: src(viewer3d) });
-  const send = () => frame.contentWindow?.postMessage(switches3d(), `http://${location.hostname}:${S.campus3d}`);
-  frame.addEventListener("load", send);
+  let loaded = false; // before that the frame is still blank, on this origin
+  const send = () => loaded && frame.contentWindow?.postMessage(switches3d(), `http://${location.hostname}:${S.campus3d}`);
+  frame.addEventListener("load", () => { loaded = true; send(); });
   const ready = (e) => {
     if (!frame.isConnected) return removeEventListener("message", ready);
-    if (e.source === frame.contentWindow && e.data?.type === "nodeus:ready") send();
+    if (e.source === frame.contentWindow && e.data?.type === "nodeus:ready") { loaded = true; send(); }
   };
   addEventListener("message", ready);
   const tabs = VIEWERS.map(([path, label]) => toggle(label, viewer3d === path, () => {
     viewer3d = path;
+    loaded = false;
     frame.src = src(path);
     tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(VIEWERS[i][0] === path)));
   }));
-  root.replaceChildren(h("div.filters", {}, dims(), tabs, h("small", {}, "drag to turn, scroll to zoom · not linked to live status yet")),
+  root.replaceChildren(h("div.filters", {}, dims(), tabs, h("small", {}, "drag to turn, scroll to zoom · switches are listed per floor in Campus, without positions")),
     h("div.stagewrap", {}, frame));
   return { update: send };
 }
