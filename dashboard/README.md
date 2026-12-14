@@ -17,7 +17,7 @@ Open http://localhost:8090. Self-check: `python3 test_nodeus.py`.
 ## 3D campus view
 Set `NODEUS_CAMPUS_DIR` to the folder holding `campus/` and `3d/` (an absolute path; the files are floor
 geometry, so they stay outside Git). The Campus map then gets a 2D/3D toggle. The viewer is served on
-`127.0.0.1:8091` only, and needs the internet to load Three.js.
+`127.0.0.1:8091` only, and loads nothing from the internet: Three.js sits in `campus/vendor/` of that folder.
 
 The viewer cannot call the API. The dashboard posts it `{type: "nodeus:switches", v: 1, buildings: {nb: {G: [{name, status}]}}}`
 on load, on each refresh, and when the viewer posts `{type: "nodeus:ready"}` to its parent. Buildings `nb`, `sb`, `nub`,

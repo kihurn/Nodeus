@@ -1,7 +1,7 @@
 """Serves the 3D campus viewer from a folder mounted at runtime, on its own port.
 
 The folder holds floor geometry, so none of it lives in this repo. The viewer pages run inline
-scripts and load Three.js from a CDN. A second port gives them a different origin from the
+scripts and load Three.js from the folder, nothing from outside. A second port gives them a different origin from the
 dashboard, so they cannot read its API or use an engineer's login to write anything.
 """
 import os
@@ -49,7 +49,7 @@ def handler(root, hosts, dashboard_port):
             for k, v in (("Content-Type", TYPES.get(os.path.splitext(found)[1], "text/javascript; charset=utf-8")), ("Content-Length", str(len(body))),
                          ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                          ("Referrer-Policy", "no-referrer"),
-                         ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                         ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "
                           "style-src 'unsafe-inline'; img-src data:; base-uri 'none'; "
                           f"frame-ancestors http://{host}:{dashboard_port}")):
                 self.send_header(k, v)

@@ -203,7 +203,7 @@ const dims = () => S.campus3d ? h("div.seg", { role: "group", "aria-label": "Map
   toggle("2D", !view3d, () => { view3d = false; mount(); }), toggle("3D", view3d, () => { view3d = true; mount(); })) : null;
 
 // The 3D viewer cannot call this API, so the switches are handed to it. Names and status only:
-// its pages load a script from a CDN, so no addresses, MACs or serials go in.
+// details are shown by this page on a click, so no addresses, MACs or serials go into the frame.
 const BUILDING_3D = { "North Building": "nb", "South Building": "sb", "University Building": "nub", "East Building": "eb", "Graduate Center": "gc" };
 function switches3d() {
   const buildings = {};
