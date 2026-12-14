@@ -195,6 +195,26 @@ const apsOn = (name) => S.aps.filter((a) => a.switch === name);
 // ---------- the two maps ----------
 const MAPS = { campus: { path: [], hits: new Set() }, topology: { path: [], hits: new Set() } };
 const NOWHERE = "Unassigned";
+let view3d = false, viewer3d = "campus/index.html"; // kept across polls and page changes
+const VIEWERS = [["campus/index.html", "Campus"], ["3d/minimal.html", "College floors"]];
+
+const toggle = (label, on, click) => h("button", { type: "button", "aria-pressed": String(on), onclick: click }, label);
+const dims = () => S.campus3d ? h("div.seg", { role: "group", "aria-label": "Map view" },
+  toggle("2D", !view3d, () => { view3d = false; mount(); }), toggle("3D", view3d, () => { view3d = true; mount(); })) : null;
+
+// The viewer is its own page on its own port (another origin), so it is framed, not merged.
+function view3dPage(root) {
+  const src = (path) => `http://${location.hostname}:${S.campus3d}/${path}`;
+  const frame = h("iframe.stage", { title: "3D campus map", src: src(viewer3d) });
+  const tabs = VIEWERS.map(([path, label]) => toggle(label, viewer3d === path, () => {
+    viewer3d = path;
+    frame.src = src(path);
+    tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(VIEWERS[i][0] === path)));
+  }));
+  root.replaceChildren(h("div.filters", {}, dims(), tabs, h("small", {}, "drag to turn, scroll to zoom · not linked to live status yet")),
+    h("div.stagewrap", {}, frame));
+  return { update() {} };
+}
 
 // One model per page. Ids: b:building, f:building:floor, d:device id, a:access point name.
 function mapModel(kind) {
@@ -353,6 +373,7 @@ function mapPanel(n, choice, close) {
 }
 
 function mapPage(root, kind) {
+  if (kind === "campus" && view3d && S.campus3d) return view3dPage(root);
   const state = MAPS[kind];
   state.focus = null;
   let model = null, picked = null, shown = "";
@@ -397,7 +418,7 @@ function mapPage(root, kind) {
       panel();
     } });
   const showAll = () => { state.path = []; state.focus = null; state.hits = new Set(); search.value = ""; tree.show(); close(); };
-  const bar = h("div.filters", {}, search,
+  const bar = h("div.filters", {}, kind === "campus" ? dims() : null, search,
     h("button", { type: "button", onclick: () => tree.up() }, "Zoom out"),
     h("button", { type: "button", onclick: showAll }, "Show all"), note);
   const onKey = (e) => {
@@ -737,6 +758,7 @@ async function poll() {
   const sig = JSON.stringify({ ...S, now: 0, sources: Object.values(S.sources).map((s) => s.ok) });
   drawHeader();
   if (!before) return mount();
+  if (!before.campus3d !== !S.campus3d && route()[0] === "campus") return mount();
   if (sig === seen) return;
   seen = sig;
   const wasDown = new Set(before.devices.filter((d) => d.status === "down").map((d) => d.name));

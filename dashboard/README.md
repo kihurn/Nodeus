@@ -14,6 +14,11 @@ docker compose --env-file ../.env up -d --build
 
 Open http://localhost:8090. Self-check: `python3 test_nodeus.py`.
 
+## 3D campus view
+Set `NODEUS_CAMPUS_DIR` to the folder holding `campus/` and `3d/` (an absolute path; the files are floor
+geometry, so they stay outside Git). The Campus map then gets a 2D/3D toggle. The viewer is served on
+`127.0.0.1:8091` only, and needs the internet to load Three.js.
+
 ## Pages
 
 Overview, Devices, Topology and Campus map (click to open a building, floor or switch; the view zooms to it, nothing scrolls), Alerts (with the new-device queue after login), Drift, Logs (LibreNMS event log), and Trace after Ideabase login.

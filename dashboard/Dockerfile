@@ -4,7 +4,7 @@ RUN apk add --no-cache font-inter font-jetbrains-mono
 WORKDIR /app
 COPY nodeus_data nodeus_data
 COPY static static
-COPY server.py .
+COPY server.py campus3d.py ./
 RUN mkdir static/fonts /data \
  && cp /usr/share/fonts/inter/InterVariable.ttf static/fonts/inter.ttf \
  && cp /usr/share/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf static/fonts/mono-regular.ttf \

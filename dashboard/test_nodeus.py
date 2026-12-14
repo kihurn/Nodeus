@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Self-check for the data layer: python3 test_nodeus.py"""
 import json
+import os
+import tempfile
+
+import campus3d
 
 from nodeus_data import build, netbox_write, sources, trace
 from nodeus_data.model import suggest
@@ -111,4 +115,13 @@ for bad in ({**good, "device": 8}, {**good, "location": 99}, {**good, "location"
             {**good, "name": "x"}, {"device": 7}, []):
     assert netbox_write.move(cached, bad)[0] == 400, bad
 assert netbox_write.move(None, good)[0] == 503 and calls == []
+# the 3D folder: pages and data from two sub-folders, nothing else
+with tempfile.TemporaryDirectory() as root:
+    for name in ("campus/campus.json", "campus/index.html", "campus/shot.png", "3d/minimal.html", "3d/export.py", "college.json"):
+        os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
+        open(os.path.join(root, name), "w").close()
+    assert campus3d.available(root) and not campus3d.available(os.path.join(root, "3d"))
+    assert campus3d.resolve(root, "/campus/") and campus3d.resolve(root, "/3d/minimal.html")
+    for bad in ("/campus/shot.png", "/3d/export.py", "/college.json", "/campus/../college.json", "/3d/../../x.json", "/"):
+        assert campus3d.resolve(root, bad) is None, bad
 print("ok")
