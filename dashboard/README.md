@@ -19,6 +19,10 @@ Set `NODEUS_CAMPUS_DIR` to the folder holding `campus/` and `3d/` (an absolute p
 geometry, so they stay outside Git). The Campus map then gets a 2D/3D toggle. The viewer is served on
 `127.0.0.1:8091` only, and needs the internet to load Three.js.
 
+The viewer cannot call the API. The dashboard posts it `{type: "nodeus:switches", v: 1, buildings: {nb: {G: [{name, status}]}}}`
+on load, on each refresh, and when the viewer posts `{type: "nodeus:ready"}` to its parent. Buildings `nb`, `sb`, `nub`,
+`eb`, `gc`; floors without the word "Level". There are no x/y positions.
+
 ## Pages
 
 Overview, Devices, Topology and Campus map (click to open a building, floor or switch; the view zooms to it, nothing scrolls), Alerts (with the new-device queue after login), Drift, Logs (LibreNMS event log), and Trace after Ideabase login.

@@ -202,10 +202,31 @@ const toggle = (label, on, click) => h("button", { type: "button", "aria-pressed
 const dims = () => S.campus3d ? h("div.seg", { role: "group", "aria-label": "Map view" },
   toggle("2D", !view3d, () => { view3d = false; mount(); }), toggle("3D", view3d, () => { view3d = true; mount(); })) : null;
 
+// The 3D viewer cannot call this API, so the switches are handed to it. Names and status only:
+// its pages load a script from a CDN, so no addresses, MACs or serials go in.
+const BUILDING_3D = { "North Building": "nb", "South Building": "sb", "University Building": "nub", "East Building": "eb", "Graduate Center": "gc" };
+function switches3d() {
+  const buildings = {};
+  for (const d of S.devices) {
+    const b = BUILDING_3D[d.building];
+    if (!b || !d.floor) continue;
+    const floor = d.floor.replace(/^Level /, "");
+    ((buildings[b] ||= {})[floor] ||= []).push({ name: d.name, status: d.status });
+  }
+  return { type: "nodeus:switches", v: 1, buildings };
+}
+
 // The viewer is its own page on its own port (another origin), so it is framed, not merged.
 function view3dPage(root) {
   const src = (path) => `http://${location.hostname}:${S.campus3d}/${path}`;
   const frame = h("iframe.stage", { title: "3D campus map", src: src(viewer3d) });
+  const send = () => frame.contentWindow?.postMessage(switches3d(), `http://${location.hostname}:${S.campus3d}`);
+  frame.addEventListener("load", send);
+  const ready = (e) => {
+    if (!frame.isConnected) return removeEventListener("message", ready);
+    if (e.source === frame.contentWindow && e.data?.type === "nodeus:ready") send();
+  };
+  addEventListener("message", ready);
   const tabs = VIEWERS.map(([path, label]) => toggle(label, viewer3d === path, () => {
     viewer3d = path;
     frame.src = src(path);
@@ -213,7 +234,7 @@ function view3dPage(root) {
   }));
   root.replaceChildren(h("div.filters", {}, dims(), tabs, h("small", {}, "drag to turn, scroll to zoom · not linked to live status yet")),
     h("div.stagewrap", {}, frame));
-  return { update() {} };
+  return { update: send };
 }
 
 // One model per page. Ids: b:building, f:building:floor, d:device id, a:access point name.
