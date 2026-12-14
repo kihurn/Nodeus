@@ -1,7 +1,7 @@
 # Nodeus dashboard
 
 Sunway-facing view of the network. Reads LibreNMS (live) and NetBox (intended) through their APIs.
-It sends only GET requests to the tools and never touches network devices.
+It never touches network devices. It only reads the tools, with one exception: a logged-in Ideabase engineer can set which NetBox location a device is in (`nodeus_data/netbox_write.py`).
 
 ## Run
 
@@ -16,14 +16,14 @@ Open http://localhost:8090. Self-check: `python3 test_nodeus.py`.
 
 ## Pages
 
-Overview, Devices, Topology, Campus map (buildings and floors from NetBox Locations), Alerts, Drift, Logs (LibreNMS event log), and Trace after Ideabase login.
+Overview, Devices, Topology and Campus map (click to open a building, floor or switch; the view zooms to it, nothing scrolls), Alerts (with the new-device queue after login), Drift, Logs (LibreNMS event log), and Trace after Ideabase login.
 Config backups shows "not connected yet" until phase 2.
 
 ## Settings (`.env`)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `IDEABASE_PASSWORD` | empty (login off) | Ideabase login, needed for Trace |
+| `IDEABASE_PASSWORD` | empty (login off) | Ideabase login, needed for Trace and for moving devices (drag a box onto a building or floor, or use the panel) |
 | `GUI_BIND` | `127.0.0.1` | Where the page listens. Without login it shows every IP and MAC: decide access control before changing this |
 | `NODEUS_REFRESH` | `60` | Seconds between reads of the tools |
 | `NODEUS_MEM` | `128m` | Container memory limit |

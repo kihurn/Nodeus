@@ -83,7 +83,8 @@ def netbox():
     def name(obj, key="name"):
         return (obj or {}).get(key)
 
-    locations = {x["id"]: (x["name"], name(x.get("parent"))) for x in all_of("dcim/locations/")}
+    places = all_of("dcim/locations/")
+    locations = {x["id"]: (x["name"], name(x.get("parent"))) for x in places}
     devices = []
     for d in all_of("dcim/devices/"):
         # Locations are Building -> Floor. A location without a parent is a building.
@@ -93,7 +94,8 @@ def netbox():
             "os_version": (d.get("custom_fields") or {}).get("os_version") or "",
             "role": name(d.get("role"), "slug"),
             "vendor": name((d.get("device_type") or {}).get("manufacturer")),
-            "site": name(d.get("site")),
+            "site": name(d.get("site")), "site_id": name(d.get("site"), "id"),
+            "location_id": name(d.get("location"), "id"),
             "building": parent or loc, "floor": loc if parent else None,
             "ap_mac": (d.get("custom_fields") or {}).get("ap_mac") or "",
             "uplink_switch": (d.get("custom_fields") or {}).get("uplink_switch") or "",
@@ -106,4 +108,6 @@ def netbox():
                 if t["object_type"] == "dcim.interface"]
         if len(ends) == 2:
             cables.append({"id": c["id"], "ends": ends})
-    return {"devices": devices, "interfaces": interfaces, "cables": cables}
+    return {"devices": devices, "interfaces": interfaces, "cables": cables,
+            "locations": [{"id": x["id"], "name": x["name"], "parent": name(x.get("parent"), "id"),
+                           "site_id": name(x.get("site"), "id")} for x in places]}

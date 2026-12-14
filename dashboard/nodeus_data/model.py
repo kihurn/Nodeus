@@ -136,6 +136,26 @@ def build_drift(devices, ports, links, nb):
     return sorted(out, key=lambda r: (r["device"], r["kind"], r["subject"]))
 
 
+def suggest(item, placed, neighbour):
+    """Where an unplaced device probably belongs. Only ever a pre-filled choice: a person confirms it.
+
+    shortcut: guesses from names shaped like nb-level_3-..., then from the switch it hangs off;
+    use the agreed building code table once there is one.
+    """
+    def parts(name):
+        return re.split(r"[-_]", name.lower())
+
+    mine = parts(item["name"])
+    same_site = [p for p in placed if p["site_id"] == item["site_id"]]
+    for n, field in ((3, "location_id"), (1, "building_id")):
+        hits = [p[field] for p in same_site if len(mine) > n and parts(p["name"])[:n] == mine[:n] and p[field]]
+        if hits:
+            return {"id": max(set(hits), key=hits.count), "why": "name"}
+    if neighbour and neighbour.get("location_id") and neighbour.get("site_id") == item["site_id"]:
+        return {"id": neighbour["location_id"], "why": "the switch it connects to"}
+    return None
+
+
 def build(ln, nb, state, now=None):
     """ln/nb: last good data from each source, or None. state: dict kept between refreshes (mutated)."""
     now = now or time.time()
@@ -165,6 +185,7 @@ def build(ln, nb, state, now=None):
             "model": d["hardware"] or "", "uptime": d["uptime"], "last_polled": d["last_polled"],
             "vendor": n.get("vendor") or d["os"] or "unknown", "role": n.get("role"),
             "building": n.get("building"), "floor": n.get("floor"), "site": n.get("site"),
+            "nb_id": n.get("id"), "site_id": n.get("site_id"), "location_id": n.get("location_id"),
         }
     devices = list(nodes.values())
 
@@ -198,6 +219,20 @@ def build(ln, nb, state, now=None):
             del changes[200:]
         state["links"] = current
 
+    aps = [{"name": d["name"], "mac": d.get("ap_mac", ""), "switch": d.get("uplink_switch", ""),
+            "building": d.get("building"), "floor": d.get("floor"), "nb_id": d.get("id"),
+            "site_id": d.get("site_id"), "location_id": d.get("location_id")}
+           for d in (nb or {}).get("devices", []) if d.get("role") == "access-point"]
+    locations = (nb or {}).get("locations", [])
+    parent_of = {x["id"]: x["parent"] for x in locations}
+    placed = [{**x, "building_id": parent_of.get(x["location_id"]) or x["location_id"]}
+              for x in devices + aps if x["building"]]
+    by_switch = {d["name"]: d for d in devices}
+    for x in devices + aps:
+        if not x["building"] and x["nb_id"] is not None:
+            near = by_switch.get(x["switch"]) if "switch" in x else nodes.get(x["parent"])
+            x["suggested"] = suggest(x, placed, near)
+
     names = {n["id"]: n["name"] for n in devices}
     events = [{**e, "device": names.get(e["device_id"], "")} for e in ln["events"]]
     alerts = [{**a, "device": names.get(a["device_id"], a["hostname"])} for a in ln["alerts"]]
@@ -215,9 +250,7 @@ def build(ln, nb, state, now=None):
 
     return {
         "devices": devices, "nodes": list(nodes.values()),
-        "aps": [{"name": d["name"], "mac": d.get("ap_mac", ""), "switch": d.get("uplink_switch", ""),
-                 "building": d.get("building"), "floor": d.get("floor")}
-                for d in (nb or {}).get("devices", []) if d.get("role") == "access-point"],
+        "aps": aps, "locations": locations,
         "links": [{k: l[k] for k in ("a", "a_port", "b", "b_port")} for l in links],
         "drift": drift, "alerts": alerts, "rules": ln["rules"], "events": events,
         "changes": changes, "detail": detail,

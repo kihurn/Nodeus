@@ -8,10 +8,11 @@ import mimetypes
 import os
 import secrets
 import time
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from nodeus_data import Cache, trace
+from nodeus_data import Cache, netbox_write, trace
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 PASSWORD = os.environ.get("IDEABASE_PASSWORD", "")
@@ -19,7 +20,7 @@ PASSWORD = os.environ.get("IDEABASE_PASSWORD", "")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"} | set(filter(None, os.environ.get("ALLOWED_HOSTS", "").split(",")))
 SESSION_SECONDS = 8 * 3600
 CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
-SUMMARY = ("devices", "aps", "nodes", "links", "drift", "alerts", "rules", "changes", "sources")
+SUMMARY = ("devices", "aps", "locations", "nodes", "links", "drift", "alerts", "rules", "changes", "sources")
 
 cache = Cache(os.environ.get("NODEUS_STATE"))
 sessions = {}  # token -> expiry. In memory: a restart logs everyone out.
@@ -106,6 +107,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/logout":
             sessions.pop(self.token(), None)
             return self.reply(200, {}, headers=[("Set-Cookie", "nodeus=; Max-Age=0; Path=/")])
+        if self.path == "/api/move":
+            return self.move(body)
         if self.path != "/api/login":
             return self.reply(404, {"error": "not found"})
         if not PASSWORD:
@@ -124,6 +127,24 @@ class Handler(BaseHTTPRequestHandler):
         sessions[token] = now + SESSION_SECONDS
         cookie = f"nodeus={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_SECONDS}"
         self.reply(200, {}, headers=[("Set-Cookie", cookie)])
+
+    def move(self, body):
+        """The only write: a NetBox location, for a logged-in engineer."""
+        if not PASSWORD:
+            return self.reply(403, {"error": "Login is off: set IDEABASE_PASSWORD in .env"})
+        if not self.logged_in():
+            return self.reply(401, {"error": "Ideabase login needed"})
+        try:
+            code, error = netbox_write.move(cache.raw["netbox"], body)
+        except urllib.error.HTTPError as e:
+            code, error = 502, f"NetBox refused the change (HTTP {e.code})"
+        except OSError:
+            code, error = 502, "NetBox is unreachable"
+        if code == 200:
+            print(f"moved NetBox device {body['device']}: location {body['expected']} -> {body['location']}", flush=True)
+        if code in (200, 409):
+            cache.refresh_netbox()  # show what NetBox says now, not in a minute
+        self.reply(code, {"error": error} if error else {})
 
     def log_message(self, fmt, *args):
         if not str(args[1] if len(args) > 1 else "").startswith("2"):

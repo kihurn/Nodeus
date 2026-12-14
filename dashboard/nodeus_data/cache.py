@@ -33,15 +33,33 @@ class Cache:
         self.raw = {"librenms": None, "netbox": None}
         self.status = {k: {"ok": False, "updated": None, "error": "not fetched yet"} for k in self.raw}
         self.view = None
+        self.netbox_lock = threading.Lock()  # so an older NetBox read cannot land on top of a newer one
+        self.build_lock = threading.Lock()
+
+    def fetch(self, name):
+        try:
+            self.raw[name] = getattr(sources, name)()
+            self.status[name] = {"ok": True, "updated": time.time(), "error": None}
+        except Exception as e:  # one broken tool must not stop the other
+            self.status[name] = {**self.status[name], "ok": False, "error": reason(e)}
+            print(f"{name}: {reason(e)} ({e})", file=sys.stderr)
+
+    def refresh_netbox(self):
+        with self.netbox_lock:
+            self.fetch("netbox")
+        self.publish()
 
     def refresh(self):
-        for name in self.raw:
-            try:
-                self.raw[name] = getattr(sources, name)()
-                self.status[name] = {"ok": True, "updated": time.time(), "error": None}
-            except Exception as e:  # one broken tool must not stop the other
-                self.status[name] = {**self.status[name], "ok": False, "error": reason(e)}
-                print(f"{name}: {reason(e)} ({e})", file=sys.stderr)
+        self.fetch("librenms")
+        with self.netbox_lock:
+            self.fetch("netbox")
+        self.publish()
+
+    def publish(self):
+        with self.build_lock:
+            self.combine()
+
+    def combine(self):
         view = model.build(self.raw["librenms"], self.raw["netbox"], self.state)
         view["sources"] = {k: dict(v) for k, v in self.status.items()}
         self.view = view  # swapped whole, so readers never see half a refresh

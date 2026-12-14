@@ -107,10 +107,7 @@ function eventList(events) {
     h("span", {}, e.device ? h("b", {}, e.device + " ") : null, e.message))));
 }
 
-// ---------- topology ----------
-const collapsed = new Set();
-let picked = null;
-
+// ---------- overview graph ----------
 // The overview cannot fit the whole campus: the busiest tree's root and its direct neighbours. With many
 // neighbours, only those that feed others (or hold an outage) get a circle; "+n" counts what is left out.
 function miniView() {
@@ -149,76 +146,28 @@ function apartNote() {
   return h("p.muted", {}, `${apart.length} more not linked to these${down ? `, ${down} down` : ""}. `, h("a", { href: "#topology" }, "See them"));
 }
 
-function layout(nodes) {
-  const kids = new Map(nodes.map((n) => [n.id, []]));
-  const roots = [];
-  for (const n of nodes) (n.parent === null ? roots : kids.get(n.parent)).push(n);
-  const order = (a, b) => place(a).localeCompare(place(b)) || byName(a, b);
-  const gapX = 104, gapY = 104;
-  const pos = new Map();
-  let leaf = 0, deepest = 0;
-  const walk = (n, depth) => {
-    const open = !collapsed.has(n.id);
-    const below = open ? kids.get(n.id).sort(order).map((k) => walk(k, depth + 1)) : [];
-    const x = below.length ? (below[0] + below[below.length - 1]) / 2 : leaf++ * gapX;
-    pos.set(n.id, { x: x + gapX / 2, y: depth * gapY + 34, n, children: kids.get(n.id).length });
-    deepest = Math.max(deepest, depth);
-    return x;
-  };
-  roots.sort(order).forEach((r) => walk(r, 0));
-  return { pos, width: Math.max(1, leaf) * gapX, height: deepest * gapY + 92 };
-}
-
-function topologySvg(mini, onPick) {
-  const view = mini ? miniView() : { nodes: S.nodes, more: new Map() };
-  const { pos, width, height } = mini ? wrapped(view.nodes) : layout(view.nodes);
+function overviewSvg() {
+  const view = miniView();
+  const { pos, width, height } = wrapped(view.nodes);
   const edges = S.links.filter((l) => pos.has(l.a) && pos.has(l.b)).map((l) => {
     const [p, q] = [pos.get(l.a), pos.get(l.b)].sort((a, b) => a.y - b.y);
     const down = p.n.status === "down" || q.n.status === "down";
-    const hot = picked !== null && !mini && (l.a === picked || l.b === picked);
-    const bend = p.y === q.y ? 34 : 0;
-    return h(`path.edge${down ? ".down" : ""}${hot ? ".hot" : ""}`,
-      { d: `M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + bend} ${q.x} ${q.y}` });
+    return h(`path.edge${down ? ".down" : ""}`,
+      { d: `M${p.x} ${p.y} Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + (p.y === q.y ? 34 : 0)} ${q.x} ${q.y}` });
   });
-  const marks = [...pos.values()].map(({ x, y, n, children }) => {
-    const top = n.parent === null || node(n.parent).building !== n.building;
-    const g = h(`g.node.${n.status}${picked === n.id && !mini ? ".picked" : ""}`,
-      mini ? {} : { tabindex: "0", role: "button", "aria-label": `${n.name}, ${n.status}`,
-        onclick: () => onPick(n.id, true), onmouseenter: () => onPick(n.id, false), onfocus: () => onPick(n.id, false),
-        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(n.id, true); } } },
+  const marks = [...pos.values()].map(({ x, y, n }) => {
+    const more = view.more.get(n.id);
+    return h(`g.node.${n.status}`, {},
       h("circle.body", { cx: x, cy: y, r: 13 }),
       n.status === "down" ? h("text.bang", { x, y: y + 4, "text-anchor": "middle" }, "!") : null,
       n.status === "up" ? h("circle.state", { cx: x, cy: y, r: 4 }) : null,
-      h("text", { x, y: y + 30, "text-anchor": "middle" }, // campus names share a prefix, so the overview keeps both ends
-        mini && n.name.length > 18 ? `${n.name.slice(0, 3)}…${n.name.slice(-14)}`
-          : !mini && n.name.length > 15 ? n.name.slice(0, 14) + "…" : n.name),
-      !mini && top && n.building ? h("text.muted", { x, y: y - 21, "text-anchor": "middle" }, n.building) : null,
-      view.more.get(n.id)?.count ? h(`text.${view.more.get(n.id).down ? "alarm" : "muted"}`, { x, y: y + 44, "text-anchor": "middle" },
-        `+${view.more.get(n.id).count}${view.more.get(n.id).down ? `, ${view.more.get(n.id).down} down` : ""}`) : null,
+      // campus names share a prefix, so keep both ends
+      h("text", { x, y: y + 30, "text-anchor": "middle" }, n.name.length > 18 ? `${n.name.slice(0, 3)}…${n.name.slice(-14)}` : n.name),
+      more?.count ? h(`text.${more.down ? "alarm" : "muted"}`, { x, y: y + 44, "text-anchor": "middle" },
+        `+${more.count}${more.down ? `, ${more.down} down` : ""}`) : null,
       h("title", {}, `${n.name}, ${n.status}`));
-    if (mini || !children) return g;
-    const shut = collapsed.has(n.id);
-    const toggle = () => { shut ? collapsed.delete(n.id) : collapsed.add(n.id); page.update(); };
-    return h("g", {}, g, h("g.toggle", { tabindex: "0", role: "button",
-      "aria-label": `${shut ? "Expand" : "Collapse"} below ${n.name}`, onclick: toggle,
-      onkeydown: (e) => { if (e.key === "Enter") toggle(); } },
-      h("rect", { x: x - 16, y: y + 38, width: 32, height: 16, rx: 4 }),
-      h("text.muted", { x, y: y + 50, "text-anchor": "middle" }, shut ? `+${children}` : "−")));
   });
-  return h(`svg.topo${mini ? ".mini" : ""}`, { width, height, viewBox: `0 0 ${width} ${height}` }, edges, marks);
-}
-
-function devicePanel(id) {
-  const n = node(id);
-  const rows = n.status === "unmonitored"
-    ? [["Status", "Seen by LLDP, not monitored"]]
-    : [["Status", n.status === "up" ? "Up" : `Down, seen ${ago(n.since)} ago`], ["Location", place(n)],
-       ["Model", n.model || "–"], ["OS", `${n.os || "–"} ${n.version}`], ["IP", n.ip], ["MAC", n.mac || "not reported"]];
-  return h("aside.panel", { "aria-live": "polite" },
-    h("h3", {}, dot(n.status === "up" ? "ok" : n.status === "down" ? "bad" : "off"), n.name),
-    h("dl", {}, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
-    h("p.more", {}, n.status === "unmonitored" ? h("span") : h("a", { href: `#devices/${n.id}` }, "Open device"),
-      h("button", { type: "button", onclick: () => { picked = null; page.update(); } }, "Close")));
+  return h("svg.topo.mini", { width, height, viewBox: `0 0 ${width} ${height}` }, edges, marks);
 }
 
 // ---------- campus map ----------
@@ -234,13 +183,6 @@ function floorRank(name) {
 }
 console.assert(["B1", "LG", "Level G", "Level M", "3", "3M", "10"].map(floorRank).every((r, i, a) => !i || r > a[i - 1]), "floor order");
 
-// <details> that stays open across refreshes. A click reaches the summary before the browser toggles it.
-function fold(key, cls, force, head, ...body) {
-  const box = h(`details.${cls}`, { open: force || opened.has(key) },
-    h("summary", { "data-key": key, onclick: () => { box.open ? opened.delete(key) : opened.add(key); } }, head), body);
-  return box;
-}
-
 // Nothing polls the access points (no wireless controller), so they never get a status colour.
 function apTable(aps, withSwitch) {
   return table(withSwitch ? ["Access point", "MAC", "Uplink switch"] : ["Access point", "MAC"], [...aps].sort(byName).map((a) => h("tr", {},
@@ -249,6 +191,231 @@ function apTable(aps, withSwitch) {
       : h("span.muted", {}, a.switch ? `${a.switch} (not monitored)` : "unknown")) : null)), "None recorded in NetBox.");
 }
 const apsOn = (name) => S.aps.filter((a) => a.switch === name);
+
+// ---------- the two maps ----------
+const MAPS = { campus: { path: [], hits: new Set() }, topology: { path: [], hits: new Set() } };
+const NOWHERE = "Unassigned";
+
+// One model per page. Ids: b:building, f:building:floor, d:device id, a:access point name.
+function mapModel(kind) {
+  const nodes = new Map();
+  const add = (id, n) => { nodes.set(id, { kids: [], status: "up", ...n }); return id; };
+  const byId = new Map(S.nodes.map((n) => [n.id, n]));
+  // a neighbour nothing monitors belongs to the building it hangs off
+  const home = (n) => n.building || (n.status === "unmonitored" && n.parent !== null ? home(byId.get(n.parent)) : NOWHERE);
+  const canMove = (x) => S.logged_in && x.nb_id != null;
+  const apBox = (a) => add(`a:${a.name}`, { label: a.name, sub: "AP", status: "off", shape: "ap", ap: a, drag: canMove(a) });
+  const devBox = (d) => add(`d:${d.id}`, { label: d.name, sub: "", status: d.status, shape: d.status === "unmonitored" ? "unmonitored" : "",
+    dev: d, drag: canMove(d) });
+  const floorLoc = (b, f) => S.locations.find((l) => l.name === f && S.locations.find((p) => p.id === l.parent)?.name === b);
+
+  const inside = new Map();
+  const group = (b) => inside.get(b) || inside.set(b, { devices: [], aps: [] }).get(b);
+  S.nodes.forEach((n) => group(home(n)).devices.push(n));
+  S.aps.forEach((a) => group(a.building || NOWHERE).aps.push(a));
+  const sorted = (list) => [...list].sort(byName);
+  const monitored = new Set(S.devices.map((d) => d.name));
+
+  for (const [name, g] of inside) {
+    const down = g.devices.filter((d) => d.status === "down").length;
+    let kids;
+    if (kind === "campus") {
+      const floors = uniq([...g.devices, ...g.aps].map((x) => x.floor)).sort((a, b) => floorRank(b) - floorRank(a));
+      if ([...g.devices, ...g.aps].some((x) => !x.floor)) floors.push(null);
+      kids = floors.map((f) => {
+        const devs = sorted(g.devices.filter((d) => (d.floor || null) === f));
+        const aps = g.aps.filter((a) => (a.floor || null) === f);
+        const here = new Set(devs.map((d) => d.name));
+        const under = devs.map((d) => {
+          const id = devBox(d), mine = sorted(aps.filter((a) => a.switch === d.name));
+          nodes.get(id).kids = mine.map(apBox);
+          nodes.get(id).sub = mine.length ? `${mine.length} AP` : "";
+          return id;
+        });
+        const loose = sorted(aps.filter((a) => !here.has(a.switch))).map(apBox); // uplink is on another floor
+        return add(`f:${name}:${f || ""}`, { label: f || NOWHERE, shape: "place", kids: [...under, ...loose],
+          sub: [devs.length && `${devs.length} sw`, aps.length && `${aps.length} AP`].filter(Boolean).join(" · "),
+          status: devs.some((d) => d.status === "down") ? "down" : devs.length ? "up" : "off", drop: floorLoc(name, f)?.id });
+      });
+    } else {
+      const mine = new Set(g.devices.map((d) => d.id));
+      const branch = (d) => {
+        const id = devBox(d);
+        const below = sorted(g.devices.filter((x) => x.parent === d.id)).map(branch);
+        const aps = sorted(S.aps.filter((a) => a.switch === d.name)).map(apBox);
+        nodes.get(id).kids = [...below, ...aps];
+        nodes.get(id).sub = [below.length && `${below.length} sw`, aps.length && `${aps.length} AP`].filter(Boolean).join(" · ");
+        return id;
+      };
+      kids = [...sorted(g.devices.filter((d) => d.parent === null || !mine.has(d.parent))).map(branch),
+        ...sorted(g.aps.filter((a) => !monitored.has(a.switch))).map(apBox)];
+    }
+    const switches = g.devices.length;
+    add(`b:${name}`, { label: name, shape: "place", kids, status: down ? "down" : switches ? "up" : "off",
+      sub: [switches && `${switches} sw`, g.aps.length && `${g.aps.length} AP`, down && `${down} down`].filter(Boolean).join(" · "),
+      drop: S.locations.find((l) => l.parent === null && l.name === name)?.id });
+  }
+
+  const pairs = new Map();
+  for (const l of S.links) {
+    const [a, b] = [byId.get(l.a), byId.get(l.b)].map((n) => n && home(n));
+    if (a && b && a !== b) pairs.set([a, b].sort().join("|"), [`b:${a}`, `b:${b}`]);
+  }
+  const deviceLinks = kind === "topology" ? S.links.map((l) => [`d:${l.a}`, `d:${l.b}`]) : [];
+  // the building linked to the most others leads; the rest follow, unplaced last
+  const degree = new Map();
+  for (const [a, b] of pairs.values()) for (const id of [a, b]) degree.set(id.slice(2), (degree.get(id.slice(2)) || 0) + 1);
+  const top = [...inside.keys()].filter((n) => n !== NOWHERE).sort((a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || a.localeCompare(b))[0]
+    ?? (inside.has(NOWHERE) ? NOWHERE : null);
+  const names = [...inside.keys()].filter((n) => n !== top && n !== NOWHERE).sort();
+  if (inside.has(NOWHERE) && top !== NOWHERE) names.push(NOWHERE);
+  return { nodes, node: (id) => nodes.get(id), head: top ? [`b:${top}`] : [], rest: names.map((n) => `b:${n}`),
+    // the campus view is a location hierarchy: only the lead's lines, no cabling across it
+    links: kind === "topology" ? [...pairs.values(), ...deviceLinks] : [...pairs.values()].filter((p) => p.includes(`b:${top}`)) };
+}
+
+// Ids from the top down to `id`, for jumping to a search hit.
+function mapPath(model, id) {
+  const walk = (ids, trail) => {
+    for (const i of ids) {
+      if (i === id) return [...trail, i];
+      const found = walk(model.node(i).kids, [...trail, i]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk([...model.head, ...model.rest], []);
+}
+
+function matches(q, n) {
+  const x = n.dev || n.ap;
+  if (!x) return false;
+  // digits and dots are an IP fragment, not part of a MAC
+  const hex = /^[0-9a-f:.-]{4,}$/.test(q) && !/^[\d.]+$/.test(q) ? q.replace(/[:.-]/g, "") : "";
+  return `${x.name} ${x.ip || ""} ${x.mac || ""}`.toLowerCase().includes(q)
+    || (hex !== "" && (x.mac || "").toLowerCase().replace(/[:.-]/g, "").includes(hex));
+}
+
+// ---------- moving a device (Ideabase only) ----------
+// Choosing and confirming are one step: the button names exactly what will be written.
+function moveForm(x, choice, done) {
+  const buildings = S.locations.filter((l) => l.parent === null && l.site_id === x.site_id).sort(byName);
+  if (!buildings.length) return h("p.muted", {}, "NetBox has no locations in this device's site.");
+  const picked = S.locations.find((l) => l.id === (choice.to ?? x.location_id));
+  let building = picked ? picked.parent ?? picked.id : "";
+  const floorPick = h("select", { "aria-label": `Floor for ${x.name}` });
+  const msg = h("p.error", { role: "alert" });
+  const go = h("button.primary", { type: "button" });
+  const label = () => {
+    const to = S.locations.find((l) => l.id === choice.to);
+    go.disabled = !to || to.id === x.location_id;
+    go.textContent = to ? `Move to ${[S.locations.find((l) => l.id === to.parent)?.name, to.name].filter(Boolean).join(" · ")}` : "Move";
+  };
+  const floors = () => {
+    const list = S.locations.filter((l) => l.parent === building).sort((a, b) => floorRank(b.name) - floorRank(a.name));
+    floorPick.replaceChildren(h("option", { value: building }, "No floor"),
+      ...list.map((l) => h("option", { value: l.id, selected: l.id === (choice.to ?? x.location_id) }, l.name)));
+    label();
+  };
+  const buildingPick = h("select", { "aria-label": `Building for ${x.name}`, onchange: (e) => {
+    building = Number(e.target.value); choice.to = building; floors();
+  } }, h("option", { value: "", disabled: true, selected: !building }, "Building"),
+    buildings.map((l) => h("option", { value: l.id, selected: l.id === building }, l.name)));
+  floorPick.addEventListener("change", (e) => { choice.to = Number(e.target.value); label(); });
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    go.textContent = "Saving to NetBox…";
+    msg.textContent = "";
+    try {
+      await api("api/move", { device: x.nb_id, location: choice.to, expected: x.location_id });
+      choice.to = undefined;
+      document.activeElement?.blur();
+      await poll();
+      done?.();
+    } catch (err) { label(); msg.textContent = err.message; }
+  });
+  if (building) floors(); else label();
+  return h("div.move", {}, buildingPick, floorPick, go, msg);
+}
+
+function mapPanel(n, choice, close) {
+  const x = n.dev || n.ap;
+  const rows = n.ap ? [["Status", "Not monitored"], ["Location", place(x)], ["MAC", x.mac || "not recorded"], ["Uplink", x.switch || "unknown"]]
+    : x.status === "unmonitored" ? [["Status", "Seen by LLDP, not monitored"]]
+    : [["Status", x.status === "up" ? "Up" : `Down, seen ${ago(x.since)} ago`], ["Location", place(x)],
+       ["Model", x.model || "–"], ["OS", `${x.os || "–"} ${x.version}`], ["IP", x.ip], ["MAC", x.mac || "not reported"]];
+  return h("aside.panel", { "aria-label": x.name },
+    h("h3", {}, dot(n.status === "up" ? "ok" : n.status === "down" ? "bad" : "off"), x.name),
+    h("dl", {}, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+    S.logged_in && x.nb_id != null ? moveForm(x, choice) : null,
+    h("p.more", {}, n.dev && x.status !== "unmonitored" ? h("a", { href: `#devices/${x.id}` }, "Open device") : h("span"),
+      h("button", { type: "button", onclick: close }, "Close")));
+}
+
+function mapPage(root, kind) {
+  const state = MAPS[kind];
+  state.focus = null;
+  let model = null, picked = null, shown = "";
+  const choice = {};
+  const stage = h("div.stage"), side = h("div");
+  // Rebuild the panel only when what it shows changes, so a poll does not reset a half-made choice.
+  const panel = () => {
+    const n = picked && model.node(picked);
+    const x = n && (n.dev || n.ap);
+    const sig = x ? JSON.stringify([picked, x.status, x.since, x.location_id, x.version, S.logged_in, choice.to]) : "";
+    if (sig === shown) return;
+    const again = shown && side.firstChild;
+    shown = sig;
+    if (!x) return side.replaceChildren();
+    const el = mapPanel(n, choice, close);
+    if (again) el.classList.add("instant");
+    side.replaceChildren(el);
+  };
+  const close = () => { picked = null; panel(); };
+  const tree = treeView(stage, state, {
+    onPick: (id) => { const n = model.node(id); picked = n?.dev || n?.ap ? id : null; choice.to = undefined; panel(); },
+    onBack: () => close(),
+    onDrop: (from, to) => {
+      const target = model.node(to)?.drop;
+      if (!model.node(from) || !target) return;
+      picked = from; choice.to = target; shown = ""; panel(); // dropping proposes; the button in the panel writes
+    },
+  });
+  const note = h("small", {}, kind === "campus" ? "by NetBox location" : "links from LLDP");
+  const search = h("input", { type: "search", placeholder: "Search name, IP or MAC", "aria-label": `Search the ${kind}`,
+    oninput: (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const found = q.length < 2 ? [] : [...model.nodes.keys()].filter((id) => matches(q, model.node(id)));
+      state.hits = new Set(found);
+      state.focus = found[0] || null;
+      const path = found.length ? mapPath(model, found[0]) : null;
+      if (path) state.path = model.node(found[0]).kids.length ? path : path.slice(0, -1);
+      else if (!q) state.path = [];
+      note.textContent = q.length >= 2 ? `${found.length} match${found.length === 1 ? "" : "es"}` : "";
+      tree.show();
+      picked = found.length === 1 ? found[0] : null;
+      panel();
+    } });
+  const showAll = () => { state.path = []; state.focus = null; state.hits = new Set(); search.value = ""; tree.show(); close(); };
+  const bar = h("div.filters", {}, search,
+    h("button", { type: "button", onclick: () => tree.up() }, "Zoom out"),
+    h("button", { type: "button", onclick: showAll }, "Show all"), note);
+  const onKey = (e) => {
+    if (!stage.isConnected) return removeEventListener("keydown", onKey);
+    if (e.key === "Escape") tree.up();
+  };
+  addEventListener("keydown", onKey);
+  root.replaceChildren(bar, h("div.stagewrap", {}, stage, side));
+  return { update: () => {
+    if (kind === "campus" && !S.sources.netbox?.updated) {
+      return root.replaceChildren(card("Campus map", null, h("p.empty", {}, "Locations come from NetBox: not connected yet.")));
+    }
+    model = mapModel(kind);
+    tree.update(model);
+    if (picked && !model.node(picked)) picked = null;
+    panel();
+  } };
+}
 
 // ---------- pages ----------
 const PAGES = {
@@ -279,7 +446,7 @@ const PAGES = {
           kpi("#backups", "Configs backed up", na("Not connected yet"), "Oxidized comes in phase 2")),
         h("div.cols-2", {},
           card("Core topology", "top of the network and its neighbours",
-            S.links.length ? h("div.topo-scroll", { onclick: () => { location.hash = "topology"; } }, topologySvg(true))
+            S.links.length ? h("div.topo-scroll", { onclick: () => { location.hash = "topology"; } }, overviewSvg())
                            : h("p.empty", {}, "No links yet."),
             apartNote(),
             h("p.after", {}, h("a", { href: "#topology" }, "Open topology"))),
@@ -335,104 +502,18 @@ const PAGES = {
     return { update };
   },
 
-  topology(root) {
-    const chart = h("div.topo-scroll"), side = h("div");
-    let pinned = false;
-    const pick = (id, pin) => {
-      if (!pin && pinned) return;
-      pinned = pin;
-      picked = id;
-      if (pin) return draw();
-      showPanel(id);
-    };
-    // Animate only when the panel opens, not on every move between devices.
-    const showPanel = (id) => {
-      const panel = devicePanel(id);
-      if (side.firstChild) panel.classList.add("instant");
-      side.replaceChildren(panel);
-    };
-    const draw = () => {
-      if (picked !== null && !node(picked)) picked = null;
-      if (picked === null) pinned = false;
-      const scroll = [chart.scrollLeft, chart.scrollTop];
-      chart.replaceChildren(S.nodes.length ? topologySvg(false, pick) : h("p.empty", {}, "No devices yet."));
-      [chart.scrollLeft, chart.scrollTop] = scroll;
-      if (picked === null) side.replaceChildren();
-      else showPanel(picked);
-    };
-    const buildings = () => S.nodes.filter((n) => n.parent !== null && n.building && node(n.parent).building !== n.building);
-    const buttons = h("div.filters", {},
-      h("button", { type: "button", onclick: () => { buildings().forEach((n) => collapsed.add(n.id)); draw(); } }, "Collapse buildings"),
-      h("button", { type: "button", onclick: () => { collapsed.clear(); draw(); } }, "Expand all"));
-    root.replaceChildren(buttons, h("section.card.topo-wrap", {}, h("h2", {}, "Network topology", h("small", {}, "from LLDP")), chart, side,
-      h("p.legend", {}, h("span", {}, h("i.key"), "Up (green centre)"), h("span", {}, h("i.key.down"), "Down (!)"),
-        h("span", {}, h("i.key.un"), "Not monitored"))));
-    return { update: draw };
-  },
+  topology(root) { return mapPage(root, "topology"); },
 
-  campus(root) {
-    let q = "";
-    const results = h("div");
-    const hit = (d) => q !== "" && `${d.name} ${d.ip}`.toLowerCase().includes(q);
-    const apHit = (a) => {
-      // digits and dots are an IP fragment, not part of a MAC
-      const hex = /^[0-9a-f:.-]{4,}$/.test(q) && !/^[\d.]+$/.test(q) ? q.replace(/[:.-]/g, "") : "";
-      return q !== "" && (`${a.name} ${a.mac}`.toLowerCase().includes(q) || (hex !== "" && a.mac.toLowerCase().replace(/[:.-]/g, "").includes(hex)));
-    };
-    const chip = (d) => {
-      const box = fold(`d:${d.id}`, "sw", hit(d), [dot(d.status === "up" ? "ok" : "bad"), h("span.mono", {}, d.name)],
-        h("div.sw-body", {},
-          h("p", {}, d.status === "up" ? "Up" : `Down, seen ${ago(d.since)} ago`),
-          h("p.mono", {}, d.ip),
-          apsOn(d.name).length ? [h("p.muted", {}, `${apsOn(d.name).length} access points, not monitored`), apTable(apsOn(d.name), false)]
-            : h("p.muted", {}, "No access points recorded in NetBox."),
-          h("p", {}, h("a", { href: `#devices/${d.id}` }, "Open device"))));
-      if (hit(d)) box.classList.add("hit");
-      return box;
-    };
-    const building = (name, devices, aps) => {
-      const down = devices.filter((d) => d.status === "down").length;
-      const all = [...devices, ...aps];
-      const floors = uniq(all.map((d) => d.floor)).sort((a, b) => floorRank(b) - floorRank(a));
-      if (all.some((d) => !d.floor)) floors.push(null);
-      const count = [devices.length ? `${devices.length} switch${devices.length > 1 ? "es" : ""}` : null,
-        aps.length ? `${aps.length} AP${aps.length > 1 ? "s" : ""}` : null, down ? `${down} down` : devices.length ? "all up" : null];
-      return fold(`b:${name}`, "card.bldg", devices.some(hit) || aps.some(apHit),
-        h("h2", {}, h("span.bname", {}, dot(down ? "bad" : devices.length ? "ok" : "off"), name), h("small", {}, count.filter(Boolean).join(" · "))),
-        floors.map((f) => {
-          const here = aps.filter((a) => (a.floor || null) === f);
-          return h("div.floor", {}, h("h3", {}, f || "Unassigned"),
-            h("div.switches", {}, devices.filter((d) => (d.floor || null) === f).sort(byName).map(chip),
-              here.length ? fold(`a:${name}:${f}`, "sw.aps", here.some(apHit), [dot("off"), h("span", {}, `${here.length} access point${here.length > 1 ? "s" : ""}`)],
-                h("div.sw-body", {}, h("p.muted", {}, "Not monitored: no wireless controller connected."), apTable(here, true))) : null));
-        }));
-    };
-    const list = () => {
-      if (!S.sources.netbox?.updated) {
-        return results.replaceChildren(card("Buildings", null, h("p.empty", {}, "Locations come from NetBox: not connected yet.")));
-      }
-      const groups = new Map();
-      const group = (key) => groups.get(key) || groups.set(key, { devices: [], aps: [] }).get(key);
-      S.devices.forEach((d) => group(d.building || null).devices.push(d));
-      S.aps.forEach((a) => group(a.building || null).aps.push(a));
-      const names = uniq([...groups.keys()]);
-      if (groups.has(null)) names.push(null);
-      const shown = names.filter((n) => !q || groups.get(n).devices.some(hit) || groups.get(n).aps.some(apHit));
-      const focused = document.activeElement?.dataset.key;
-      results.replaceChildren(shown.length ? h("div.campus", {}, shown.map((n) => building(n || "Unassigned", groups.get(n).devices, groups.get(n).aps)))
-        : card("Buildings", null, h("p.empty", {}, S.devices.length ? "No switch or access point matches that name, IP or MAC." : "None monitored yet.")));
-      if (focused) [...results.querySelectorAll("summary")].find((s) => s.dataset.key === focused)?.focus({ preventScroll: true });
-    };
-    root.replaceChildren(h("div.filters", {}, h("input", { type: "search", placeholder: "Search name, IP or MAC",
-      "aria-label": "Search the campus", oninput: (e) => { q = e.target.value.trim().toLowerCase(); list(); } })), results);
-    return { update: list };
-  },
+  campus(root) { return mapPage(root, "campus"); },
 
   alerts(root) {
     const draw = () => {
       const down = S.devices.filter((d) => d.status === "down");
       const top = down.filter((d) => d.down_behind === null).sort(byName);
+      // a poll must not close a drop-down someone is using
+      if (root.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
       root.replaceChildren(h("div.stack", {},
+        S.logged_in ? queueCard() : null,
         card("Devices down", down.length ? `${down.length} devices` : null,
           table(["Device", "Location", "Also down behind it", "Seen down for"], top.map((d) => h("tr", {},
             h("td", {}, deviceLink(d.name)), h("td", {}, place(d)),
@@ -528,6 +609,26 @@ const PAGES = {
   },
 };
 
+function unplaced() {
+  return [...S.devices.filter((d) => !d.building).map((d) => ({ ...d, what: "Switch" })),
+    ...S.aps.filter((a) => !a.building).map((a) => ({ ...a, what: "Access point" }))].sort(byName);
+}
+
+const choices = new Map(); // name -> the location picked but not yet written
+function queueCard() {
+  const waiting = unplaced();
+  const unknown = (S.drift || []).filter((r) => r.kind === "new device");
+  return card("New devices to place", `${waiting.length + unknown.length}`, table(["Device", "Kind", "Suggestion", "Place it"],
+    [...waiting.map((x) => {
+      if (!choices.has(x.name)) choices.set(x.name, { to: x.suggested?.id });
+      return h("tr", {}, h("td.mono", {}, x.name), h("td", {}, x.what),
+        h("td.muted", {}, x.suggested ? `from ${x.suggested.why}` : "none"),
+        h("td", {}, x.nb_id != null ? moveForm(x, choices.get(x.name)) : h("span.muted", {}, "Add with sync first")));
+    }), ...unknown.map((r) => h("tr", {}, h("td.mono", {}, r.device), h("td", {}, "Switch"), h("td.muted", {}, "none"),
+      h("td.muted", {}, "Not in NetBox yet: add with sync first")))],
+    "Every device has a building."));
+}
+
 function deviceDetail(root, id) {
   let detail = null;
   const draw = () => {
@@ -613,8 +714,8 @@ function mount() {
   if (!S) return;
   const [name, arg] = route();
   const make = PAGES[name] || PAGES.overview;
-  picked = null;
   $("page").replaceChildren();
+  document.body.classList.toggle("fit", name === "campus" || name === "topology");
   page = make($("page"), arg);
   drawNav();
   page.update();
@@ -642,6 +743,11 @@ async function poll() {
   S.devices.filter((d) => d.status === "down" && !wasDown.has(d.name)).slice(0, 3).forEach((d) => toast(`${d.name} is down`));
   S.changes.filter((c) => !before.changes.some((b) => b.at === c.at && b.detail === c.detail)).slice(0, 3)
     .forEach((c) => toast(`${c.kind}: ${c.detail}`));
+  if (S.logged_in && S.aps && before.aps) {
+    const names = (x) => [...x.devices, ...x.aps].filter((d) => !d.building).map((d) => d.name);
+    const had = new Set(names(before));
+    names(S).filter((n) => !had.has(n)).slice(0, 3).forEach((n) => toast(`${n} needs a building`));
+  }
   drawNav();
   page.update();
 }

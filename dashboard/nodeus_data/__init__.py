@@ -1,4 +1,5 @@
 """Nodeus data layer: read LibreNMS and NetBox, cache, and combine. No web code here.
+The one write (a NetBox location) lives alone in netbox_write.py.
 
 Used by the dashboard server, and later by the `nodeus` CLI:
 
