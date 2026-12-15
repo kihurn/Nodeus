@@ -11,6 +11,7 @@ Run order, inside the `ideabase-lab` distro, after `../up.sh`:
 3. `sh up.sh`: generates `topology.clab.yml` and deploys about 160 switches (about 2GB RAM).
    Spanning tree is on, because the deck has redundant links. Each AP is a static MAC on its own port.
 4. `sh ../../engines/librenms/add-devices.sh lab/sunway/data/mgmt-ips.txt` (from the repo root).
-5. `NETBOX_SITE=Sunway sh ../../sync/run.sh`, then `NETBOX_SITE=Sunway python3 seed_aps.py`.
+5. `NETBOX_SITE=Sunway sh ../../sync/run.sh`, then load the tokens and seed the APs:
+   `set -a; . ../../.env; set +a; NETBOX_SITE=Sunway python3 seed_aps.py`.
 
 `sh down.sh` removes the switches.

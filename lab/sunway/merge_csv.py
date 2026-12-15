@@ -53,16 +53,16 @@ def read_aps(path):
     starts = [i for i, c in enumerate(rows[1]) if c.strip().lower() == "level"]
     aps = []
     for s in starts:
-        level = sw_ip = sw_name = ""
+        level = sw_ip = sw_name = sw_desc = ""
         for r in rows[2:]:
             cell = lambda k: r[s + k].strip() if len(r) > s + k else ""
             level = cell(0) or level
             if IP.match(cell(1)):
-                sw_ip, sw_name = cell(1), cell(3) or sw_name
+                sw_ip, sw_name, sw_desc = cell(1), cell(3), cell(2)
             mac = cell(4)
             if MAC.match(mac) and sw_ip:
                 aps.append({"mac": mac.lower().replace("-", ":"), "ip": cell(5), "name": cell(6) or f"ap-{mac[-5:]}",
-                            "switch_ip": sw_ip, "level": level})
+                            "switch_ip": sw_ip, "level": level, "switch_name": sw_name, "switch_desc": sw_desc})
     return aps
 
 
@@ -72,6 +72,7 @@ def main():
     data = json.load(open(path))
     by_ip = {s["ip"]: s for s in data["switches"]}
     names = read_switches(sw_csv)
+    n_csv = len(names)
     deg = Counter(x for l in data["links"] for x in (l["a"], l["b"]))
     core = deg.most_common(1)[0][0]
     added = []
@@ -83,13 +84,21 @@ def main():
             added.append(ip)
         sw["name"] = name
         sw["location"] = location_from_name(name) or sw["location"]
+    aps = read_aps(ap_csv)
+    for ap in aps:  # switches named only in the AP list (not in the switch CSV or the deck)
+        ip, name = ap["switch_ip"], ap["switch_name"]
+        if ip not in by_ip and NAME.match(name):
+            sw = by_ip[ip] = {"ip": ip, "model": ap["switch_desc"], "name": name,
+                              "location": location_from_name(name) or location_from_name(ap["name"]) or ""}
+            data["switches"].append(sw)
+            added.append(ip)
+            names[ip] = ap["name"]  # its APs' names carry the building prefix used for the link below
     for ip in added:
         b = names[ip].split("-")[0]
         peers = [s["ip"] for s in data["switches"] if s.get("name", "").split("-")[0] == b and s["ip"] not in added]
         hub = max(peers, key=lambda p: deg[p]) if peers else core
         data["links"].append({"a": ip, "b": hub, "inferred": True})
         deg[hub] += 1
-    aps = read_aps(ap_csv)
     seen, keep = set(), []
     for ap in aps:
         if ap["mac"] in seen or ap["switch_ip"] not in by_ip:
@@ -99,7 +108,7 @@ def main():
     data["aps"] = keep
     data["switches"].sort(key=lambda s: tuple(map(int, s["ip"].split("."))))
     json.dump(data, open(path, "w"), indent=1)
-    print(f"{len(names)} names from CSV, {len(added)} switches added, {len(data['switches'])} switches total, "
+    print(f"{n_csv} names from CSV, {len(added)} switches added, {len(data['switches'])} switches total, "
           f"{len(keep)} APs on {len({a['switch_ip'] for a in keep})} switches "
           f"({len(aps) - len(keep)} skipped: duplicate MAC or unknown switch)")
 
