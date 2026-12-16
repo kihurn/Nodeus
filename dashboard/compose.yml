@@ -1,0 +1,39 @@
+# Nodeus dashboard. Run: docker compose --env-file ../.env up -d --build
+# Joins the `clab` network like the engines (created by the lab, or by desktop/start.sh).
+name: nodeus
+services:
+  dashboard:
+    build: .
+    image: nodeus-dashboard
+    mem_limit: ${NODEUS_MEM:-128m}
+    ports:
+      - "${GUI_BIND:-127.0.0.1}:8090:8090"
+      - "127.0.0.1:8091:8091"   # 3D campus viewer: this PC only, whatever GUI_BIND says
+    environment:   # only what it needs; never the whole .env
+      TZ: Asia/Kuala_Lumpur
+      LIBRENMS_URL: ${NODEUS_LIBRENMS_URL:-http://172.20.20.40:8000}
+      NETBOX_URL: ${NODEUS_NETBOX_URL:-http://172.20.20.50:8080}
+      LIBRENMS_API_TOKEN: ${LIBRENMS_API_TOKEN:?set in .env}
+      NETBOX_SUPERUSER_API_KEY: ${NETBOX_SUPERUSER_API_KEY:?set in .env}
+      NETBOX_SUPERUSER_API_TOKEN: ${NETBOX_SUPERUSER_API_TOKEN:?set in .env}
+      IDEABASE_PASSWORD: ${IDEABASE_PASSWORD:-}
+      ALLOWED_HOSTS: ${NODEUS_ALLOWED_HOSTS:-${GUI_BIND:-}}
+      NODEUS_REFRESH: ${NODEUS_REFRESH:-60}
+      NODEUS_STATE: /data/state.json
+    volumes:
+      - state:/data
+      # 3D campus files (floor geometry: never in Git). Unset gives an empty volume and no 3D toggle.
+      - ${NODEUS_CAMPUS_DIR:-campus}:/campus:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      clab:
+        ipv4_address: 172.20.20.80
+    restart: unless-stopped
+networks:
+  clab:
+    external: true
+volumes:
+  state:
+  campus:
