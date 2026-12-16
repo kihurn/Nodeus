@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the read-only Sunway test stack: LibreNMS, NetBox, VictoriaLogs, then add devices and sync.
+# Start the read-only Sunway test stack: LibreNMS, NetBox, VictoriaLogs, add devices, sync, then the dashboard.
 # Needs: ../.env (desktop/gen-env.sh) with SNMP values, and desktop/devices.txt (one IPv4 per line).
 set -e
 cd "$(dirname "$0")/.."
@@ -25,5 +25,6 @@ sh engines/librenms/create-admin.sh >/dev/null 2>&1 || true
 sh engines/librenms/create-api-token.sh
 sh engines/librenms/add-devices.sh desktop/devices.txt   # devices already added are skipped by LibreNMS
 sh sync/run.sh
-echo "done: LibreNMS http://localhost:8000  NetBox http://localhost:8001  VictoriaLogs http://localhost:9428/select/vmui"
+(cd dashboard && docker compose --env-file ../.env up -d --build)
+echo "done: Dashboard http://localhost:8090  LibreNMS http://localhost:8000  NetBox http://localhost:8001  VictoriaLogs http://localhost:9428/select/vmui"
 echo "hourly sync: add to 'crontab -e':  0 * * * * sh $(pwd)/sync/run.sh >> $HOME/nodeus-sync.log 2>&1"
