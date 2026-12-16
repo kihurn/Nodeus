@@ -178,7 +178,7 @@ def sync():
     # LLDP links vs NetBox cables. A link touching a new device is cabled; others are reported.
     by_id = {v: k for k, v in port_map.items()}
     live_pairs, cables = set(), 0
-    for link in lnms("resources/links")["links"]:
+    for link in lnms("resources/links", missing_ok=True).get("links", []):  # 404 when no switch has LLDP neighbours
         a, b = port_map.get(link["local_port_id"]), port_map.get(link["remote_port_id"])
         if not a or not b:
             continue
