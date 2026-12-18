@@ -10,3 +10,6 @@ desktop/devices.txt
 lab/sunway/data/
 lab/sunway/topology.clab.yml
 __pycache__/
+
+lab/ai-agent/devices.yaml
+lab/ai-agent/.env

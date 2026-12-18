@@ -24,6 +24,18 @@ Current state: a working dashboard, a data layer, a lab to test against, and a p
 
 Pages today: Overview, Devices, Topology, Campus map, Alerts, Drift, Logs, Trace (login needed), and Config backups (placeholder until a later phase).
 
+## Your job, and what is out of scope
+
+Your job is to refine the interface and make it look and behave the way the owner wants. Take the owner's instructions in chat as the brief; the mockups in `mockups/` are starting points, not the final answer.
+
+You cannot run the services behind Nodeus: LibreNMS, NetBox, the Containerlab lab, the SNMP/SSH polling or the local AI model. So:
+
+- Work against sample data only. Add or extend a fixture mode and mock data so every screen can be seen without the services.
+- Do not delete, replace or rewrite the Python backend in `dashboard/` (`server.py`, `nodeus_data/`, `campus3d.py`, `test_nodeus.py`) or anything in `lab/`, `sync/`, `engines/` or `desktop/`. They are the real backend and they are tested against the real tools. If you need a TypeScript server to preview the UI, keep it as a separate preview that does not replace them.
+- Keep the same API shapes (`/api/state` and the others listed above), so the finished interface drops back onto the real backend.
+- Do not invent data sources. If a screen needs data that does not exist yet, mark it as sample data on screen.
+- The 3D campus map: build a made-up demo campus (simple blocks, two floors each) that follows the message contract below, so the toggle can be tested. The real map folder stays on the owner's PC.
+
 ## Rules that must hold
 
 1. The dashboard must never write to network devices. The one write is setting a device's NetBox location, and only for a logged-in Ideabase engineer.

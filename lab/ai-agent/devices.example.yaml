@@ -1,0 +1,10 @@
+# Copy to devices.yaml (git-ignored) and fill in. Lab devices only. Credentials go in .env, not here.
+llm:
+  base_url: http://127.0.0.1:11434/v1   # LM Studio: http://127.0.0.1:1234/v1
+  model: gemma4-12b-qat-bf16-mtp:latest
+devices:
+  hw-sw1: {host: 192.0.2.11, device_type: huawei,         vendor: huawei}
+  dell-sw1: {host: 192.0.2.12, device_type: dell_os10,    vendor: dell}
+  pa-fw1: {host: 192.0.2.13, device_type: paloalto_panos, vendor: paloalto}
+  cisco-sw1: {host: 192.0.2.14, device_type: cisco_ios,   vendor: cisco}   # or cisco_nxos
+  # optional per device: port: 22, user_env: HW_USER, pass_env: HW_PASS

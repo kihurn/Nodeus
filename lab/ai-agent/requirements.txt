@@ -1,0 +1,4 @@
+openai
+netmiko
+pyyaml
+python-dotenv
