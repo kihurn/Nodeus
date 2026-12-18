@@ -46,11 +46,33 @@ export class Cache {
   }
 
   private getSeed() {
-    if (!this.seed) this.seed = createSeedData();
+    if (!this.seed) {
+      const fixturePath = process.env.NODEUS_FIXTURE;
+      if (fixturePath && fs.existsSync(fixturePath)) {
+        try {
+          this.seed = JSON.parse(fs.readFileSync(fixturePath, "utf-8")) as {
+            librenms: LibreNMSData;
+            netbox: NetBoxData;
+          };
+          return this.seed;
+        } catch (e) {
+          console.error("fixture file unreadable, falling back to default seed:", e);
+        }
+      }
+      this.seed = createSeedData();
+    }
     return this.seed;
   }
 
   async fetchSource(name: "librenms" | "netbox"): Promise<void> {
+    if (process.env.NODEUS_FIXTURE) {
+      this.liveSources[name] = false;
+      if (name === "librenms") this.raw.librenms = this.raw.librenms ?? this.getSeed().librenms;
+      else this.raw.netbox = this.raw.netbox ?? this.getSeed().netbox;
+      this.status[name] = { ok: true, updated: Date.now() / 1000, error: null };
+      return;
+    }
+
     const configured =
       name === "librenms"
         ? Boolean(process.env.LIBRENMS_API_TOKEN)

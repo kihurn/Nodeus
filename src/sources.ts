@@ -3,14 +3,18 @@ import type { LibreNMSData, NetBoxData } from "./model.js";
 const SECRET_FIELDS = ["community", "authname", "authpass", "cryptopass"] as const;
 
 export class SourceConfigError extends Error {
-  constructor(public missingKey: string) {
+  missingKey: string;
+  constructor(missingKey: string) {
     super(`not configured (${missingKey} missing)`);
+    this.missingKey = missingKey;
   }
 }
 
 export class SourceHttpError extends Error {
-  constructor(public status: number) {
+  status: number;
+  constructor(status: number) {
     super(`HTTP ${status}`);
+    this.status = status;
   }
 }
 

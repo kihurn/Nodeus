@@ -218,10 +218,11 @@ function switches3d() {
 
 // The viewer is its own page on its own port (another origin), so it is framed, not merged.
 function view3dPage(root) {
-  const src = (path) => `http://${location.hostname}:${S.campus3d}/${path}`;
+  const origin3d = typeof S.campus3d === "number" ? `http://${location.hostname}:${S.campus3d}` : location.origin;
+  const src = (path) => typeof S.campus3d === "number" ? `${origin3d}/${path}` : `${S.campus3d}/${path}`;
   const frame = h("iframe.stage", { title: "3D campus map", src: src(viewer3d) });
   let loaded = false; // before that the frame is still blank, on this origin
-  const send = () => loaded && frame.contentWindow?.postMessage(switches3d(), `http://${location.hostname}:${S.campus3d}`);
+  const send = () => loaded && frame.contentWindow?.postMessage(switches3d(), origin3d);
   frame.addEventListener("load", () => { loaded = true; send(); });
   // A click in the viewer sends back only a name; the details are shown here, so they never enter the frame.
   const side = h("div"), choice = {};
@@ -788,9 +789,13 @@ function drawHeader() {
   const [kind, text] = stale.length ? ["warn", "Data is stale"] : down ? ["bad", `${down} device${down > 1 ? "s" : ""} down`]
     : S.devices.length ? ["ok", `All ${S.devices.length} devices up`] : ["off", "No devices yet"];
   $("pill").replaceChildren(dot(kind), text);
-  $("banner").replaceChildren(...stale.map(([k, s]) => h("p.banner", {}, s.updated
+  const banners = stale.map(([k, s]) => h("p.banner", {}, s.updated
     ? `${names[k]} is ${s.error}. Showing its data from ${clock(s.updated)}.`
-    : `${names[k]}: not connected yet (${s.error}).`)));
+    : `${names[k]}: not connected yet (${s.error}).`));
+  if (!banners.length && S.sample) {
+    banners.push(h("p.banner", {}, "Sample data: LibreNMS and NetBox are not connected in this preview."));
+  }
+  $("banner").replaceChildren(...banners);
 }
 
 function toast(text) {
