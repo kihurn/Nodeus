@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nodeus · College level G</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#fff;color:#16181B;height:100vh;overflow:hidden;font:500 11px ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase}
+#view{position:absolute;inset:0}
+h1{position:absolute;left:20px;top:18px;z-index:2;font:inherit}
+button{position:absolute;right:20px;top:12px;z-index:2;font:inherit;text-transform:uppercase;letter-spacing:inherit;background:#fff;color:inherit;border:1px solid #cfcfca;border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:#16181B}
+.room{font-size:8px;letter-spacing:0;line-height:1.15;text-align:center;white-space:pre;color:#2b2d31;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<h1>College · Level G</h1>
+<button id="bView">View</button>
+<div id="view"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const data = await (await fetch('college-g-3d.json', { cache: 'no-cache' })).json();
+const S = data.scale, SLAB_T = 0.4, T = { in: 0.15, out: 0.3 };
+
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setClearColor(0xffffff);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+view.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2.05;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdedfe2, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(-70, 140, 60);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 100, bottom: -100, near: 10, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun);
+
+const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+const M = { wall: mat(0xB4B7BC), core: mat(0xA3A6AB), slab: mat(0xF3F3F0), step: mat(0xD6D8DC), ground: mat(0xE2E3DF) };
+
+// Everything is built in plan px around one origin, so NB and SB sit as they do in the PDF.
+const pts = data.slabs.flatMap((s) => s.poly);
+const mid = (i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2;
+const cx = mid(0), cy = mid(1);
+const X = (x) => (x - cx) * S, Z = (y) => (y - cy) * S;
+
+function add(geo, material) {
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+// box from plan rectangle [x1,y1,x2,y2] between heights bot and top (metres)
+function block([x1, y1, x2, y2], bot, top, material) {
+  const m = add(new THREE.BoxGeometry((x2 - x1) * S, top - bot, (y2 - y1) * S), material);
+  m.position.set(X((x1 + x2) / 2), (top + bot) / 2, Z((y1 + y2) / 2));
+  return m;
+}
+
+const v2 = ([x, y]) => new THREE.Vector2(X(x), -Z(y));
+for (const s of data.slabs) {
+  const shape = new THREE.Shape(s.poly.map(v2));
+  for (const [x1, y1, x2, y2] of s.voids) {   // inset so a void never touches the slab edge
+    const a = x1 + 0.3, b = y1 + 0.6, c = x2 - 0.3, d = y2 - 0.6;
+    shape.holes.push(new THREE.Path([[a, b], [c, b], [c, d], [a, d]].map(v2)));
+  }
+  add(new THREE.ExtrudeGeometry(shape, { depth: SLAB_T, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -SLAB_T, 0), M.slab);
+}
+const g = data.ground;   // lower ground in the gap between SB and NB
+for (const r of g.rects) block(r, g.h - SLAB_T, g.h - 0.01, M.ground);   // floor seen at the bottom of the stairs to LG
+
+// walls: one box per plan segment, lengthened by its thickness so corners close
+for (const w of data.walls) {
+  const [x1, y1, x2, y2] = w.s, t = T[w.k];
+  const len = Math.hypot(x2 - x1, y2 - y1) * S;
+  const top = w.h + (w.k === 'out' && w.h ? 0.02 : 0), bot = w.base ?? (w.k === 'out' ? -SLAB_T : 0);
+  const m = add(new THREE.BoxGeometry(len + t, top - bot, t), M.wall);
+  m.position.set(X((x1 + x2) / 2), (top + bot) / 2, Z((y1 + y2) / 2));
+  m.rotation.y = -Math.atan2(y2 - y1, x2 - x1);
+}
+for (const c of data.cores) {   // lifts are rectangles, pillars are polygons
+  if (c.r) block(c.r, 0, c.h, M.core);
+  else add(new THREE.ExtrudeGeometry(new THREE.Shape(c.poly.map(v2)), { depth: c.h + 0.03, bevelEnabled: false }).rotateX(-Math.PI / 2), M.core);
+}
+const edge = new THREE.LineBasicMaterial({ color: 0xA3A6AB });   // keeps treads readable from above
+for (const s of data.steps) {
+  const m = block(s.r, s.bot, s.top, M.step);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edge));
+}
+// balustrades: a sloped strip 0.9 m above the flight
+for (const r of data.rails) {
+  for (let i = 1; i < r.pts.length; i++) {
+    const [ya, ha] = r.pts[i - 1], [yb, hb] = r.pts[i];
+    const dz = (yb - ya) * S, dh = hb - ha;
+    const m = add(new THREE.BoxGeometry(0.1, 0.9, Math.hypot(dz, dh)), M.core);
+    m.position.set(X(r.x), (ha + hb) / 2 + 0.45, Z((ya + yb) / 2));
+    m.rotation.x = -Math.atan2(dh, dz);
+  }
+}
+
+const names = data.labels.map(({ t, p }) => {
+  const el = document.createElement('div'); el.className = 'room'; el.textContent = t;
+  const o = new CSS2DObject(el); o.position.set(X(p[0]), 0.1, Z(p[1]));
+  scene.add(o); return o;
+});
+
+// ---------- View button: reset if moved, else switch top / 45° ----------
+const PRESETS = { '45': [-30, 45], top: [0, 89.9] };
+let preset = '45', moved = false;
+const box = new THREE.Box3().setFromPoints(pts.map((p) => new THREE.Vector3(X(p[0]), 0, Z(p[1]))));
+const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(
+  i & 1 ? box.max.x : box.min.x, i & 2 ? 4 : 0, i & 4 ? box.max.z : box.min.z));
+function frame() {
+  const [az, el] = PRESETS[preset].map(THREE.MathUtils.degToRad);
+  camera.fov = preset === 'top' ? 6 : 30;   // long lens on top: reads like the 2D plan
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  const target = new THREE.Vector3();
+  let dist = 100 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // fit: centre the model on screen, then scale the distance until it fills 92%
+  for (let n = 0; n < 6; n++) {
+    camera.position.copy(dir).multiplyScalar(dist).add(target);
+    camera.lookAt(target); camera.updateMatrixWorld();
+    const q = corners.map((c) => c.clone().project(camera));
+    const xs = q.map((v) => v.x), ys = q.map((v) => v.y);
+    const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const h = dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), mx * h * camera.aspect)
+      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), my * h);
+    dist *= Math.max(Math.max(...xs) - mx, Math.max(...ys) - my) / 0.9;
+  }
+  controls.target.copy(target);
+  camera.position.copy(dir).multiplyScalar(dist).add(target);
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;   // drop leftover drag momentum
+  moved = false;
+  document.getElementById('bView').textContent = preset === 'top' ? 'View · top' : 'View · 45°';
+}
+document.getElementById('bView').onclick = () => {
+  if (!moved) preset = preset === '45' ? 'top' : '45';
+  frame();
+};
+controls.addEventListener('start', () => (moved = true));
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!moved) frame();
+}
+addEventListener('resize', resize); resize();
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  const top = controls.getPolarAngle() < 0.15;   // names only when looking straight down
+  for (const o of names) o.visible = top;
+  sun.castShadow = !top;   // shadows read as thick walls from above
+  renderer.render(scene, camera); labels.render(scene, camera);
+});
+</script>
+</body>
+</html>

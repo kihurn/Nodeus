@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nodeus · Campus map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#fff;color:#16181B;height:100vh;overflow:hidden;font:500 11px ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase}
+#view{position:absolute;inset:0;z-index:0}
+@media (min-width:700px){.inside #view{right:282px}}   /* room for the device panel inside a building */
+@media (max-width:699px){body #side{width:210px}.inside #view{right:222px}}
+header{position:absolute;left:20px;top:12px;z-index:2;display:flex;gap:14px;align-items:center}
+h1{font:inherit}
+button{font:inherit;text-transform:uppercase;letter-spacing:inherit;background:#fff;color:inherit;border:1px solid #cfcfca;border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover,button:focus-visible,button.on{border-color:#1F5EFF;color:#1F5EFF}
+button:focus-visible{outline:2px solid #1F5EFF;outline-offset:2px}
+.tag{pointer-events:auto;padding:3px 8px;min-width:34px}
+#side{position:absolute;right:12px;top:12px;bottom:36px;z-index:2;width:270px;display:flex;flex-direction:column;gap:8px;pointer-events:none;text-transform:none}
+#side>*{pointer-events:auto;background:#fff;border:1px solid #cfcfca;border-radius:6px;padding:10px 14px;line-height:1.7}
+#list{overflow:auto;min-height:0}
+#side h2{font:inherit;text-transform:uppercase;margin:6px 0 2px}
+#side h2:first-child{margin-top:0}
+#side li{list-style:none;overflow-wrap:anywhere}
+#list button{border:0;background:none;padding:1px 4px;text-transform:none;text-align:left;width:100%}
+#detail dt{float:left;clear:left;width:86px;color:#6b6e73}
+#detail dd{margin-left:86px;overflow-wrap:anywhere}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;border:1px solid #4a4d53;background:#fff}
+.dot.up{background:#1a9c4a;border-color:#1a9c4a;animation:pulse 1.6s ease-out infinite}
+.dot.down{background:#c0392b;border-color:#c0392b}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,156,74,.55)}100%{box-shadow:0 0 0 7px rgba(26,156,74,0)}}
+@media (prefers-reduced-motion:reduce){.dot.up{animation:none;box-shadow:0 0 0 3px rgba(26,156,74,.3)}}
+.tag.bad{border-color:#c0392b;color:#c0392b}
+.note{color:#6b6e73;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.room{font-size:8px;letter-spacing:0;line-height:1.15;text-align:center;white-space:pre;color:#2b2d31;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+footer{position:absolute;right:12px;bottom:8px;z-index:2;color:#6b6e73;font-size:11px}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three/three.module.js",
+  "three/addons/":"./vendor/three/addons/"
+}}
+</script>
+</head>
+<body>
+<header><button id="back">← Back</button><h1 id="title">Campus</h1></header>
+<div id="view"></div>
+<aside id="side"><div id="detail" hidden></div><div id="list" hidden></div></aside>
+<footer>Footprints © OpenStreetMap contributors · shapes without a plan are provisional<span id="sample" hidden> · switches are sample data, not real</span></footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const load = async (u) => (await fetch(u, { cache: 'no-cache' })).json();
+const campus = await load('campus.json');
+const appFloors = (await load(campus.appFloors)).buildings;   // provisional shapes traced from the campus app
+const H = campus.floorHeight;
+// switches: devices[] in the dashboard's /api/state shape, plus x/y in plan px; `sample` marks invented data
+const switches = await load(campus.switches);
+// SENSITIVE: AP positions from the location drawings (make_aps.py); kept beside the plans, never in the repo
+const aps = await load(campus.aps).catch(() => ({ devices: [] }));
+const building = (id) => campus.buildings.find((b) => b.id === id);
+const areaOf = (id) => campus.areas.find((a) => a.buildings.includes(id));
+const roof = (b) => b.floors.at(-1).z + H;   // roof height above College G (level 0)
+
+// ---------- scene ----------
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setClearColor(0xffffff);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+view.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 8000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2.05;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdedfe2, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-40, 440, 320);
+sun.target.position.set(40, 0, 140); scene.add(sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -380, right: 380, top: 380, bottom: -380, near: 10, far: 1200 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun);
+
+const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...extra });
+const M = {
+  block: mat(0xD9DADD), context: mat(0xEDEDEA), plate: mat(0xE4E5E7), hot: mat(0xB9CBFF), ground: mat(0xF6F6F3),
+  wall: mat(0xB4B7BC), core: mat(0xA3A6AB), slab: mat(0xF3F3F0), step: mat(0xD6D8DC), low: mat(0xE2E3DF),
+};
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x8d9096 });
+
+let stage;          // everything belonging to the current level
+let tags = [];      // CSS2D labels of the current level
+let picks = [];     // clickable meshes: userData.go = target hash, userData.name
+
+const v2 = ([x, y]) => new THREE.Vector2(x, -y);
+// prism over a footprint polygon [[x east, y south]] from height bot to top
+function prism(poly, bot, top, material, parent = stage) {
+  const geo = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(v2)), { depth: top - bot, bevelEnabled: false })
+    .rotateX(-Math.PI / 2).translate(0, bot, 0);
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = true;
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  parent.add(m);
+  return m;
+}
+function tag(text, pos, go, cls = 'tag') {
+  const el = document.createElement(go ? 'button' : 'div');
+  el.className = cls; el.textContent = text;
+  if (go) el.onclick = () => { location.hash = go; };
+  const o = new CSS2DObject(el); o.position.set(...pos);
+  stage.add(o); tags.push(o);
+  return o;
+}
+const bounds = (poly) => {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+const mid = (poly) => { const [a, b, c, d] = bounds(poly); return [(a + c) / 2, (b + d) / 2]; };
+const box3 = (polys, bot, top) => {
+  const [a, b, c, d] = bounds(polys.flat());
+  return new THREE.Box3(new THREE.Vector3(a, bot, b), new THREE.Vector3(c, top, d));
+};
+
+// campus view only: draw far-off things closer (campusShift in metres); the stored footprints stay real
+const near = (v, poly = v.poly) => v.campusShift ? poly.map(([x, y]) => [x + v.campusShift[0], y + v.campusShift[1]]) : poly;
+
+// ---------- level 1: campus, or (level 1b) one area such as the College on its own ----------
+function showCampus(area) {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), M.ground);
+  g.position.y = -0.05; g.receiveShadow = true; stage.add(g);
+  const shown = area ? area.buildings.map(building) : campus.buildings;
+  const labelled = new Set();
+  for (const b of shown) {
+    const group = area ? null : areaOf(b.id);   // on the campus view an area is picked as one thing
+    const go = (group ?? b).id, name = (group ?? b).name;
+    const m = prism(near(b), 0, roof(b), M.block);
+    m.userData = { go, name };
+    picks.push(m);
+    for (const p of campus.porticos.filter((p) => p.building === b.id)) portico(p, go, name);
+    if (labelled.has(go)) continue;
+    labelled.add(go);
+    const members = group ? group.buildings.map(building) : [b];
+    const [x, y] = mid(members.flatMap((v) => near(v)));
+    tag(name, [x, Math.max(...members.map(roof)) + 1, y], go);
+  }
+  if (area) return { box: box3(shown.map((b) => b.poly), 0, Math.max(...shown.map(roof))), az: 40, el: 45, fov: 30 };
+  for (const c of campus.context) prism(near(c), 0, c.height, M.context);
+  return { box: box3(campus.buildings.map((v) => near(v)), 0, 56), az: 55, el: 42, fov: 30 };
+}
+
+// the College front: rows of columns, a beam slab and a triangular pediment facing south
+function portico({ rect: [x0, z0, x1, z1], height }, go, name) {
+  const solid = (geo, x, y, z) => {
+    const m = new THREE.Mesh(geo, M.block);
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edgeMat));
+    m.userData = { go, name };
+    stage.add(m); picks.push(m);
+  };
+  const column = new THREE.CylinderGeometry(0.8, 0.9, height, 14);
+  for (const z of [(z0 + z1) / 2, z1 - 1.5]) {
+    for (let i = 0; i < 4; i++) solid(column, x0 + 1.5 + i * (x1 - x0 - 3) / 3, height / 2, z);
+  }
+  solid(new THREE.BoxGeometry(x1 - x0, 2, z1 - z0), (x0 + x1) / 2, height + 1, (z0 + z1) / 2);
+  const half = (x1 - x0) / 2;
+  const gable = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, 7)]);
+  solid(new THREE.ExtrudeGeometry(gable, { depth: z1 - z0, bevelEnabled: false }), (x0 + x1) / 2, height + 2, z0);
+}
+
+// ---------- devices: switches and access points ----------
+let marks = [];   // markers of the current view: userData.device
+let feed = null;  // the dashboard's last message: { buildings: {id: {floor: [{name, status}]}}, origin }
+const same = (v, ...names) => names.some((n) => n.toLowerCase() === String(v).toLowerCase());
+function switchesOn(b, f) {
+  if (feed) return (feed.buildings[b.id]?.[f.name] ?? []).map((d) => ({ ...d, kind: 'switch', building: b.id, floor: f.name }));
+  return switches.devices.filter((d) => same(d.building, b.id, b.name) && same(d.floor, f.name, `Level ${f.name}`))
+    .map((d) => ({ ...d, kind: 'switch', sample: switches.sample }));
+}
+// APs come from the drawings only: nothing monitors them, so they have no live status
+const apsOn = (b, f) => aps.devices.filter((d) => d.building === b.id && d.floor === f.name);
+const state3 = (d) => (d.status === 'up' || d.status === 'down' ? d.status : 'unknown');
+
+const markGeo = { switch: new THREE.BoxGeometry(2.4, 1.2, 1.6), ap: new THREE.CylinderGeometry(0.8, 0.8, 0.5, 20) };
+const ringGeo = new THREE.RingGeometry(1.2, 1.6, 28).rotateX(-Math.PI / 2);
+const markMat = { up: mat(0x1a9c4a), down: mat(0xc0392b), unknown: mat(0x6b6e73) };
+const ringMat = new THREE.MeshBasicMaterial({ color: 0x1a9c4a, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+let rings = [];
+function pulse(now) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, k = still ? 0.3 : (now % 1600) / 1600;
+  ringMat.opacity = 0.7 * (1 - k);
+  for (const r of rings) r.scale.setScalar(1 + k * 1.5);
+}
+// a marker for every device with a known x/y (plan px)
+function mark(list, y, parent) {
+  for (const d of list) {
+    if (d.x == null) continue;
+    const m = new THREE.Mesh(markGeo[d.kind], markMat[state3(d)]);
+    m.position.set(d.x * 0.147 - 71.7, y + 0.5, d.y * 0.147 - 118.4);
+    m.userData = { device: d, name: `${d.name} · ${state3(d) === 'unknown' ? 'status not reported' : d.status}` };
+    if (state3(d) === 'up') { const r = new THREE.Mesh(ringGeo, ringMat); r.position.y = 0.3; m.add(r); rings.push(r); }
+    parent.add(m); marks.push(m);
+  }
+}
+const markAt = (e) => { aim(e); return ray.intersectObjects(marks.filter((m) => m.visible), false)[0]?.object; };
+
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+function row(d) {
+  const li = el('li'), btn = el('button');
+  btn.append(el('span', null, `dot ${state3(d)}`), d.name);
+  btn.onclick = () => showDetail(d);
+  li.append(btn);
+  return li;
+}
+function section(title, list) { return [el('h2', title), ...list.map(row)]; }
+let hovered = null;   // building or area id last pointed at on the campus views; floor index in the stack is stack.sel
+// what the right-hand panel lists: the floor, the hovered floor of a stack, or the hovered building
+function showList() {
+  const box = document.getElementById('list'), { b, floor } = state;
+  const parts = [];
+  const oneFloor = (bd, f, withAps) => {
+    const sw = switchesOn(bd, f), ap = apsOn(bd, f);
+    parts.push(el('h2', `${bd.name} · ${f.name}`));
+    parts.push(...section(sw.length ? `Switches (${sw.length})${sw[0].x == null ? ' · position not recorded' : ''}` : 'No switches recorded', sw));
+    if (withAps) parts.push(...section(ap.length ? `Access points (${ap.length})` : 'No access points on the drawings', ap));
+    else parts.push(el('h2', `${ap.length} access points`));
+  };
+  if (b && floor) oneFloor(b, floor, true);
+  else if (b && stack?.sel != null) oneFloor(b, b.floors[stack.sel], false);
+  else if (!b && hovered) {
+    const area = campus.areas.find((a) => a.id === hovered);
+    for (const bd of (area ? area.buildings : [hovered]).map(building)) {
+      const sw = bd.floors.flatMap((f) => switchesOn(bd, f));
+      const n = bd.floors.reduce((t, f) => t + apsOn(bd, f).length, 0);
+      parts.push(el('h2', `${bd.name} · ${sw.length} switches · ${n} APs`), ...sw.map((d) => row({ ...d, name: `${d.floor} · ${d.name}`, title: d.name })));
+    }
+  }
+  // floors the dashboard names that this building does not have: say so rather than drop them
+  if (b && !floor && feed) {
+    const extra = Object.entries(feed.buildings[b.id] ?? {}).filter(([name]) => !b.floors.some((f) => f.name === name))
+      .flatMap(([name, v]) => v.map((d) => ({ ...d, kind: 'switch', building: b.id, floor: name, name: `${d.name} (floor ${name})`, title: d.name })));
+    if (extra.length) parts.push(...section('Switches on floors this map does not have', extra));
+  }
+  const top = box.scrollTop;
+  box.replaceChildren(...parts);
+  box.scrollTop = top;
+  box.hidden = !parts.length;
+}
+let chosen = null;
+function showDetail(d) {
+  const box = document.getElementById('detail');
+  // under the dashboard, it shows the details in its own panel: send the name and nothing else
+  const send = d && feed && (d.kind !== 'ap' || d.listed);
+  if (send) parent.postMessage({ type: 'nodeus:select', name: d.title ?? d.name }, feed.origin);
+  chosen = send ? null : d;
+  box.hidden = !chosen;
+  if (!chosen) return;
+  const close = el('button', 'Close');
+  close.onclick = () => showDetail(null);
+  const dl = el('dl');
+  const rows = [['Type', d.kind === 'ap' ? 'Access point' : 'Switch'], ['Status', d.status ?? 'not monitored'],
+    ['Building', building(d.building)?.name ?? d.building], ['Floor', d.floor]];
+  if (d.survey) rows.push(['Survey', `${d.survey} (drawing, 2025)`], ['Code', d.code ? `${d.code} (MAC ending, ${d.mac_confirmed ? 'confirmed' : 'not confirmed'})` : 'none on the drawing']);
+  if (d.sample) rows.push(['Note', 'sample data, not real']);
+  for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v));
+  box.replaceChildren(el('h2', d.title ?? d.name), dl, close);
+}
+// floor labels in a stack carry the dashboard's counts
+function labelStack() {
+  const { b } = state;
+  if (!feed || !stack) return;
+  stack.floors.forEach((s, i) => {
+    const here = switchesOn(b, b.floors[i]), down = here.filter((d) => d.status === 'down').length;
+    s.label.element.textContent = b.floors[i].name + (here.length ? ` · ${here.length} sw` : '') + (down ? ` · ${down} down` : '');
+    s.label.element.classList.toggle('bad', down > 0);
+  });
+}
+// (re)draw every marker of the current view; the scene itself is left alone
+function placeMarks() {
+  const { b, floor } = state;
+  for (const m of marks) m.removeFromParent();
+  marks = []; rings = [];
+  if (b && floor) mark([...switchesOn(b, floor), ...apsOn(b, floor)], floor.plan ? 4 : 0.2, stage);
+  else if (b && stack) {
+    stack.floors.forEach((s, i) => {
+      mark(switchesOn(b, b.floors[i]), PLATE_T, s.group);
+      const from = marks.length;
+      mark(apsOn(b, b.floors[i]), PLATE_T, s.group);
+      s.apMarks = marks.slice(from);
+      for (const m of s.apMarks) m.visible = stack.sel === i;
+    });
+  }
+  document.getElementById('sample').hidden = !(!feed && switches.sample && marks.some((m) => m.userData.device.sample));
+}
+addEventListener('message', (e) => {
+  if (e.source !== parent || parent === window) return;
+  const { type, v, buildings } = e.data ?? {};
+  if (type !== 'nodeus:switches' || v !== 1 || !buildings) return;
+  const next = { buildings, origin: e.origin };
+  const unchanged = JSON.stringify(next) === JSON.stringify(feed);
+  feed = next;
+  if (unchanged) return;   // re-posted every few seconds: do not flicker the panel
+  placeMarks(); labelStack(); showList();
+});
+
+// ---------- level 2: one building, floors apart ----------
+// thick plates close together; the floor under the pointer opens up as the others move away
+const PLATE_T = 3, PITCH = 9;
+let stack = null;   // { floors: [{ group, plate, proxy, go, y }], sel, open, close }
+function showBuilding(b) {
+  const [minX, minY, , maxY] = bounds(b.poly);
+  const open = Math.min(30, Math.max(12, (maxY - minY) * 0.25)), close = 5;   // metres the floors above / below move
+  const floors = b.floors.map((f, i) => {
+    const go = `${b.id}/${f.name}`, group = new THREE.Group();
+    group.position.y = i * PITCH; stage.add(group);
+    const plate = prism(b.poly, 0, PLATE_T, M.plate, group);
+    plate.userData = { floor: i };
+    // never drawn: stays where the plate rests, so pointing keeps working while the plates move
+    const proxy = new THREE.Mesh(plate.geometry);
+    proxy.position.y = i * PITCH; proxy.updateMatrixWorld();
+    proxy.userData = { floor: i };
+    const label = tag(f.name, [minX - 8, PLATE_T / 2, maxY], go);
+    group.add(label);
+    label.element.onpointerenter = label.element.onfocus = () => select(i);
+    label.element.onpointerleave = (e) => { if (e.relatedTarget !== renderer.domElement && !e.relatedTarget?.closest?.('#side')) select(null); };
+    label.element.onblur = () => select(null);
+    return { group, plate, proxy, go, label, y: i * PITCH };
+  });
+  stack = { floors, sel: null, open, close };
+  return { box: box3([b.poly, [[minX - 30, maxY]]], -close, (b.floors.length - 1) * PITCH + PLATE_T + open), az: 30, el: 20, fov: 18 };
+}
+function select(i) {
+  if (!stack || stack.sel === i) return;
+  stack.sel = i;
+  stack.floors.forEach((f, n) => {
+    f.y = n * PITCH + (i === null || n === i ? 0 : n > i ? stack.open : -stack.close);
+    f.plate.material = n === i ? M.hot : M.plate;
+    for (const m of f.apMarks ?? []) m.visible = n === i;   // APs only on the open floor
+  });
+  showList();
+}
+// the floor already open wins while the pointer is on it; otherwise go by where the plates rest
+function stackHover(e) {
+  aim(e);
+  const seen = ray.intersectObjects(stack.floors.map((f) => f.plate), false)[0]?.object.userData.floor;
+  if (seen === undefined || seen !== stack.sel) {
+    select(ray.intersectObjects(stack.floors.map((f) => f.proxy), false)[0]?.object.userData.floor ?? seen ?? null);
+  }
+  renderer.domElement.style.cursor = stack.sel === null ? '' : 'pointer';
+}
+function moveStack(dt) {
+  const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1 - Math.exp(-dt / 70);
+  for (const f of stack.floors) f.group.position.y += (f.y - f.group.position.y) * k;
+}
+
+// ---------- level 3: one floor from above ----------
+async function showFloor(b, f, token) {
+  const top = { az: 0, el: 89.9, fov: 8, box: box3([b.poly], 0, 3) };
+  const app = appFloors[b.id]?.[f.name];
+  if (!f.plan && app) {
+    for (const poly of app.polys) prism(poly, -0.4, 0, M.plate);
+    for (const { t, p } of app.names) tag(t, [p[0], 0.1, p[1]], null, 'room');
+    const [a, , c, d] = bounds(app.polys.flat());
+    tag('no plan yet · provisional shape from campus app', [(a + c) / 2, 0.1, d + 7], null, 'note');
+    top.box = box3([...app.polys, [[a, d + 9]]], 0, 3);
+    return top;
+  }
+  if (!f.plan) {
+    prism(b.poly, -0.4, 0, M.plate);
+    const [x, y] = mid(b.poly);
+    tag('no plan yet', [x, 0.5, y], null, 'note');
+    return top;
+  }
+  const rooms = await load(f.plan.rooms);
+  const data = f.plan.src ? await load(f.plan.src) : rooms;   // level G takes plates, stairs and lifts from the approved model
+  if (token !== current) return null;
+  const slabs = buildFloor(b, rooms, data, f.plan);
+  const { scale, offset: [ox, oy] } = f.plan;
+  top.box = box3(slabs.map((s) => s.poly.map(([x, y]) => [x * scale + ox, y * scale + oy])), 0, 3);
+  return top;
+}
+
+// Block style and drawing rules of ../3d/minimal.html (owned by the 3D model chat); plan px -> campus metres.
+// One building's part of a floor: every room a low block with a gap, no wall lines.
+function buildFloor(b, plan, data, { scale: S, offset: [ox, oy] }) {
+  const SLAB_T = 0.4, ROOM_H = 2.4, GAP = 1.1, LEVEL = H;   // GAP: plan px taken off each side of a room
+  const X = (x) => x * S + ox, Z = (y) => y * S + oy;
+  const P = (p) => new THREE.Vector2(X(p[0]), -Z(p[1]));
+  const mine = (v) => v.b === b.id;
+  const add = (geo, material, line = edgeMat) => {
+    const m = new THREE.Mesh(geo, material);
+    m.castShadow = m.receiveShadow = true;
+    if (line) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), line));
+    stage.add(m);
+    return m;
+  };
+  const block = ([x1, y1, x2, y2], bot, top, material, line) => {
+    const m = add(new THREE.BoxGeometry((x2 - x1) * S, top - bot, (y2 - y1) * S), material, line);
+    m.position.set(X((x1 + x2) / 2), (top + bot) / 2, Z((y1 + y2) / 2));
+    return m;
+  };
+  const flat = (shape, depth, material, y = 0) => add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+    .rotateX(-Math.PI / 2).translate(0, y, 0), material);
+
+  // level G plates carry no `b`: tell them apart by where they are
+  const north = (poly) => Math.max(...poly.map((p) => Z(p[1]))) <= -58;
+  const slabs = data.slabs.filter((v, i) => plan.floor === 'G' ? north(v.poly) === (b.id === 'nb') : mine(v));
+  for (const s of slabs) {
+    const shape = new THREE.Shape(s.poly.map(P));
+    for (const [x1, y1, x2, y2] of s.voids) {   // inset so a void never touches the plate edge
+      shape.holes.push(new THREE.Path([[x1 + 0.3, y1 + 0.6], [x2 - 0.3, y1 + 0.6], [x2 - 0.3, y2 - 0.6], [x1 + 0.3, y2 - 0.6]].map(P)));
+    }
+    flat(shape, SLAB_T, s.link ? M.low : M.slab, -SLAB_T);
+  }
+  if (b.id === 'sb') for (const r of data.ground.rects) block(r, data.ground.h - SLAB_T, data.ground.h - 0.01, M.low, null);
+
+  // move every side of an outline inwards by d (mitred corners)
+  const inset = (p, d) => {
+    const n = p.length;
+    const area = p.reduce((t, [x, y], i) => t + x * p[(i + 1) % n][1] - p[(i + 1) % n][0] * y, 0);
+    const normal = ([ax, ay], [bx, by]) => { const l = Math.hypot(bx - ax, by - ay), k = Math.sign(area) / l; return [-(by - ay) * k, (bx - ax) * k]; };
+    return p.map((v, i) => {
+      const a = normal(p[(i + n - 1) % n], v), c = normal(v, p[(i + 1) % n]), k = d / Math.max(1 + a[0] * c[0] + a[1] * c[1], 0.3);
+      return [v[0] + (a[0] + c[0]) * k, v[1] + (a[1] + c[1]) * k];
+    });
+  };
+  const span = (p, i) => [Math.min(...p.map((q) => q[i])), Math.max(...p.map((q) => q[i]))];
+  const middle = (p) => [0, 1].map((i) => (span(p, i)[0] + span(p, i)[1]) / 2);
+  for (const r of plan.rooms.filter(mine)) {
+    const p = inset(r.poly, GAP), meshes = [];
+    let h = ROOM_H;
+    if (r.kind === 'auditorium') {   // one stepped hall from this floor at the south up to the next
+      const [x1, y1] = p[0], [x2, y2] = p[2], front = 18, n = 10, going = (y2 - y1 - front) / n;
+      meshes.push(block([x1, y2 - front, x2, y2], 0, 0.3, M.block));
+      for (let i = 0; i < n; i++) meshes.push(block([x1, y2 - front - (i + 1) * going, x2, y2 - front - i * going], 0, (i + 1) * LEVEL / n, M.block));
+      h = LEVEL / 2 + 0.2;
+    } else {
+      meshes.push(flat(new THREE.Shape(p.map(P)), ROOM_H, M.block));
+    }
+    let label = null;
+    if (r.name) {
+      const own = data.labels?.find((l) => l.t === r.name && mine(l) && inside(l.p, r.poly));
+      const [x, y] = own && r.kind !== 'auditorium' ? own.p : middle(r.poly);
+      label = tag(r.name, [X(x), h, Z(y)], null, 'room');
+      label.userData = { wide: (span(r.poly, 0)[1] - span(r.poly, 0)[0]) * S, box: r.poly.map(([x, y]) => new THREE.Vector3(X(x), h, Z(y))) };
+    }
+    if (label) for (const m of meshes) { m.userData = { label }; named.push(m); }
+  }
+  for (const a of plan.areas.filter(mine)) tag(a.name, [X(a.p[0]), 0.1, Z(a.p[1])], null, 'room').userData = { wide: 1e3 };
+
+  for (const c of data.cores.filter(mine)) {   // lifts are rectangles, pillars are polygons
+    if (c.r) block(c.r, 0, c.h, M.core);
+    else flat(new THREE.Shape(c.poly.map(P)), Math.min(c.h, ROOM_H) + 0.03, M.core);
+  }
+  const tread = new THREE.LineBasicMaterial({ color: 0xA3A6AB });   // keeps treads readable from above
+  for (const s of data.steps.filter((s) => mine(s) && s.k !== 'tier')) block(s.r, s.bot, s.top, M.step, tread);
+  for (const r of data.rails.filter(mine)) {   // balustrades: a sloped strip above the flight
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ya, ha] = r.pts[i - 1], [yb, hb] = r.pts[i];
+      const dz = (yb - ya) * S, dh = hb - ha;
+      const m = add(new THREE.BoxGeometry(0.1, 0.9, Math.hypot(dz, dh)), M.core, null);
+      m.position.set(X(r.x), (ha + hb) / 2 + 0.45, Z((ya + yb) / 2));
+      m.rotation.x = -Math.atan2(dh, dz);
+    }
+  }
+  return slabs;
+}
+
+const inside = ([x, y], p) => p.reduce((hit, [ax, ay], i) => {
+  const [bx, by] = p[(i + 1) % p.length];
+  return (ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !hit : hit;
+}, false);
+
+// room names: biggest rooms claim space first; a name that does not fit is left to the hover title
+function declutter() {
+  const taken = [], px = (v) => { const q = v.clone().project(camera); return [(q.x + 1) * view.clientWidth / 2, (1 - q.y) * view.clientHeight / 2]; };
+  for (const o of tags.filter((o) => o.userData.wide).sort((a, b) => b.userData.wide - a.userData.wide)) {
+    const lines = o.element.textContent.split('\n'), w = Math.max(...lines.map((l) => l.length)) * 4.5, h = lines.length * 9.2;
+    const [x, y] = px(o.position), box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+    let fits = true;
+    if (o.userData.box) {
+      const xs = o.userData.box.map((v) => px(v)[0]);
+      fits = Math.max(...xs) - Math.min(...xs) >= w * 0.95;
+    }
+    o.visible = fits && !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+    if (o.visible) taken.push(box);
+  }
+}
+
+// ---------- camera ----------
+const rad = THREE.MathUtils.degToRad;
+const dirOf = (az, el) => new THREE.Vector3(Math.cos(rad(el)) * Math.sin(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.cos(rad(az)));
+// centre the box on screen and pick the distance that fills about 84%
+function fit({ box, az, el, fov }) {
+  const cam = new THREE.PerspectiveCamera(fov, camera.aspect, 1, 8000);
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(
+    i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+  const dir = dirOf(az, el), target = box.getCenter(new THREE.Vector3()), tan = Math.tan(rad(fov / 2));
+  let dist = 200 / tan;
+  for (let n = 0; n < 8; n++) {
+    cam.position.copy(dir).multiplyScalar(dist).add(target);
+    cam.lookAt(target); cam.updateMatrixWorld();
+    const q = corners.map((c) => c.clone().project(cam));
+    const xs = q.map((v) => v.x), ys = q.map((v) => v.y);
+    const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+    target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), mx * dist * tan * cam.aspect)
+      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1), my * dist * tan);
+    dist *= Math.max(Math.max(...xs) - mx, Math.max(...ys) - my) / 0.84;
+  }
+  return { target, az, el, fov, dist };
+}
+let pose, tween;
+function apply(p) {
+  camera.fov = p.fov; camera.updateProjectionMatrix();
+  camera.position.copy(dirOf(p.az, p.el)).multiplyScalar(p.dist).add(p.target);
+  controls.target.copy(p.target);
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;
+}
+// the live camera, in pose form (so a flight starts where the user left it)
+function live() {
+  const d = camera.position.clone().sub(controls.target), dist = d.length();
+  return { target: controls.target.clone(), dist, fov: camera.fov,
+    az: THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z)), el: THREE.MathUtils.radToDeg(Math.asin(d.y / dist)) };
+}
+function fly(to) {
+  if (!pose || matchMedia('(prefers-reduced-motion: reduce)').matches) { pose = to; tween = null; apply(to); return; }
+  tween = { from: live(), to, t0: performance.now() };
+  pose = to;
+}
+function step(now) {
+  const { from, to, t0 } = tween, k = Math.min(1, (now - t0) / 700), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+  const L = (a, b) => a + (b - a) * e;
+  // dist * tan(fov/2) = visible half-height, which is what should change smoothly when the lens changes
+  const half = L(from.dist * Math.tan(rad(from.fov / 2)), to.dist * Math.tan(rad(to.fov / 2))), fov = L(from.fov, to.fov);
+  apply({ target: from.target.clone().lerp(to.target, e), az: L(from.az, to.az), el: L(from.el, to.el), fov, dist: half / Math.tan(rad(fov / 2)) });
+  if (k === 1) tween = null;
+}
+
+// ---------- routing: #  |  #college  |  #nb  |  #nb/G ----------
+let current = 0, framing, moved = false, state = {};
+async function route() {
+  const token = ++current;
+  const [id, level] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const area = campus.areas.find((a) => a.id === id);
+  const b = building(id);
+  const floor = b?.floors.find((f) => f.name === level);
+  state = { area, b, floor };
+  hot = [];
+  if (stage) scene.remove(stage);
+  tags.forEach((o) => o.removeFromParent());
+  stage = new THREE.Group(); scene.add(stage);
+  tags = []; picks = []; named = []; marks = []; stack = null;
+  tags = []; picks = []; named = []; marks = []; rings = []; stack = null; hovered = null;
+  showDetail(null);
+  document.getElementById('list').hidden = true;
+  document.body.classList.toggle('inside', !!b);
+  resize();
+  document.getElementById('sample').hidden = true;
+  renderer.domElement.title = '';
+  document.getElementById('title').textContent = ['Campus', (area ?? (b && areaOf(b.id)))?.name, b?.name, floor && `Level ${floor.name}`]
+    .filter(Boolean).join(' / ');
+  document.getElementById('back').hidden = !area && !b;
+  const next = !b ? showCampus(area) : !floor ? showBuilding(b) : await showFloor(b, floor, token);
+  if (token !== current || !next) return;
+  framing = next; moved = false;
+  placeMarks(); labelStack(); showList();
+  fly(fit(framing));
+  document.body.dataset.ready = '1';
+}
+const up = () => { const { b, floor } = state; location.hash = floor ? b.id : (b && areaOf(b.id)?.id) ?? ''; };
+document.getElementById('back').onclick = up;
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (chosen) showDetail(null); else if (state.b || state.area) up(); });
+addEventListener('hashchange', route);
+
+// ---------- hover and click on blocks ----------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let hot = [], named = [], down;   // named: room blocks whose name may be hidden
+function aim(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+}
+function hit(e) {
+  aim(e);
+  return ray.intersectObjects(picks, false)[0]?.object;
+}
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const over = markAt(e);
+  if (stack) { stackHover(e); renderer.domElement.title = over?.userData.name ?? ''; return; }
+  const m = hit(e);
+  if (over) { renderer.domElement.title = over.userData.name; renderer.domElement.style.cursor = 'pointer'; return; }
+  if (state.floor) { renderer.domElement.title = ''; renderer.domElement.style.cursor = ''; }
+  if (!state.b && m && hovered !== m.userData.go) { hovered = m.userData.go; showList(); }
+  if (named.length) {   // hit() has just aimed the ray
+    const room = ray.intersectObjects(named, false)[0]?.object.userData.label;
+    renderer.domElement.title = room && !room.visible ? room.element.textContent : '';
+    return;
+  }
+  if (hot.includes(m) || (!m && !hot.length)) return;
+  for (const h of hot) h.material = h.userData.base;
+  hot = m ? picks.filter((p) => p.userData.go === m.userData.go) : [];
+  for (const h of hot) { h.userData.base = h.material; h.material = M.hot; }
+  renderer.domElement.style.cursor = m ? 'pointer' : '';
+  renderer.domElement.title = m ? m.userData.name : '';
+});
+renderer.domElement.addEventListener('pointerleave', (e) => {
+  if (stack && e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.tag, #side')) select(null);
+});
+renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.button) return;
+  const over = markAt(e);
+  if (over) return showDetail(over.userData.device);
+  if (stack) {
+    stackHover(e);   // a tap has had no pointermove
+    if (stack.sel !== null) location.hash = stack.floors[stack.sel].go;
+    return;
+  }
+  const m = hit(e);
+  if (m) location.hash = m.userData.go;
+});
+controls.addEventListener('start', () => { moved = true; tween = null; });
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (framing && !moved) { pose = fit(framing); tween = null; apply(pose); }
+}
+addEventListener('resize', resize); resize();
+await route();
+if (parent !== window) parent.postMessage({ type: 'nodeus:ready' }, '*');   // carries nothing
+
+let last = 0;
+renderer.setAnimationLoop((now) => {
+  if (stack) moveStack(Math.min(now - last, 50));
+  last = now;
+  if (tween) step(now); else controls.update();
+  // no shadows on the exploded stack (they black out lower floors) or from straight above (they read as thick walls)
+  sun.castShadow = !state.b || (!!state.floor && controls.getPolarAngle() >= 0.15);
+  camera.updateMatrixWorld();
+  declutter();
+  pulse(now);
+  renderer.render(scene, camera); labels.render(scene, camera);
+});
+</script>
+</body>
+</html>

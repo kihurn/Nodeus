@@ -34,7 +34,7 @@ You cannot run the services behind Nodeus: LibreNMS, NetBox, the Containerlab la
 - Do not delete, replace or rewrite the Python backend in `dashboard/` (`server.py`, `nodeus_data/`, `campus3d.py`, `test_nodeus.py`) or anything in `lab/`, `sync/`, `engines/` or `desktop/`. They are the real backend and they are tested against the real tools. If you need a TypeScript server to preview the UI, keep it as a separate preview that does not replace them.
 - Keep the same API shapes (`/api/state` and the others listed above), so the finished interface drops back onto the real backend.
 - Do not invent data sources. If a screen needs data that does not exist yet, mark it as sample data on screen.
-- The 3D campus map: build a made-up demo campus (simple blocks, two floors each) that follows the message contract below, so the toggle can be tested. The real map folder stays on the owner's PC.
+- The 3D campus map: the real viewer and map data are in `dashboard/campus-map/` (`campus/` and `3d/`, Three.js included). Serve that folder as `NODEUS_CAMPUS_DIR` and use it as it is. Its `switches.json` is invented sample data. Access point positions and names are not included and must not be added.
 
 ## Rules that must hold
 
@@ -44,14 +44,9 @@ You cannot run the services behind Nodeus: LibreNMS, NetBox, the Containerlab la
 4. Sunway data stays out of Git: no floor plans, no real switch or building names, no real addresses. Use made-up data for demos.
 5. Commits are by the repository owner only. No co-author lines and no tool names in files or commit messages.
 
-## The 3D campus map is missing by design
+## The 3D campus map
 
-The 3D view does not appear after you clone the repository because its files are not in it. The viewer pages and floor geometry describe Sunway's buildings, so they are kept outside Git. `dashboard/README.md` explains the folder it expects (`NODEUS_CAMPUS_DIR`, holding `campus/` and `3d/`, with Three.js in `campus/vendor/`).
-
-Do not ask for the real geometry and do not upload it to any outside service. To work on the 3D view without it:
-
-- Build a small made-up campus (a few boxes as buildings, two floors each) in the same folder layout, with a `campus/campus.json`, and point `NODEUS_CAMPUS_DIR` at it.
-- Keep to the message contract below, so the real viewer and your demo behave the same.
+The viewer pages, map outline and floor plans are in `dashboard/campus-map/`. It has no access point positions or real device data; `campus/switches.json` is sample data. Point `NODEUS_CAMPUS_DIR` at that folder (or serve it the same way `dashboard/campus3d.py` does) to see the 3D view.
 
 Contract between the dashboard and the viewer (`postMessage`):
 

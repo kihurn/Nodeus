@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nodeus · College level G (test)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#fff;color:#16181B;height:100vh;overflow:hidden;font:500 11px ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase}
+#view{position:absolute;inset:0}
+h1{position:absolute;left:20px;top:18px;z-index:2;font:inherit}
+nav{position:absolute;left:20px;top:40px;z-index:2;display:flex;gap:4px}
+nav a{color:inherit;text-decoration:none;border:1px solid #cfcfca;border-radius:6px;padding:6px 10px}
+nav a:hover,nav a:focus-visible,nav a[aria-current]{border-color:#16181B}
+button{position:absolute;right:20px;top:12px;z-index:2;font:inherit;text-transform:uppercase;letter-spacing:inherit;background:#fff;color:inherit;border:1px solid #cfcfca;border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:#16181B}
+#tip{position:fixed;z-index:3;pointer-events:none;background:#fff;border:1px solid #cfcfca;border-radius:4px;padding:3px 6px;white-space:pre;text-align:center;font-size:10px}
+.room{font-size:8px;letter-spacing:0;line-height:1.15;text-align:center;white-space:pre;color:#2b2d31;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"../campus/vendor/three/three.module.js",
+  "three/addons/":"../campus/vendor/three/addons/"
+}}
+</script>
+</head>
+<body>
+<h1>College · Level G · test</h1>
+<nav aria-label="Level"></nav>
+<div id="tip" hidden></div>
+<button id="bView">View</button>
+<div id="view"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const asked = new URLSearchParams(location.search).get('floor');
+const floor = ['lg', '1', '2', '3', '4', '5'].includes(asked) ? asked : 'g';
+for (const f of ['lg', 'g', '1', '2', '3', '4', '5']) {
+  const a = Object.assign(document.createElement('a'), { href: `?floor=${f}`, textContent: f.toUpperCase() });
+  if (f === floor) a.setAttribute('aria-current', 'page');
+  document.querySelector('nav').append(a);
+}
+const load = async (u) => (await fetch(u, { cache: 'no-cache' })).json();
+const plan = await load(`rooms-${floor}.json`);
+// level G takes plates, stairs and lifts from the approved model; other floors carry their own
+const data = floor === 'g' ? await load('college-g-3d.json') : plan;
+if (floor === 'g') data.slabs[2].link = true;   // the link bridge
+document.querySelector('h1').textContent = `College · Level ${floor.toUpperCase()} · test`;
+document.title = `Nodeus · College level ${floor.toUpperCase()} (test)`;
+const S = data.scale, SLAB_T = 0.4, ROOM_H = 2.4, GAP = 1.1, LEVEL_1 = 4;   // GAP: plan px taken off each side of a room
+
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setClearColor(0xffffff);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+view.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2.05;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdedfe2, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(-70, 140, 60);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 100, bottom: -100, near: 10, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun);
+
+const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+const M = { room: mat(0xD9DADD), core: mat(0xA3A6AB), slab: mat(0xF3F3F0), step: mat(0xD6D8DC), ground: mat(0xD3D5D1), link: mat(0xE3E4E0) };   // ground and walkways darker than the two buildings
+
+// Everything is built in plan px around one origin, so NB and SB sit as they do in the PDF.
+const pts = data.slabs.flatMap((s) => s.poly);
+const mid = (i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2;
+const cx = mid(0), cy = mid(1);
+const X = (x) => (x - cx) * S, Z = (y) => (y - cy) * S;
+
+function add(geo, material) {
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+// box from plan rectangle [x1,y1,x2,y2] between heights bot and top (metres)
+function block([x1, y1, x2, y2], bot, top, material) {
+  const m = add(new THREE.BoxGeometry((x2 - x1) * S, top - bot, (y2 - y1) * S), material);
+  m.position.set(X((x1 + x2) / 2), (top + bot) / 2, Z((y1 + y2) / 2));
+  return m;
+}
+
+const v2 = ([x, y]) => new THREE.Vector2(X(x), -Z(y));
+for (const s of data.slabs) {
+  const shape = new THREE.Shape(s.poly.map(v2));
+  for (const [x1, y1, x2, y2] of s.voids) {   // inset so a void never touches the slab edge
+    const a = x1 + 0.3, b = y1 + 0.6, c = x2 - 0.3, d = y2 - 0.6;
+    shape.holes.push(new THREE.Path([[a, b], [c, b], [c, d], [a, d]].map(v2)));
+  }
+  add(new THREE.ExtrudeGeometry(shape, { depth: SLAB_T, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -SLAB_T, 0), s.link ? M.link : M.slab);
+}
+const rim = new THREE.LineBasicMaterial({ color: 0x8d9096 });
+for (const m of [...scene.children].filter((o) => o.isMesh)) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), rim));
+const g = data.ground;   // lower ground in the gap between SB and NB
+for (const r of g.rects) block(r, g.h - SLAB_T, g.h - 0.01, M.ground);   // floor seen at the bottom of the stairs to LG
+
+const edge = new THREE.LineBasicMaterial({ color: 0x8d9096 });
+const outline = (m) => m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), edge));
+// move every side of an outline inwards by d (mitred corners)
+function inset(p, d) {
+  const n = p.length;
+  const area = p.reduce((s, [x, y], i) => s + x * p[(i + 1) % n][1] - p[(i + 1) % n][0] * y, 0);
+  const normal = ([ax, ay], [bx, by]) => { const l = Math.hypot(bx - ax, by - ay), k = Math.sign(area) / l; return [-(by - ay) * k, (bx - ax) * k]; };
+  return p.map((v, i) => {
+    const a = normal(p[(i + n - 1) % n], v), b = normal(v, p[(i + 1) % n]), k = d / Math.max(1 + a[0] * b[0] + a[1] * b[1], 0.3);
+    return [v[0] + (a[0] + b[0]) * k, v[1] + (a[1] + b[1]) * k];
+  });
+}
+const blocks = [];
+for (const r of plan.rooms) {
+  const p = inset(r.poly, GAP);
+  if (r.kind === 'auditorium') {   // whole rectangle, stepped from the G floor at the south up to level 1
+    const [x1, y1] = p[0], [x2, y2] = p[2], stage = 18, n = 10, going = (y2 - y1 - stage) / n;
+    const parts = [block([x1, y2 - stage, x2, y2], 0, 0.3, M.room)];
+    for (let i = 0; i < n; i++) parts.push(block([x1, y2 - stage - (i + 1) * going, x2, y2 - stage - i * going], 0, (i + 1) * LEVEL_1 / n, M.room));
+    for (const m of parts) { outline(m); m.userData.room = r; blocks.push(m); }
+  } else {
+    const m = add(new THREE.ExtrudeGeometry(new THREE.Shape(p.map(v2)), { depth: ROOM_H, bevelEnabled: false }).rotateX(-Math.PI / 2), M.room);
+    outline(m); m.userData.room = r; blocks.push(m);
+  }
+}
+for (const c of data.cores) {   // lifts are rectangles, pillars are polygons
+  if (c.r) outline(block(c.r, 0, c.h, M.core));
+  else add(new THREE.ExtrudeGeometry(new THREE.Shape(c.poly.map(v2)), { depth: Math.min(c.h, ROOM_H) + 0.03, bevelEnabled: false }).rotateX(-Math.PI / 2), M.core);
+}
+const tread = new THREE.LineBasicMaterial({ color: 0xA3A6AB });   // keeps treads readable from above
+for (const s of data.steps.filter((s) => s.k !== 'tier')) {
+  const m = block(s.r, s.bot, s.top, M.step);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), tread));
+}
+// balustrades: a sloped strip 0.9 m above the flight
+for (const r of data.rails) {
+  for (let i = 1; i < r.pts.length; i++) {
+    const [ya, ha] = r.pts[i - 1], [yb, hb] = r.pts[i];
+    const dz = (yb - ya) * S, dh = hb - ha;
+    const m = add(new THREE.BoxGeometry(0.1, 0.9, Math.hypot(dz, dh)), M.core);
+    m.position.set(X(r.x), (ha + hb) / 2 + 0.45, Z((ya + yb) / 2));
+    m.rotation.x = -Math.atan2(dh, dz);
+  }
+}
+
+function label(t, x, y, h, poly) {
+  const el = document.createElement('div'); el.className = 'room'; el.textContent = t;
+  const o = new CSS2DObject(el); o.position.set(X(x), h, Z(y)); scene.add(o);
+  return { o, el, poly, h };
+}
+const mean = (p, i) => (Math.min(...p.map((q) => q[i])) + Math.max(...p.map((q) => q[i]))) / 2;
+const names = plan.rooms.filter((r) => r.name).map((r) => {
+  const own = data.labels.find((l) => l.t === r.name && l.b === r.b && inside(l.p, r.poly));
+  const [x, y] = own ? own.p : [mean(r.poly, 0), mean(r.poly, 1)];
+  const aud = r.kind === 'auditorium';
+  return Object.assign(label(r.name, x, aud ? mean(r.poly, 1) : y, aud ? LEVEL_1 / 2 + 0.2 : ROOM_H, r.poly), { room: r });
+}).concat(plan.areas.map((a) => label(a.name, a.p[0], a.p[1], 0.1)));
+function inside([x, y], p) {
+  return p.reduce((hit, [ax, ay], i) => {
+    const [bx, by] = p[(i + 1) % p.length];
+    return (ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !hit : hit;
+  }, false);
+}
+
+const px = (x, y, h) => { const v = new THREE.Vector3(X(x), h, Z(y)).project(camera); return [(v.x + 1) * view.clientWidth / 2, (1 - v.y) * view.clientHeight / 2]; };
+let shown = new Set();
+function declutter() {   // big blocks claim their space first
+  const taken = [];
+  shown = new Set();
+  const size = (n) => n.poly ? (Math.max(...n.poly.map((q) => q[0])) - Math.min(...n.poly.map((q) => q[0]))) : 1e3;
+  for (const n of [...names].sort((a, b) => size(b) - size(a))) {
+    const lines = n.el.textContent.split('\n'), w = Math.max(...lines.map((l) => l.length)) * 4.5, h = lines.length * 9.2;
+    const [cx0, cy0] = px(n.o.position.x / S + cx, n.o.position.z / S + cy, n.h);
+    const box = [cx0 - w / 2, cy0 - h / 2, cx0 + w / 2, cy0 + h / 2];
+    let fits = true;
+    if (n.poly) {
+      const q = n.poly.map(([x, y]) => px(x, y, n.h));
+      fits = Math.max(...q.map((v) => v[0])) - Math.min(...q.map((v) => v[0])) >= w * 0.95;
+    }
+    n.o.visible = fits && !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+    if (n.o.visible) { taken.push(box); if (n.room) shown.add(n.room); }
+  }
+}
+
+const tip = document.getElementById('tip'), ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const b = renderer.domElement.getBoundingClientRect();
+  pointer.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+  ray.setFromCamera(pointer, camera);
+  const room = ray.intersectObjects(blocks, false)[0]?.object.userData.room;
+  tip.hidden = !(room?.name && !shown.has(room));
+  if (!tip.hidden) { tip.textContent = room.name; tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY + 12 + 'px'; }
+});
+
+// ---------- View button: reset if moved, else switch top / 45° ----------
+const PRESETS = { '45': [-30, 45], top: [0, 89.9] };
+let preset = location.hash === '#top' ? 'top' : '45', moved = false;
+const box = new THREE.Box3().setFromPoints(pts.map((p) => new THREE.Vector3(X(p[0]), 0, Z(p[1]))));
+const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(
+  i & 1 ? box.max.x : box.min.x, i & 2 ? 4 : 0, i & 4 ? box.max.z : box.min.z));
+function frame() {
+  const [az, el] = PRESETS[preset].map(THREE.MathUtils.degToRad);
+  camera.fov = preset === 'top' ? 6 : 30;   // long lens on top: reads like the 2D plan
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  const target = new THREE.Vector3();
+  let dist = 100 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // fit: centre the model on screen, then scale the distance until it fills 92%
+  for (let n = 0; n < 6; n++) {
+    camera.position.copy(dir).multiplyScalar(dist).add(target);
+    camera.lookAt(target); camera.updateMatrixWorld();
+    const q = corners.map((c) => c.clone().project(camera));
+    const xs = q.map((v) => v.x), ys = q.map((v) => v.y);
+    const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const h = dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    target.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), mx * h * camera.aspect)
+      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1), my * h);
+    dist *= Math.max(Math.max(...xs) - mx, Math.max(...ys) - my) / 0.9;
+  }
+  controls.target.copy(target);
+  camera.position.copy(dir).multiplyScalar(dist).add(target);
+  controls.enableDamping = false; controls.update(); controls.enableDamping = true;   // drop leftover drag momentum
+  moved = false;
+  document.getElementById('bView').textContent = preset === 'top' ? 'View · top' : 'View · 45°';
+}
+document.getElementById('bView').onclick = () => {
+  if (!moved) preset = preset === '45' ? 'top' : '45';
+  frame();
+};
+controls.addEventListener('start', () => (moved = true));
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!moved) frame();
+}
+addEventListener('resize', resize); resize();
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  camera.updateMatrixWorld();
+  declutter();
+  sun.castShadow = controls.getPolarAngle() >= 0.15;
+  renderer.render(scene, camera); labels.render(scene, camera);
+});
+</script>
+</body>
+</html>
