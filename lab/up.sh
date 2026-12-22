@@ -7,3 +7,7 @@ set -a; . ../.env; set +a
 export CLAB_LABDIR_BASE="$HOME/clab"
 docker build -q -t ideabase/labswitch:dev node >/dev/null
 sudo -E containerlab deploy -t topology.clab.yml --reconfigure
+
+# extra logins on srl1 (needs its CLI up)
+until docker exec clab-ideabase-srl1 sr_cli "show version" >/dev/null 2>&1; do sleep 2; done
+sh ./srl-users.sh >/dev/null

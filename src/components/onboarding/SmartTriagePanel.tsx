@@ -1,3 +1,4 @@
+import { floorShort } from "../../utils/hostnameParser";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -508,7 +509,7 @@ export function SmartTriagePanel({
                   <span className="font-mono font-semibold text-[#0e0e10]">{c.hostname}</span>
                   <span className="font-mono text-[11px] text-[#71717a]">{c.mgmt_ip}</span>
                   <span className="text-[11px] text-[#52525b]">
-                    {c.building || "—"} &middot; L{c.floor || "—"}
+                    {c.building || "—"} &middot; {floorShort(c.floor)}
                   </span>
                 </button>
                 <div className="flex items-center gap-2">
@@ -674,7 +675,7 @@ export function SmartTriagePanel({
                             </div>
                             <p className="text-[11px] text-[#52525b]">
                               {c.vendor} &middot; {c.role} &middot;{" "}
-                              {c.building ? `${c.building} L${c.floor ?? "?"}` : "Needs location"}
+                              {c.building ? `${c.building} ${floorShort(c.floor)}` : "Needs location"}
                             </p>
                           </div>
                         </div>

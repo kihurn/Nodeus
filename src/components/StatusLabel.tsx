@@ -61,7 +61,7 @@ const CONFIG = {
     quietDot: false,
   },
   unreachable: {
-    text: "Unreachable (Parent Down)",
+    text: "Unreachable",
     classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
     dot: "bg-[#6e6a62]",
     Icon: GitBranch,
@@ -193,22 +193,12 @@ export function DeviceStateBadges({
     <>
       {showState && stateType === "soft" && (
         <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
-          Soft{retryCount ? ` · ${retryCount}` : ""}
-        </span>
-      )}
-      {showState && stateType === "hard" && effectiveStatus === "down" && (
-        <span className="inline-flex items-center rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b91c1c] whitespace-nowrap">
-          Hard Down
-        </span>
-      )}
-      {showState && stateType === "hard" && effectiveStatus === "degraded" && (
-        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
-          Hard{retryCount ? ` · ${retryCount}` : ""}
+          Retrying{retryCount ? ` ${retryCount}` : ""}
         </span>
       )}
       {isFlapping && (
         <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
-          Flapping
+          Unstable
         </span>
       )}
       {acknowledged && (

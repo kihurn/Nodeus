@@ -1,3 +1,4 @@
+import { floorLabel } from "../utils/hostnameParser";
 import { useEffect, useMemo, useState } from "react";
 import { FileCode2, History, Lock, Search } from "lucide-react";
 import { ConfigDiffViewer } from "../components/ConfigDiffViewer";
@@ -153,7 +154,7 @@ export function ConfigBackupsView({
                     </div>
                     <div className="flex items-center justify-between gap-2 text-[11px] text-[#6e6a62]">
                       <span className="truncate">
-                        {snap.building} · L{snap.floor}
+                        {snap.building} · {floorLabel(snap.floor)}
                       </span>
                       <span className="font-mono tabular-nums shrink-0">
                         {formatRelativeTime(snap.lastChangedAt, nowMs)}
@@ -188,7 +189,7 @@ export function ConfigBackupsView({
                     </span>
                   </div>
                   <p className="text-xs text-[#6e6a62]">
-                    {activeSnapshot.building} · Level {activeSnapshot.floor} · {activeSnapshot.vendor} ({activeSnapshot.osVersion})
+                    {activeSnapshot.building} · {floorLabel(activeSnapshot.floor)} · {activeSnapshot.vendor} ({activeSnapshot.osVersion})
                   </p>
                 </div>
 

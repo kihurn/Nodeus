@@ -15,6 +15,18 @@ export const BUILDING_DIRECTORY: Record<BuildingCode, string> = {
 
 export const FLOOR_VALUES: CampusFloor[] = ["LG", "G", "1", "2", "3", "4", "5"];
 
+const FLOOR_NAMES: Record<string, string> = { LG: "Lower Ground", G: "Ground" };
+
+/** "Ground", "Lower Ground", "Level 2" */
+export function floorLabel(floor: string | null | undefined): string {
+  return floor ? (FLOOR_NAMES[floor] ?? `Level ${floor}`) : "No floor";
+}
+
+/** Short form for tight spots: "G", "LG", "L2" */
+export function floorShort(floor: string | null | undefined): string {
+  return !floor ? "—" : /^\d/.test(floor) ? `L${floor}` : floor;
+}
+
 export const ROLE_LABELS: Record<DeviceRole, string> = {
   router: "Router",
   firewall: "Firewall",
@@ -96,7 +108,7 @@ export function parseUniformHostname(
         mapNodeId: `${buildingCode}:${floor}`,
         role,
         confidence: "exact",
-        reason: `Exact match for ${BUILDING_DIRECTORY[buildingCode]} · Level ${floor} · ${roomClean}`,
+        reason: `Exact match for ${BUILDING_DIRECTORY[buildingCode]} · ${floorLabel(floor)} · ${roomClean}`,
       };
     }
   }
@@ -119,7 +131,7 @@ export function parseUniformHostname(
       role,
       confidence: "partial",
       reason: floor
-        ? `Matched building (${BUILDING_DIRECTORY[buildingCode]}) and Level ${floor}; confirm room before approving`
+        ? `Matched building (${BUILDING_DIRECTORY[buildingCode]}) and ${floorLabel(floor)}; confirm room before approving`
         : `Matched building prefix (${buildingCode.toUpperCase()}); select floor and room`,
     };
   }

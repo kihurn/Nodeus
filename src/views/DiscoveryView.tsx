@@ -21,12 +21,7 @@ import type {
   DiscoveryCandidate,
   SwitchDevice,
 } from "../types/nodeus";
-import {
-  BUILDING_DIRECTORY,
-  buildUniformHostname,
-  FLOOR_VALUES,
-  ROLE_LABELS,
-} from "../utils/hostnameParser";
+import { BUILDING_DIRECTORY, buildUniformHostname, FLOOR_VALUES, floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
 interface DiscoveryViewProps {
@@ -480,7 +475,7 @@ export function DiscoveryView({
                         >
                           {FLOOR_VALUES.map((fl) => (
                             <option key={fl} value={fl}>
-                              Level {fl}
+                              {floorLabel(fl)}
                             </option>
                           ))}
                         </select>

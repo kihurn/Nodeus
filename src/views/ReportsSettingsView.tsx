@@ -37,7 +37,7 @@ import type {
   NotificationSettings,
   SwitchDevice,
 } from "../types/nodeus";
-import { ROLE_LABELS } from "../utils/hostnameParser";
+import { floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
 interface ReportsSettingsViewProps {
@@ -100,6 +100,14 @@ const AI_MODES: Array<{
   },
 ];
 
+const SETTINGS_TABS = [
+  { id: "account", label: "Account and users" },
+  { id: "switches", label: "Switch access" },
+  { id: "ai", label: "AI" },
+  { id: "reports", label: "Reports" },
+  { id: "sample", label: "Sample data" },
+] as const;
+
 export function ReportsSettingsView({
   devices,
   globalSnmpEnabled,
@@ -133,6 +141,7 @@ export function ReportsSettingsView({
   const unreachableCount = devices.filter((d) => d.effectiveStatus === "unreachable").length;
   const nowMs = Date.now();
   const isLive = connectionInfo?.mode === "live";
+  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>("account");
 
   const handleGlobalToggle = async () => {
     setUpdatingGlobal(true);
@@ -284,19 +293,48 @@ export function ReportsSettingsView({
 
   return (
     <div className="space-y-6 nodeus-fade-up">
+      <div role="tablist" aria-label="Settings" className="flex flex-wrap gap-1 border-b border-[#d7d7db]">
+        {SETTINGS_TABS.filter((t) => t.id !== "sample" || !isLive).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px border-b-2 px-3.5 py-2 text-xs font-medium transition-colors ${
+              tab === t.id
+                ? "border-[#fcbd1c] text-[#21201e]"
+                : "border-transparent text-[#6e6a62] hover:text-[#21201e]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "account" && (
+        <>
       {/* Row -1: Authentication, MFA, RBAC & Security Audit Log */}
       <SecuritySettingsSection
         securityStatus={securityStatus}
         onRefreshSecurityStatus={onRefreshSecurityStatus ?? (async () => {})}
         isDevPreview={isDevPreview}
       />
+        </>
+      )}
 
+      {tab === "ai" && (
+        <>
       {/* Row -0.5: Hardened AI Gateway, 3-Layer Privacy Airlock & Scrubber Lab */}
       <AiGatewaySettingsSection
         isAdmin={securityStatus?.role === "admin"}
         isOfflineOrPreview={isDevPreview || !securityStatus}
       />
+        </>
+      )}
 
+      {tab === "switches" && (
+        <>
       {/* Row -0.25: Strict Read-Only SSH Command Guardrail */}
       <SshAllowlistSection
         canInspect={
@@ -408,7 +446,11 @@ export function ReportsSettingsView({
         </div>
 
       </section>
+        </>
+      )}
 
+      {tab === "sample" && (
+        <>
       {/* Row 1: AI Assistant (Optional) + Outage Simulation */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <section
@@ -824,7 +866,11 @@ export function ReportsSettingsView({
           </div>
         </div>
       </section>
+        </>
+      )}
 
+      {tab === "reports" && (
+        <>
       {/* Row 4: Fleet Polling Audit & Export Report */}
       <section
         aria-label="Campus telemetry audit and export"
@@ -893,7 +939,7 @@ export function ReportsSettingsView({
                     {ROLE_LABELS[d.role]}
                   </td>
                   <td className="py-2.5 px-3 text-[#54514b] whitespace-nowrap">
-                    {d.location.building} · L{d.location.floor}
+                    {d.location.building} · {floorLabel(d.location.floor)}
                   </td>
                   <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -949,6 +995,8 @@ export function ReportsSettingsView({
           </table>
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

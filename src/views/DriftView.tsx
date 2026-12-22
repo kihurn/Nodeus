@@ -1,3 +1,4 @@
+import { floorLabel } from "../utils/hostnameParser";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -188,7 +189,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                   </div>
                   <h3 className="text-sm font-semibold text-[#21201e]">{item.title}</h3>
                   <p className="text-xs text-[#6e6a62]">
-                    {item.building} · Level {item.floor} ·{" "}
+                    {item.building} · {floorLabel(item.floor)} ·{" "}
                     <span className="font-mono text-[#54514b]">
                       {formatRelativeTime(item.detectedAt, nowMs)}
                     </span>

@@ -1,3 +1,4 @@
+import { floorShort } from "../../utils/hostnameParser";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -695,7 +696,7 @@ export function OnboardingWizard({
                           <span className="font-mono text-[#0e0e10] truncate">{row.hostname}</span>
                           {row.matched ? (
                             <span className="font-mono text-emerald-700 shrink-0">
-                              {row.building ?? "?"} / L{row.floor ?? "?"} / {row.role ?? "?"}
+                              {row.building ?? "?"} / {floorShort(row.floor)} / {row.role ?? "?"}
                             </span>
                           ) : (
                             <span className="font-mono text-[#b45309] shrink-0">
@@ -888,7 +889,7 @@ export function OnboardingWizard({
                 >
                   <p className="font-semibold">{preflightResult.message}</p>
                   <p className="font-mono text-[11px]">
-                    Command: {preflightResult.commandChecked} &middot; TOFU:{" "}
+                    Command: {preflightResult.commandChecked} &middot; SSH key:{" "}
                     {preflightResult.tofu.status}
                     {preflightResult.tofu.fingerprintSha256
                       ? ` (${preflightResult.tofu.fingerprintSha256})`
@@ -925,7 +926,7 @@ export function OnboardingWizard({
           <div className="space-y-5">
             <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1 max-w-xl">
-                <h3 className="text-sm font-semibold text-[#0e0e10]">One-Push Network Scan</h3>
+                <h3 className="text-sm font-semibold text-[#0e0e10]">Scan the network</h3>
                 <p className="text-xs text-[#52525b] leading-relaxed">
                   Read-only probes only (ICMP, LLDP/CDP, allowlisted show/display commands). Zero
                   configuration writes are ever sent to network gear.

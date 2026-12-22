@@ -96,7 +96,7 @@ const TAB_TITLES: Record<NavTab, string> = {
 
 function getAiShortLabel(aiGateway: AiGatewayConfig): string {
   if (!aiGateway.enabled || aiGateway.status !== "online" || aiGateway.target === "none") {
-    return "Standalone";
+    return "AI off";
   }
   if (aiGateway.target === "mac-studio") {
     return "AI: Mac Studio";

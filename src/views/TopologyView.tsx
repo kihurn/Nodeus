@@ -24,7 +24,7 @@ import type {
   EffectiveDeviceStatus,
   SwitchDevice,
 } from "../types/nodeus";
-import { BUILDING_DIRECTORY, ROLE_LABELS } from "../utils/hostnameParser";
+import { BUILDING_DIRECTORY, floorShort, ROLE_LABELS } from "../utils/hostnameParser";
 
 interface TopologyViewProps {
   devices: SwitchDevice[];
@@ -983,7 +983,7 @@ export function TopologyView({
                           {m.hostname}
                         </p>
                         <p className="font-mono text-[10px] text-[#6e6a62] truncate">
-                          {m.ip} · L{m.floor} · {m.room}
+                          {m.ip} · {floorShort(m.floor)} · {m.room}
                           {m.clients !== undefined ? ` · ${m.clients} clients` : ""}
                         </p>
                       </div>

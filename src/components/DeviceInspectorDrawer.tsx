@@ -30,7 +30,7 @@ import type {
   SwitchConfigSnapshot,
   SwitchDevice,
 } from "../types/nodeus";
-import { ROLE_LABELS } from "../utils/hostnameParser";
+import { floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 import { AcknowledgeModal } from "./AcknowledgeModal";
 import { ConfigDiffViewer } from "./ConfigDiffViewer";
@@ -246,7 +246,7 @@ export function DeviceInspectorDrawer({
                   <span className="font-mono text-xs text-[#54514b]">{device.ip}</span>
                 </div>
                 <p className="text-xs text-[#6e6a62]">
-                  {device.location.building} · Level {device.location.floor} · {device.location.room} ·{" "}
+                  {device.location.building} · {floorLabel(device.location.floor)} · {device.location.room} ·{" "}
                   <span className="font-medium text-[#54514b]">{ROLE_LABELS[device.role]}</span>
                   {parentHostname ? (
                     <>

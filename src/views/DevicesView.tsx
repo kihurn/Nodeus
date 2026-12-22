@@ -13,7 +13,7 @@ import type {
   EffectiveDeviceStatus,
   SwitchDevice,
 } from "../types/nodeus";
-import { BUILDING_DIRECTORY, ROLE_LABELS } from "../utils/hostnameParser";
+import { BUILDING_DIRECTORY, floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
 interface DevicesViewProps {
@@ -54,7 +54,7 @@ const ROLES: DeviceRole[] = [
 ];
 
 type FilterStatus = EffectiveDeviceStatus | "all";
-type SortField = "device" | "location" | "status" | "rtt" | "ping" | "ssh" | "snmp";
+type SortField = "device" | "location" | "status" | "rtt";
 type SortDir = "asc" | "desc";
 
 const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
@@ -159,14 +159,6 @@ export function DevicesView({
           const rb = b.ping.latencyMs ?? Number.POSITIVE_INFINITY;
           return (ra - rb) * dir;
         }
-        case "ping":
-          return (Date.parse(a.ping.lastPolledAt) - Date.parse(b.ping.lastPolledAt)) * dir;
-        case "ssh":
-          return (Date.parse(a.ssh.lastRoutinePollAt) - Date.parse(b.ssh.lastRoutinePollAt)) * dir;
-        case "snmp":
-          return (Number(a.capabilities.snmpEnabled) - Number(b.capabilities.snmpEnabled)) * dir;
-        default:
-          return 0;
       }
     });
     return list;
@@ -312,7 +304,7 @@ export function DevicesView({
             <option value="all">All floors</option>
             {FLOORS.map((fl) => (
               <option key={fl} value={fl}>
-                Level {fl}
+                {floorLabel(fl)}
               </option>
             ))}
           </select>
@@ -347,6 +339,7 @@ export function DevicesView({
             <option value="up">Up</option>
             <option value="degraded">Degraded</option>
             <option value="down">Down</option>
+            <option value="unknown">Not checked</option>
             <option value="unreachable">Unreachable</option>
             <option value="maintenance">Maintenance</option>
           </select>
@@ -409,41 +402,11 @@ export function DevicesView({
                       onClick={() => toggleSort("rtt")}
                       className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
                     >
-                      <span>RTT / Loss</span>
+                      <span>Response</span>
                       {renderSortIcon("rtt")}
                     </button>
                   </th>
-                  <th className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("ping")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
-                    >
-                      <span>Ping</span>
-                      {renderSortIcon("ping")}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("ssh")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
-                    >
-                      <span>SSH</span>
-                      {renderSortIcon("ssh")}
-                    </button>
-                  </th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
-                  <th className="py-2.5 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("snmp")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
-                    >
-                      <span>SNMPv3</span>
-                      {renderSortIcon("snmp")}
-                    </button>
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#d7d7db]/60 text-xs">
@@ -495,20 +458,22 @@ export function DevicesView({
                             </div>
                             <div className="font-mono text-[10px] text-[#6e6a62]">
                               {d.ip} · {d.vendor} {d.model}
-                              {parent ? ` · ↑ ${parent.hostname}` : ""}
+                            </div>
+                            <div className="font-mono text-[10px] text-[#6e6a62]">
+                              {parent ? `↑ ${parent.hostname}` : "no uplink recorded"}
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-2.5 px-3">
                         <div className="text-[#21201e]">
-                          {d.location.building} · L{d.location.floor}
+                          {d.location.building} · {floorLabel(d.location.floor)}
                         </div>
                         <div className="font-mono text-[10px] text-[#6e6a62]">{d.location.room}</div>
                       </td>
 
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-2.5 px-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <StatusLabel status={d.effectiveStatus} compact />
                           <DeviceStateBadges
@@ -535,7 +500,7 @@ export function DevicesView({
                           <span className="font-mono text-[11px] tabular-nums text-[#21201e]">
                             {d.effectiveStatus === "maintenance"
                               ? "muted"
-                              : d.effectiveStatus === "unknown"
+                              : d.effectiveStatus === "unknown" || d.effectiveStatus === "unreachable"
                               ? "—"
                               : d.ping.latencyMs !== null
                                 ? `${d.ping.latencyMs}ms`
@@ -547,14 +512,10 @@ export function DevicesView({
                             )}
                           </span>
                         </div>
-                      </td>
-
-                      <td className="py-2.5 px-3 font-mono text-[11px] tabular-nums text-[#059669] whitespace-nowrap">
-                        {formatRelativeTime(d.ping.lastPolledAt, nowMs)}
-                      </td>
-
-                      <td className="py-2.5 px-3 font-mono text-[11px] tabular-nums text-[#54514b] whitespace-nowrap">
-                        {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
+                        <div className="font-mono text-[10px] text-[#6e6a62]">
+                          checked {formatRelativeTime(d.ping.lastPolledAt, nowMs)} · SSH{" "}
+                          {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
+                        </div>
                       </td>
 
                       <td
@@ -592,14 +553,6 @@ export function DevicesView({
                             <span>{d.maintenance?.enabled ? "In Maint" : "Maint"}</span>
                           </button>
                         </div>
-                      </td>
-
-                      <td className="py-2.5 px-4 text-right font-mono text-[11px] whitespace-nowrap">
-                        {d.capabilities.snmpEnabled ? (
-                          <span className="text-[#059669] font-medium">v3 On</span>
-                        ) : (
-                          <span className="text-[#6e6a62]">Off</span>
-                        )}
                       </td>
                     </tr>
                   );

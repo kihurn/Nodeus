@@ -3,7 +3,7 @@ import { ScrollText, Search } from "lucide-react";
 import { StatusLabel } from "../components/StatusLabel";
 import { EventVolumeBars } from "../components/TelemetryCharts";
 import type { BuildingCode, CampusLogEntry } from "../types/nodeus";
-import { BUILDING_DIRECTORY } from "../utils/hostnameParser";
+import { BUILDING_DIRECTORY, floorShort } from "../utils/hostnameParser";
 import { formatClock, formatRelativeTime } from "../utils/time";
 
 interface LogsViewProps {
@@ -190,7 +190,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                         {entry.hostname}
                       </button>
                       <div className="text-[10px] text-[#6e6a62]">
-                        {entry.buildingCode.toUpperCase()} · L{entry.floor}
+                        {entry.buildingCode.toUpperCase()} · {floorShort(entry.floor)}
                       </div>
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">

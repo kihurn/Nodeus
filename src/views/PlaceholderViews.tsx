@@ -116,7 +116,7 @@ export function PlaceholderView({
               data.fallbackReason ||
               data.message ||
               data.error ||
-              "AI Gateway disabled / offline — deterministic analysis active.",
+              "AI is off. The checks on the left still run.",
             latencyMs: 0,
             model: null,
             scrubSummary: null,
@@ -134,7 +134,7 @@ export function PlaceholderView({
             data.fallbackReason ??
             (data.status === "ok"
               ? null
-              : "AI Gateway disabled / offline — deterministic analysis active."),
+              : "AI is off. The checks on the left still run."),
           latencyMs: data.latencyMs ?? 0,
           model: data.model ?? null,
           scrubSummary: data.scrubSummary ?? null,
@@ -146,7 +146,7 @@ export function PlaceholderView({
         [inc.id]: {
           status: "fallback",
           diagnosis: null,
-          fallbackReason: "AI Gateway disabled / offline — deterministic analysis active.",
+          fallbackReason: "AI is off. The checks on the left still run.",
           latencyMs: 0,
           model: null,
           scrubSummary: null,
@@ -172,13 +172,12 @@ export function PlaceholderView({
               </h2>
               <StatusLabel
                 status={aiOnline ? "ai" : "disabled"}
-                label={aiOnline ? "AI Gateway Online" : "Standalone Rules"}
+                label={aiOnline ? "AI Gateway Online" : "AI off"}
                 compact
               />
             </div>
             <p className="mt-1 text-xs text-[#54514b] leading-relaxed">
-              ICMP reachability, parent–child suppression, and read-only SSH counter diagnostics
-              run continuously whether AI inference is connected or offline.
+              Problems found by ping and read-only SSH checks. AI is optional.
             </p>
           </div>
         </div>
@@ -307,7 +306,7 @@ export function PlaceholderView({
                   <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 space-y-1">
                     <p className="text-xs font-medium text-[#21201e] flex items-center gap-1.5">
                       <GitBranch className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
-                      {inc.suppressedChildHostnames.length} downstream devices suppressed (Parent Down)
+                      {inc.suppressedChildHostnames.length} device(s) behind it are unreachable too
                     </p>
                     <p className="font-mono text-[11px] text-[#6e6a62]">
                       {inc.suppressedChildHostnames.join(", ")}
@@ -318,7 +317,7 @@ export function PlaceholderView({
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-[#d7d7db] pt-4">
                   <div className="space-y-1.5">
                     <p className="text-xs font-semibold text-[#21201e]">
-                      ICMP / SSH Summary
+                      What we checked
                     </p>
                     <p className="text-xs text-[#54514b] leading-relaxed">
                       {inc.deterministicSummary}
@@ -337,7 +336,7 @@ export function PlaceholderView({
                           <div className="rounded-md border border-sky-200 bg-sky-50/50 p-3.5 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-xs font-semibold text-sky-800">
-                                Scrubbed AI Diagnosis
+                                AI answer
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                                 {liveDiag.scrubSummary && (
@@ -357,7 +356,7 @@ export function PlaceholderView({
                           <div className="space-y-2.5">
                             <div className="space-y-1">
                               <p className="text-xs font-semibold text-sky-700">
-                                AI Root-Cause Hypothesis
+                                Likely cause (AI)
                               </p>
                               <p className="text-xs text-[#21201e] leading-relaxed">
                                 {inc.aiHypothesis}
@@ -411,11 +410,11 @@ export function PlaceholderView({
                         ) : (
                           <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 flex flex-col justify-between gap-2">
                             <p className="text-xs font-semibold text-[#21201e]">
-                              AI Triage (Optional)
+                              AI help (optional)
                             </p>
                             <p className="text-xs text-[#6e6a62] leading-relaxed">
                               {liveDiag?.fallbackReason ||
-                                "AI Gateway disabled / offline — deterministic analysis active."}
+                                "AI is off. The checks on the left still run."}
                             </p>
                           </div>
                         )}
@@ -435,7 +434,7 @@ export function PlaceholderView({
                           >
                             <Bot className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>
-                              {isRunning ? "Scrubbing & Analyzing..." : "Run Scrubbed AI Diagnosis"}
+                              {isRunning ? "Asking..." : "Ask AI"}
                             </span>
                           </button>
                           <button
@@ -456,7 +455,7 @@ export function PlaceholderView({
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-[#54514b] flex items-center gap-1.5">
                       <Lock className="h-3 w-3 text-[#6e6a62] shrink-0" aria-hidden="true" />
-                      Remediation Preview (Read-Only · Approval Required)
+                      Suggested next step (nothing is changed)
                     </p>
                     <p className="font-mono text-[11px] text-[#6e6a62] truncate mt-0.5">
                       {inc.remediationPreview.command} — {inc.remediationPreview.description}

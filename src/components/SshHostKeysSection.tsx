@@ -93,7 +93,7 @@ export function SshHostKeysSection({
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
             <h2 className="text-base font-semibold text-[#0e0e10]">
-              SSH Host-Key Pinning (TOFU)
+              Known switch identities (SSH keys)
             </h2>
             {driftCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-700 tabular-nums">

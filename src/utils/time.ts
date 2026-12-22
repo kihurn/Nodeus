@@ -1,4 +1,5 @@
 export function formatRelativeTime(iso: string, nowMs = Date.now()): string {
+  if (!iso) return "never";
   const ts = new Date(iso).getTime();
   if (Number.isNaN(ts)) return iso;
   const diffSec = Math.max(0, Math.round((nowMs - ts) / 1000));

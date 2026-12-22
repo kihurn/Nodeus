@@ -1,3 +1,4 @@
+import { floorLabel, floorShort } from "../utils/hostnameParser";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
@@ -322,10 +323,10 @@ export function OverviewView({
                           key={f.floor}
                           type="button"
                           onClick={() => onSelectBuildingFloor(b.buildingCode, f.floor)}
-                          title={`${b.building} Level ${f.floor}: ${f.deviceCount} ${f.deviceCount === 1 ? "switch" : "switches"}`}
+                          title={`${b.building} ${floorLabel(f.floor)}: ${f.deviceCount} ${f.deviceCount === 1 ? "switch" : "switches"}`}
                           className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums transition-colors ${cls}`}
                         >
-                          L{f.floor}
+                          {floorShort(f.floor)}
                         </button>
                       );
                     })}

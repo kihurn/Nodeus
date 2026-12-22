@@ -42,12 +42,7 @@ import type {
   TraceCheckStep,
   UnreachableTraceResult,
 } from "../types/nodeus";
-import {
-  BUILDING_DIRECTORY,
-  buildUniformHostname,
-  parseUniformHostname,
-  ROLE_PLURAL_LABELS,
-} from "../utils/hostnameParser";
+import { BUILDING_DIRECTORY, buildUniformHostname, floorLabel, parseUniformHostname, ROLE_PLURAL_LABELS } from "../utils/hostnameParser";
 
 import type {
   ApproveDiscoveryOverride,
@@ -1137,6 +1132,10 @@ class MockDataService {
       verdict = `Duplex mismatch or loop-guard event on ${highestErrorIface.name} (${highestErrorIface.crcErrors} CRC, CPU ${target.ssh.cpuPct ?? "—"}%).`;
     } else if (target.effectiveStatus === "maintenance") {
       verdict = `Device is in scheduled maintenance (${target.maintenance?.durationLabel}).`;
+    } else if (target.effectiveStatus === "down") {
+      verdict = `${target.hostname} is down but ${parent?.hostname ?? "its uplink"} answers. Check power and the uplink cable in ${target.location.room}.`;
+    } else if (target.effectiveStatus === "degraded") {
+      verdict = `${target.hostname} answers slowly. Check the uplink for errors or overload.`;
     } else {
       verdict = `${target.hostname} and its path to ${parent?.hostname ?? "WAN"} are healthy.`;
     }
@@ -1276,7 +1275,7 @@ class MockDataService {
           kind: "device",
           id: d.id,
           label: d.hostname,
-          sublabel: `${d.ip} · ${d.location.building} · Level ${d.location.floor}`,
+          sublabel: `${d.ip} · ${d.location.building} · ${floorLabel(d.location.floor)}`,
           status: d.effectiveStatus,
           targetTab: "devices",
         });
