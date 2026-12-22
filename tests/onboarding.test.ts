@@ -468,10 +468,42 @@ describe("7. Scan Engine, Preflight & Honest Unattached Live Transport", () => {
     assert.equal(scan.progress.highConfidenceCount, 1);
     assert.equal(scan.progress.reviewQueueCount, 1);
 
+    // A second scan of the same subnet must not queue the same devices twice
+    await executeDiscoveryScan({
+      cidrs: ["10.40.0.0/24"],
+      seedIps: ["10.40.2.10"],
+      transport: happyTransport,
+      actor: { email: "admin@test.local" },
+    });
+    const queued = db
+      .prepare(`SELECT id FROM discovery_candidates WHERE mgmt_ip = '10.40.2.10' AND triage_status = 'pending'`)
+      .all() as Array<{ id: string }>;
+    assert.equal(queued.length, 1);
+
+    // Nobody has pinged an approved device yet, so it is not "up"
+    const batch = commitApprovalBatch({
+      candidateIds: [queued[0].id],
+      batchType: "manual_approved",
+      actor: { email: "admin@test.local" },
+    });
+    assert.equal(batch.devicesCreated[0].status, "unknown");
+
     // Pause / cancel status transitions leave zero corrupt records
     const paused = setScanJobStatus(scan.job.id, "paused");
     assert.equal(paused?.status, "paused");
     const cancelled = setScanJobStatus(scan.job.id, "cancelled");
     assert.equal(cancelled?.status, "cancelled");
+  });
+
+  it("refuses a switch that returns no SSH host key instead of inventing one", async () => {
+    const noKey = new SimulatedScanTransport({ hosts: [] });
+    noKey.verifySshReadOnly = async () => ({ verified: true, hostname: "no-key" });
+    const res = await preflightSeedHost({
+      seedIp: "10.40.2.50",
+      transport: noKey,
+      actor: { email: "admin@test.local" },
+    });
+    assert.equal(res.ok, false);
+    assert.equal(getSshHostKeyByIp("10.40.2.50"), null);
   });
 });

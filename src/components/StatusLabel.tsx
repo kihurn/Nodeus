@@ -74,6 +74,13 @@ const CONFIG = {
     Icon: Wrench,
     quietDot: false,
   },
+  unknown: {
+    text: "Not checked",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
+    Icon: MinusCircle,
+    quietDot: false,
+  },
   acknowledged: {
     text: "Ack'd",
     classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",

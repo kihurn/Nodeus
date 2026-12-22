@@ -341,11 +341,8 @@ export function ReportsSettingsView({
               </span>
             </div>
             <p className="text-xs text-[#54514b] leading-relaxed">
-              Credentials stay strictly on the server via environment variables — never stored in
-              the browser. Set <span className="font-mono text-[#21201e]">NODEUS_DATA_MODE=live</span>{" "}
-              and <span className="font-mono text-[#21201e]">VITE_NODEUS_MODE=live</span> in{" "}
-              <span className="font-mono text-[#21201e]">.env</span> with a read-only SSH key to
-              connect directly to your campus network.
+              Subnets, seed switches and read-only credentials are set in Discovery. Credentials are
+              encrypted on the server and never sent back to the browser.
             </p>
           </div>
 
@@ -369,7 +366,7 @@ export function ReportsSettingsView({
             <p className="font-mono text-xs text-[#21201e] truncate">
               {connectionInfo?.seedCidrs.length
                 ? connectionInfo.seedCidrs.join(", ")
-                : "10.10.0.0/21, 10.20.0.0/16"}
+                : "Not configured"}
             </p>
           </div>
 
@@ -390,13 +387,12 @@ export function ReportsSettingsView({
               Read-Only SSH
             </p>
             <p className="font-mono text-xs text-[#21201e]">
-              {connectionInfo?.sshUser ?? "nodeus_ro"}:{connectionInfo?.sshPort ?? 22} ·{" "}
               <span
                 className={
                   connectionInfo?.sshKeyConfigured ? "text-[#059669] font-semibold" : "text-[#6e6a62]"
                 }
               >
-                {connectionInfo?.sshKeyConfigured ? "Key ready" : "No key mounted"}
+                {connectionInfo?.sshKeyConfigured ? "Stored in vault" : "Not configured"}
               </span>
             </p>
           </div>
@@ -406,20 +402,11 @@ export function ReportsSettingsView({
               Optional Integrations
             </p>
             <p className="font-mono text-xs text-[#21201e]">
-              SNMPv3: {connectionInfo?.snmpConfigured ? "Configured" : "Off"} · AI:{" "}
-              {connectionInfo?.aiGatewayConfigured ? "Env URL" : "Local toggle"}
+              SNMPv3: {connectionInfo?.snmpConfigured ? "Configured" : "Off"}
             </p>
           </div>
         </div>
 
-        <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 font-mono text-[11px] text-[#54514b] overflow-x-auto whitespace-pre">
-          {`# .env (server-side only — restart Nodeus after editing)
-NODEUS_DATA_MODE=live
-VITE_NODEUS_MODE=live
-NODEUS_SEED_CIDRS=10.10.0.0/21,10.20.0.0/16
-NODEUS_SSH_USER=nodeus_ro
-NODEUS_SSH_KEY_PATH=/etc/nodeus/id_ed25519_ro`}
-        </div>
       </section>
 
       {/* Row 1: AI Assistant (Optional) + Outage Simulation */}

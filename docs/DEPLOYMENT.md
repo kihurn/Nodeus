@@ -8,12 +8,12 @@ Nodeus ships as a hardened two-container stack (**`nodeus-gateway`** + **`discov
 
 ## 2. Quickstart (Linux)
 ```bash
-nodeus init --mode live
-nodeus doctor
-nodeus start
+npm ci && npm run cli:build && npm link   # once, in the repo
+nodeus start                              # first start also creates the secrets
 ```
 By default:
-- `nodeus-gateway` binds **strictly to `127.0.0.1:3000`** on the air-gapped `nodeus_backend` network (`internal: true`).
+- `nodeus-gateway` binds **strictly to `127.0.0.1:3000`**. It has no route to the internet unless started with `--with-egress`.
+- Open it and create the admin account **before** exposing it on the LAN: the first visitor becomes admin.
 - `discovery-worker` is the only container attached to `nodeus_mgmt_egress`, with zero host ports, zero SQLite mount, and zero `NODEUS_MASTER_KEY` / `BETTER_AUTH_SECRET` access.
 
 Optional composable overlays:
@@ -48,7 +48,7 @@ nodeus start --bind-lan --domain nodeus.company.com
 - **`nodeus key-escrow`**: exports `NODEUS_MASTER_KEY` into a separate `.escrow` envelope.
 - **Custody rule:** Store `.nbak` backups and `.escrow` master-key archives in **separate locations** with different owners/access controls.
 - **`nodeus restore-verify <archive>`**: verifies decryption, GCM auth tag, SHA-256 checksum, and SQLite `PRAGMA integrity_check` without touching the live database.
-- **`nodeus upgrade`**: runs a mandatory pre-upgrade backup before recreating containers and rolls back automatically if `/api/health` fails.
+- **`nodeus upgrade`**: backs up, rebuilds from the current checkout, and goes back to the previous images if `/api/health` fails. Backup, upgrade and MFA reset need Nodeus to be running.
 
 ## 6. Emergency MFA Recovery (Physical Host Only)
 ```bash

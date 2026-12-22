@@ -136,7 +136,7 @@ export function commitApprovalBatch(input: {
         id, hostname, mgmt_ip, chassis_serial, vendor, os_version, model, role,
         building, floor, status, parent_device_id, approved_batch_id,
         manual_notes, polling_enabled, source, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'up', NULL, ?, ?, 1, 'discovery', ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', NULL, ?, ?, 1, 'discovery', ?, ?)`,
     );
 
     const updateCandidateStmt = db.prepare(

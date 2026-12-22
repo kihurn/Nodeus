@@ -1,6 +1,6 @@
 import net from "node:net";
 
-export type SwitchVendor = "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx";
+export type SwitchVendor = "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx" | "dell_os10";
 
 export type ReadOnlyActionId =
   | "show_version"
@@ -41,6 +41,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show version",
       huawei_vrp: "display version",
       aruba_aoscx: "show version",
+      dell_os10: "show version",
     },
   },
   {
@@ -52,6 +53,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show interfaces status",
       huawei_vrp: "display interface brief",
       aruba_aoscx: "show interface brief",
+      dell_os10: "show interface status",
     },
   },
   {
@@ -70,6 +72,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show interfaces {iface}",
       huawei_vrp: "display interface {iface}",
       aruba_aoscx: "show interface {iface}",
+      dell_os10: "show interface {iface}",
     },
   },
   {
@@ -88,6 +91,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show interfaces {iface} counters errors",
       huawei_vrp: "display interface {iface}",
       aruba_aoscx: "show interface {iface} error-statistics",
+      dell_os10: "show interface {iface}",
     },
   },
   {
@@ -99,6 +103,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show lldp neighbors detail",
       huawei_vrp: "display lldp neighbor",
       aruba_aoscx: "show lldp neighbor-info",
+      dell_os10: "show lldp neighbors detail",
     },
   },
   {
@@ -117,6 +122,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show vlan brief",
       huawei_vrp: "display vlan summary",
       aruba_aoscx: "show vlan",
+      dell_os10: "show vlan",
     },
   },
   {
@@ -135,6 +141,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show mac address-table",
       huawei_vrp: "display mac-address",
       aruba_aoscx: "show mac-address-table",
+      dell_os10: "show mac address-table",
     },
   },
   {
@@ -146,6 +153,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show running-config",
       huawei_vrp: "display current-configuration",
       aruba_aoscx: "show running-config",
+      dell_os10: "show running-configuration",
     },
   },
   {
@@ -164,6 +172,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show ip bgp summary",
       huawei_vrp: "display bgp peer",
       aruba_aoscx: "show bgp ipv4 unicast summary",
+      dell_os10: "show ip bgp summary",
     },
   },
   {
@@ -182,6 +191,7 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       cisco_iosxe: "show logging last {lines}",
       huawei_vrp: "display logbuffer size {lines}",
       aruba_aoscx: "show logging -n {lines}",
+      dell_os10: "show logging log-file",
     },
   },
 ];
@@ -190,7 +200,11 @@ const ACTION_MAP = new Map<string, ReadOnlyActionSpec>(
   READ_ONLY_ACTION_CATALOG.map((spec) => [spec.id, spec]),
 );
 
-const VENDORS = new Set<SwitchVendor>(["cisco_iosxe", "huawei_vrp", "aruba_aoscx"]);
+const VENDORS = new Set<SwitchVendor>(["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "dell_os10"]);
+
+export function asVendor(raw: unknown): SwitchVendor {
+  return VENDORS.has(raw as SwitchVendor) ? (raw as SwitchVendor) : "cisco_iosxe";
+}
 
 export type CommandBuildResult =
   | { ok: true; command: string; readOnly: true; vendor: SwitchVendor; action: ReadOnlyActionId }
@@ -297,7 +311,7 @@ export function buildReadOnlyCommand(
       const check = validateVlanParam(params.vlanId);
       if (!check.ok) return { ok: false, error: check.error };
       command =
-        v === "cisco_iosxe"
+        v === "cisco_iosxe" || v === "dell_os10"
           ? `show mac address-table vlan ${check.value}`
           : v === "huawei_vrp"
             ? `display mac-address vlan ${check.value}`
@@ -308,7 +322,7 @@ export function buildReadOnlyCommand(
       const check = validateIpParam(params.ip);
       if (!check.ok) return { ok: false, error: check.error };
       command =
-        v === "cisco_iosxe"
+        v === "cisco_iosxe" || v === "dell_os10"
           ? `show ip bgp neighbors ${check.value}`
           : v === "huawei_vrp"
             ? `display bgp peer ${check.value} verbose`
@@ -323,7 +337,12 @@ export function buildReadOnlyCommand(
   }
 
   // Final defense-in-depth verification on the assembled command string
-  if (DANGEROUS_CHAR_RE.test(command) || FORBIDDEN_KEYWORD_RE.test(command)) {
+  // ("running-config" is a read; its "config" part must not trip the keyword check)
+  if (
+    !/^(?:show|display) /.test(command) ||
+    DANGEROUS_CHAR_RE.test(command) ||
+    FORBIDDEN_KEYWORD_RE.test(command.replace("running-config", ""))
+  ) {
     return { ok: false, error: "Generated command failed safety validation." };
   }
 

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { parseIpv4Cidr, validateDeclaredCidrs, validateSeedIp } from "../discovery/cidr-guard.js";
-import { buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.js";
+import { asVendor, buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.js";
 import type {
   TransportHostProbe,
   TransportNeighborRecord,
@@ -79,8 +79,6 @@ export interface CreateProbeServerOptions {
   maxBodyBytes?: string;
 }
 
-const VALID_VENDORS = new Set<SwitchVendor>(["cisco_iosxe", "huawei_vrp", "aruba_aoscx"]);
-
 function timingSafeBearerMatch(authHeader: string | undefined, expectedToken: string): boolean {
   if (!expectedToken || !authHeader || !authHeader.startsWith("Bearer ")) {
     return false;
@@ -91,13 +89,6 @@ function timingSafeBearerMatch(authHeader: string | undefined, expectedToken: st
   const b = Buffer.from(expectedToken, "utf8");
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
-}
-
-function asVendor(raw: unknown): SwitchVendor {
-  if (typeof raw === "string" && VALID_VENDORS.has(raw as SwitchVendor)) {
-    return raw as SwitchVendor;
-  }
-  return "cisco_iosxe";
 }
 
 function attachAbortOnClose(req: Request, res: Response): AbortController {

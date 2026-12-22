@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
@@ -13,7 +13,7 @@ import {
   verifyEncryptedBackup,
   verifyKeyEscrow,
 } from "../server/ops/backup.js";
-import { resetUserMfa } from "../server/ops/reset-mfa.js";
+import type { ResetUserMfaResult } from "../server/ops/reset-mfa.js";
 
 const DEFAULT_STATE_DIR = path.join(os.homedir(), ".nodeus");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,8 +28,6 @@ export interface NodeusConfig {
   bindLanDomain: string | null;
   gatewayImage: string;
   workerImage: string;
-  previousGatewayImage: string | null;
-  previousWorkerImage: string | null;
 }
 
 export interface DoctorCheckResult {
@@ -99,8 +97,6 @@ export function loadConfigFile(configPath: string): NodeusConfig {
     bindLanDomain: null,
     gatewayImage: "nodeus-gateway:local",
     workerImage: "nodeus-worker:local",
-    previousGatewayImage: null,
-    previousWorkerImage: null,
   };
   if (!fs.existsSync(configPath)) return defaults;
   try {
@@ -244,8 +240,6 @@ export function runInit(options: InitOptions = {}): InitResult {
     bindLanDomain: null,
     gatewayImage: "nodeus-gateway:local",
     workerImage: "nodeus-worker:local",
-    previousGatewayImage: null,
-    previousWorkerImage: null,
   };
   writeConfigFile(configPath, config);
 
@@ -502,7 +496,8 @@ export async function runDoctorChecks(dir?: string): Promise<DoctorCheckResult[]
 }
 
 function findComposeDir(): string {
-  const candidates = [process.cwd(), REPO_ROOT];
+  // The compiled CLI sits one level deeper (dist-cli/cli) than the source
+  const candidates = [process.cwd(), REPO_ROOT, path.dirname(REPO_ROOT)];
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, "docker-compose.yml"))) {
       return dir;
@@ -693,12 +688,125 @@ function getStringFlag(flags: Record<string, string | boolean>, key: string): st
   return typeof val === "string" ? val : undefined;
 }
 
-function resolveLiveDbPath(stateDir: string, env: Record<string, string>): string {
-  const hostDb = path.join(stateDir, "data", "nodeus.db");
-  if (fs.existsSync(hostDb)) return hostDb;
-  const configured = env.NODEUS_DB_PATH;
-  if (configured && fs.existsSync(configured)) return configured;
-  return hostDb;
+/** Everything Compose needs, so start, stop, upgrade and exec all see the same stack. */
+function composeCall(
+  config: NodeusConfig,
+  envPath: string,
+  subcommandArgs: string[],
+): { args: string[]; env: NodeJS.ProcessEnv } {
+  const env: NodeJS.ProcessEnv = {
+    NODEUS_ENV_FILE: envPath,
+    NODEUS_PORT: String(config.port),
+    NODEUS_DATA_MODE: config.mode,
+    NODEUS_GATEWAY_IMAGE: config.gatewayImage,
+    NODEUS_WORKER_IMAGE: config.workerImage,
+  };
+  if (config.bindLanDomain) {
+    env.BETTER_AUTH_URL = `https://${config.bindLanDomain}`;
+    env.PASSKEY_RP_ID = config.bindLanDomain;
+    env.TRUSTED_PROXY_IP_HEADER = "x-forwarded-for";
+  }
+  const args = buildComposeArgs({
+    composeDir: findComposeDir(),
+    envPath,
+    withPresidio: config.withPresidio,
+    withEgress: config.withEgress,
+    subcommandArgs,
+  });
+  return { args, env };
+}
+
+function requireRuntime(): ComposeRuntime {
+  const runtime = detectComposeRuntime();
+  if (!runtime) throw new Error("No container runtime found.");
+  return runtime;
+}
+
+/**
+ * Runs a script inside the gateway container. The database lives in a container volume,
+ * so the host cannot open it directly.
+ */
+function execInGateway(
+  config: NodeusConfig,
+  envPath: string,
+  script: string,
+  options: { input?: string; stdoutFd?: number } = {},
+): string {
+  const runtime = requireRuntime();
+  const { args, env } = composeCall(config, envPath, [
+    "exec",
+    "-T",
+    "nodeus-gateway",
+    "node",
+    "--input-type=module",
+    "-e",
+    script,
+  ]);
+  const res = spawnSync(runtime.bin, [...runtime.baseArgs, ...args], {
+    stdio: ["pipe", options.stdoutFd ?? "pipe", "pipe"],
+    input: options.input ?? "",
+    env: { ...process.env, ...env },
+    encoding: "utf8",
+  });
+  if (res.status !== 0) {
+    throw new Error(
+      `Could not reach the database in the running gateway. Is Nodeus started? ${(res.stderr || "").trim().split("\n").pop() ?? ""}`,
+    );
+  }
+  return res.stdout ?? "";
+}
+
+/** Encrypts a consistent copy of the live database. The plain copy never outlives this call. */
+async function backupLiveDb(
+  config: NodeusConfig,
+  envPath: string,
+  outPath: string,
+  passphrase: string,
+) {
+  const env = loadEnvFile(envPath);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-backup-"));
+  const snapshot = path.join(tmpDir, "snapshot.db");
+  try {
+    const fd = fs.openSync(snapshot, "w", 0o600);
+    try {
+      execInGateway(
+        config,
+        envPath,
+        `import fs from "node:fs";
+import Database from "better-sqlite3";
+const copy = "/app/data/.snapshot.db";
+fs.rmSync(copy, { force: true });
+const db = new Database("/app/data/nodeus.db", { fileMustExist: true });
+db.exec("VACUUM INTO '" + copy + "'");
+db.close();
+fs.createReadStream(copy).pipe(process.stdout).on("finish", () => {});
+process.on("exit", () => fs.rmSync(copy, { force: true }));`,
+        { stdoutFd: fd },
+      );
+    } finally {
+      fs.closeSync(fd);
+    }
+    return await createEncryptedBackup({
+      dbPath: snapshot,
+      outPath,
+      passphrase,
+      excludeKeys: [
+        env.NODEUS_MASTER_KEY || "",
+        env.BETTER_AUTH_SECRET || "",
+        env.NODEUS_WORKER_TOKEN || "",
+      ],
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function backupPath(stateDir: string, prefix: string): string {
+  return path.join(
+    stateDir,
+    "backups",
+    `${prefix}-${new Date().toISOString().replace(/[:.]/g, "-")}.nbak`,
+  );
 }
 
 function printUsage(): void {
@@ -761,6 +869,10 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "start") {
+    if (!fs.existsSync(envPath)) {
+      runInit({ dir: stateDir });
+      console.log(`First start: created ${stateDir} with fresh secrets.`);
+    }
     const checks = await runDoctorChecks(stateDir);
     const { hasFailure } = printDoctorChecks(checks);
     if (hasFailure) {
@@ -774,50 +886,26 @@ async function main(): Promise<void> {
     }
 
     const config = loadConfigFile(configPath);
-    const withPresidio = Boolean(flags["with-presidio"]);
-    const withEgress = Boolean(flags["with-egress"]);
-    const foreground = Boolean(flags.foreground);
-
-    config.withPresidio = withPresidio;
-    config.withEgress = withEgress;
+    config.withPresidio = Boolean(flags["with-presidio"]);
+    config.withEgress = Boolean(flags["with-egress"]);
     config.bindLanDomain = domainCheck?.ok ? domainCheck.domain : null;
     writeConfigFile(configPath, config);
 
-    const runtime = detectComposeRuntime();
-    if (!runtime) throw new Error("No container runtime found.");
-    const composeDir = findComposeDir();
-
-    const envOverrides: NodeJS.ProcessEnv = {
-      NODEUS_ENV_FILE: envPath,
-      NODEUS_PORT: String(config.port),
-      NODEUS_DATA_MODE: config.mode,
-      NODEUS_GATEWAY_IMAGE: config.gatewayImage,
-      NODEUS_WORKER_IMAGE: config.workerImage,
-    };
-    if (domainCheck?.ok) {
-      envOverrides.BETTER_AUTH_URL = domainCheck.authUrl;
-      envOverrides.PASSKEY_RP_ID = domainCheck.passkeyRpId;
-      envOverrides.TRUSTED_PROXY_IP_HEADER = "x-forwarded-for";
-    }
-
-    const subArgs = foreground ? ["up", "--build"] : ["up", "-d", "--build"];
-    const composeArgs = buildComposeArgs({
-      composeDir,
+    const runtime = requireRuntime();
+    const { args, env } = composeCall(
+      config,
       envPath,
-      withPresidio,
-      withEgress,
-      subcommandArgs: subArgs,
-    });
-
+      flags.foreground ? ["up", "--build"] : ["up", "-d", "--build"],
+    );
     console.log(`Starting Nodeus (${config.mode} mode) via ${runtime.label}...`);
-    const code = runCompose(runtime, composeArgs, envOverrides, true);
+    const code = runCompose(runtime, args, env, true);
     if (code !== 0) {
       throw new Error(`Compose exited with code ${code}.`);
     }
 
     const boundUrl = domainCheck?.ok
       ? domainCheck.authUrl
-      : `http://127.0.0.1:${config.port}`;
+      : `http://localhost:${config.port}`;
     console.log(`Nodeus started.`);
     console.log(`  URL:    ${boundUrl}`);
     if (domainCheck?.ok) {
@@ -830,18 +918,8 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "stop") {
-    const runtime = detectComposeRuntime();
-    if (!runtime) throw new Error("No container runtime found.");
-    const config = loadConfigFile(configPath);
-    const composeDir = findComposeDir();
-    const composeArgs = buildComposeArgs({
-      composeDir,
-      envPath,
-      withPresidio: config.withPresidio,
-      withEgress: config.withEgress,
-      subcommandArgs: ["stop"],
-    });
-    const code = runCompose(runtime, composeArgs, { NODEUS_ENV_FILE: envPath }, true);
+    const { args, env } = composeCall(loadConfigFile(configPath), envPath, ["stop"]);
+    const code = runCompose(requireRuntime(), args, env, true);
     if (code !== 0) throw new Error(`Compose stop exited with code ${code}.`);
     console.log("Nodeus stopped (persistent volumes preserved).");
     return;
@@ -873,39 +951,16 @@ async function main(): Promise<void> {
 
     const runtime = detectComposeRuntime();
     if (runtime && fs.existsSync(envPath)) {
-      const composeDir = findComposeDir();
-      const composeArgs = buildComposeArgs({
-        composeDir,
-        envPath,
-        withPresidio: config.withPresidio,
-        withEgress: config.withEgress,
-        subcommandArgs: ["ps"],
-      });
-      runCompose(runtime, composeArgs, { NODEUS_ENV_FILE: envPath }, true);
+      const { args, env } = composeCall(config, envPath, ["ps"]);
+      runCompose(runtime, args, env, true);
     }
     return;
   }
 
   if (cmd === "backup") {
-    const env = loadEnvFile(envPath);
-    const dbPath = resolveLiveDbPath(stateDir, env);
-    const defaultOut = path.join(
-      stateDir,
-      "backups",
-      `nodeus-${new Date().toISOString().replace(/[:.]/g, "-")}.nbak`,
-    );
-    const outPath = path.resolve(getStringFlag(flags, "out") || defaultOut);
+    const outPath = path.resolve(getStringFlag(flags, "out") || backupPath(stateDir, "nodeus"));
     const passphrase = await resolvePassphrase(getStringFlag(flags, "passphrase-env"), true);
-    const result = await createEncryptedBackup({
-      dbPath,
-      outPath,
-      passphrase,
-      excludeKeys: [
-        env.NODEUS_MASTER_KEY || "",
-        env.BETTER_AUTH_SECRET || "",
-        env.NODEUS_WORKER_TOKEN || "",
-      ],
-    });
+    const result = await backupLiveDb(loadConfigFile(configPath), envPath, outPath, passphrase);
     console.log(`Encrypted backup written: ${result.outPath}`);
     console.log(`  Size:   ${result.sizeBytes} bytes (DB snapshot ${result.dbSizeBytes} bytes)`);
     console.log(`  SHA256: ${result.sha256}`);
@@ -953,97 +1008,42 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "upgrade") {
-    const runtime = detectComposeRuntime();
-    if (!runtime) throw new Error("No container runtime found.");
+    const runtime = requireRuntime();
     const config = loadConfigFile(configPath);
-    const env = loadEnvFile(envPath);
-    const dbPath = resolveLiveDbPath(stateDir, env);
+    const engine = runtime.bin === "docker" ? "docker" : "podman";
+    const images = [config.gatewayImage, config.workerImage];
+    const previous = (image: string) => `${image.split(":")[0]}:previous`;
+    const tag = (from: string, to: string) => {
+      if (spawnSync(engine, ["tag", from, to], { stdio: "inherit" }).status !== 0) {
+        throw new Error(`Could not tag ${from} as ${to}. Nothing was changed.`);
+      }
+    };
 
-    // Mandatory pre-upgrade WAL-safe backup (abort upgrade if backup fails)
-    if (fs.existsSync(dbPath)) {
-      const passphrase = await resolvePassphrase(getStringFlag(flags, "passphrase-env"), true);
-      const bakPath = path.join(
-        stateDir,
-        "backups",
-        `pre-upgrade-${new Date().toISOString().replace(/[:.]/g, "-")}.nbak`,
-      );
-      console.log("Running mandatory pre-upgrade WAL-safe backup...");
-      const bak = await createEncryptedBackup({
-        dbPath,
-        outPath: bakPath,
-        passphrase,
-        excludeKeys: [
-          env.NODEUS_MASTER_KEY || "",
-          env.BETTER_AUTH_SECRET || "",
-          env.NODEUS_WORKER_TOKEN || "",
-        ],
-      });
-      console.log(`  Backup verified: ${bak.outPath} (${bak.sha256})`);
-    } else {
-      console.log("No host SQLite file found yet; skipping pre-upgrade snapshot.");
-    }
-
-    const prevGateway = config.gatewayImage;
-    const prevWorker = config.workerImage;
-    config.previousGatewayImage = prevGateway;
-    config.previousWorkerImage = prevWorker;
-    writeConfigFile(configPath, config);
-
-    const composeDir = findComposeDir();
-    const pullArgs = buildComposeArgs({
-      composeDir,
+    // No backup, no upgrade
+    const passphrase = await resolvePassphrase(getStringFlag(flags, "passphrase-env"), true);
+    const bak = await backupLiveDb(
+      config,
       envPath,
-      withPresidio: config.withPresidio,
-      withEgress: config.withEgress,
-      subcommandArgs: ["pull"],
-    });
-    runCompose(runtime, pullArgs, { NODEUS_ENV_FILE: envPath }, true);
-
-    const upArgs = buildComposeArgs({
-      composeDir,
-      envPath,
-      withPresidio: config.withPresidio,
-      withEgress: config.withEgress,
-      subcommandArgs: ["up", "-d", "--force-recreate"],
-    });
-    const upCode = runCompose(
-      runtime,
-      upArgs,
-      {
-        NODEUS_ENV_FILE: envPath,
-        NODEUS_GATEWAY_IMAGE: config.gatewayImage,
-        NODEUS_WORKER_IMAGE: config.workerImage,
-      },
-      true,
+      backupPath(stateDir, "pre-upgrade"),
+      passphrase,
     );
+    console.log(`Backup written: ${bak.outPath} (${bak.sha256})`);
 
-    const healthy = upCode === 0 && (await waitForHealth(`http://127.0.0.1:${config.port}/api/health`));
-    if (!healthy) {
-      console.error("Upgrade health check failed! Rolling back to previous image tags...");
-      const rollbackArgs = buildComposeArgs({
-        composeDir,
-        envPath,
-        withPresidio: config.withPresidio,
-        withEgress: config.withEgress,
-        subcommandArgs: ["up", "-d", "--force-recreate"],
-      });
-      runCompose(
-        runtime,
-        rollbackArgs,
-        {
-          NODEUS_ENV_FILE: envPath,
-          NODEUS_GATEWAY_IMAGE: prevGateway,
-          NODEUS_WORKER_IMAGE: prevWorker,
-        },
-        true,
-      );
-      throw new Error(
-        `Upgrade aborted and rolled back to (${prevGateway}, ${prevWorker}). Verify backup integrity with: nodeus restore-verify <backup.nbak>.`,
-      );
+    for (const image of images) tag(image, previous(image));
+    const up = composeCall(config, envPath, ["up", "-d", "--build", "--force-recreate"]);
+    const healthUrl = `http://127.0.0.1:${config.port}/api/health`;
+    if (runCompose(runtime, up.args, up.env, true) === 0 && (await waitForHealth(healthUrl))) {
+      console.log("Upgrade succeeded and /api/health is green.");
+      return;
     }
 
-    console.log("Upgrade succeeded and /api/health is green.");
-    return;
+    console.error("Upgrade failed its health check. Going back to the previous images...");
+    for (const image of images) tag(previous(image), image);
+    const back = composeCall(config, envPath, ["up", "-d", "--no-build", "--force-recreate"]);
+    runCompose(runtime, back.args, back.env, true);
+    throw new Error(
+      `Upgrade rolled back. The database was not restored; if it was changed, use ${bak.outPath}.`,
+    );
   }
 
   if (cmd === "demo") {
@@ -1092,14 +1092,23 @@ async function main(): Promise<void> {
       throw new Error("MFA reset cancelled (pass --confirm-host-recovery for non-interactive recovery).");
     }
 
-    const env = loadEnvFile(envPath);
-    const dbPath = resolveLiveDbPath(stateDir, env);
-    const result = resetUserMfa({
-      dbPath,
-      email,
-      reason: getStringFlag(flags, "reason") || "physical host emergency recovery",
-      actorLabel: os.userInfo().username || "local-cli-operator",
-    });
+    const result = JSON.parse(
+      execInGateway(
+        loadConfigFile(configPath),
+        envPath,
+        `import fs from "node:fs";
+import { resetUserMfa } from "/app/dist-server/server/ops/reset-mfa.js";
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+console.log(JSON.stringify(resetUserMfa({ ...input, dbPath: "/app/data/nodeus.db" })));`,
+        {
+          input: JSON.stringify({
+            email,
+            reason: getStringFlag(flags, "reason") || "physical host emergency recovery",
+            actorLabel: os.userInfo().username || "local-cli-operator",
+          }),
+        },
+      ),
+    ) as ResetUserMfaResult;
     console.log(`MFA reset completed for ${result.email}`);
     console.log(`  TOTP rows removed:  ${result.twoFactorRowsRemoved}`);
     console.log(`  Passkeys removed:   ${result.passkeysRemoved}`);
@@ -1109,17 +1118,14 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Keep spawn referenced cleanly so future foreground log streaming works without shell interpolation
-  void spawn;
   throw new Error(`Unknown command "${cmd}". Run "nodeus help" for usage.`);
 }
 
-const isMainModule =
-  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
-
-if (isMainModule) {
+export function run(): void {
   main().catch((err) => {
     console.error(`[nodeus] Error: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

@@ -2,7 +2,7 @@ import type { NextFunction, Request, RequestHandler, Response, Router } from "ex
 import { db } from "../db.js";
 import { isVaultPersistent } from "../crypto-vault.js";
 import { listAuditEvents, recordAuditEvent } from "../security-audit.js";
-import type { SwitchVendor } from "../ssh-guard.js";
+import { asVendor } from "../ssh-guard.js";
 import type { NodeusRole } from "../../src/shared/auth-roles.js";
 import {
   commitApprovalBatch,
@@ -200,7 +200,7 @@ export function registerDiscoveryRoutes<
         patch.approvalPolicy = body.approvalPolicy as ApprovalPolicy;
       }
       if (typeof body.onboardingStep === "number" && Number.isFinite(body.onboardingStep)) {
-        patch.onboardingStep = Math.max(1, Math.min(5, Math.floor(body.onboardingStep)));
+        patch.onboardingStep = Math.max(1, Math.min(4, Math.floor(body.onboardingStep)));
       }
 
       if (
@@ -398,15 +398,10 @@ export function registerDiscoveryRoutes<
         return;
       }
 
-      const vendorHint: SwitchVendor =
-        body.vendorHint === "huawei_vrp" || body.vendorHint === "aruba_aoscx"
-          ? body.vendorHint
-          : "cisco_iosxe";
-
       const result = await preflightSeedHost({
         seedIp: check.ip,
         transport: liveTransport,
-        vendorHint,
+        vendorHint: asVendor(body.vendorHint),
         actor: {
           userId: user.id,
           email: user.email,
@@ -487,7 +482,7 @@ export function registerDiscoveryRoutes<
         res.status(409).json({
           error: "preflight_required",
           message:
-            "Run the 1-Host Seed Preflight check in Step 3 before launching a full subnet scan.",
+            "Run the 1-Host Seed Preflight check in Step 2 before launching a full subnet scan.",
         });
         return;
       }
@@ -892,7 +887,8 @@ export function registerDiscoveryRoutes<
   });
 
   // Real local setup/audit events so live blank Logs view stays useful
-  app.get("/api/managed/logs", requireAuth, (_req, res) => {
+  app.get("/api/managed/logs", requireAuth, (req: DiscoveryAuthedRequest, res) => {
+    const showIdentity = req.nodeusUser!.role !== "viewer";
     const audit = listAuditEvents(50, 0);
     res.json({
       dataMode: getServerDataMode(),
@@ -900,8 +896,8 @@ export function registerDiscoveryRoutes<
         id: row.id,
         timestamp: row.created_at,
         action: row.action,
-        actorEmail: row.actor_email,
-        target: row.target,
+        actorEmail: showIdentity ? row.actor_email : null,
+        target: showIdentity ? row.target : null,
         outcome: row.outcome,
       })),
     });

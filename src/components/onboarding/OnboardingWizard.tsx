@@ -10,7 +10,6 @@ import {
   Pause,
   Radar,
   RefreshCw,
-  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "../../lib/auth-client";
@@ -84,6 +83,7 @@ interface OnboardingWizardProps {
   status: OnboardingStatusResponse | null;
   isSandbox: boolean;
   isAdmin: boolean;
+  needsMfa: boolean;
   onEnterSandbox: () => void;
   onOpenSettings: () => void;
   onRefreshStatus: () => Promise<void>;
@@ -91,10 +91,9 @@ interface OnboardingWizardProps {
 }
 
 const STEP_LABELS = [
-  "Mode & Privacy",
-  "Scope & Naming",
-  "Credentials & Test",
-  "One-Push Scan",
+  "Site & Subnets",
+  "Read-Only Login",
+  "Scan",
   "Review & Approve",
 ];
 
@@ -104,6 +103,7 @@ export function OnboardingWizard({
   status,
   isSandbox,
   isAdmin,
+  needsMfa,
   onEnterSandbox,
   onOpenSettings,
   onRefreshStatus,
@@ -111,9 +111,7 @@ export function OnboardingWizard({
 }: OnboardingWizardProps) {
   const [step, setStep] = useState<number>(status?.profile.onboardingStep ?? 1);
   const [siteName, setSiteName] = useState<string>(status?.profile.siteName ?? "Primary Site");
-  const [aiMode, setAiMode] = useState<"disabled" | "local" | "remote">(
-    status?.profile.aiDefaultMode ?? "disabled",
-  );
+  const [showMap, setShowMap] = useState(status?.profile.mapPack === "sunway_campus");
   const [cidrsInput, setCidrsInput] = useState<string>(
     status?.profile.declaredCidrs.join(", ") ?? "",
   );
@@ -140,9 +138,7 @@ export function OnboardingWizard({
   const [snmpv3Auth, setSnmpv3Auth] = useState("");
   const [snmpv3Priv, setSnmpv3Priv] = useState("");
   const [preflightIp, setPreflightIp] = useState("");
-  const [preflightVendor, setPreflightVendor] = useState<"cisco_iosxe" | "huawei_vrp" | "aruba_aoscx">(
-    "cisco_iosxe",
-  );
+  const [preflightVendor, setPreflightVendor] = useState("huawei_vrp");
   const [preflightResult, setPreflightResult] = useState<PreflightResult | null>(null);
 
   // Scan & Triage state
@@ -158,7 +154,7 @@ export function OnboardingWizard({
     if (!status) return;
     setStep(status.profile.onboardingStep);
     setSiteName(status.profile.siteName);
-    setAiMode(status.profile.aiDefaultMode);
+    setShowMap(status.profile.mapPack === "sunway_campus");
     if (status.profile.declaredCidrs.length > 0 && !cidrsInput) {
       setCidrsInput(status.profile.declaredCidrs.join(", "));
     }
@@ -192,7 +188,7 @@ export function OnboardingWizard({
   }, [isSandbox]);
 
   useEffect(() => {
-    if (step === 5 && !isSandbox) {
+    if (step === 4 && !isSandbox) {
       void loadTriageData();
     }
   }, [step, isSandbox, loadTriageData]);
@@ -270,8 +266,14 @@ export function OnboardingWizard({
     }
   };
 
-  const handleSaveCredentials = async () => {
-    if (isSandbox) return;
+  const handleSaveAndTest = async () => {
+    const typedSecret = sshUser || sshPassword || sshKey || snmpv3User || snmpv3Auth || snmpv3Priv;
+    if (typedSecret && isAdmin && !(await handleSaveCredentials())) return;
+    await handleRunPreflight();
+  };
+
+  const handleSaveCredentials = async (): Promise<boolean> => {
+    if (isSandbox) return false;
     setBusy(true);
     setNotice(null);
     try {
@@ -292,23 +294,21 @@ export function OnboardingWizard({
           kind: "error",
           text: data.message || data.error || `Failed to save encrypted credentials (HTTP ${res.status}).`,
         });
-        return;
+        return false;
       }
       // Wipe write-only secrets from React memory immediately after vault write
       setSshPassword("");
       setSshKey("");
       setSnmpv3Auth("");
       setSnmpv3Priv("");
-      setNotice({
-        kind: "ok",
-        text: "Credentials encrypted and stored in the server-side AES-256-GCM vault.",
-      });
       await onRefreshStatus();
+      return true;
     } catch (err) {
       setNotice({
         kind: "error",
         text: err instanceof Error ? err.message : "Could not reach server vault.",
       });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -431,8 +431,7 @@ export function OnboardingWizard({
             </span>
           </div>
           <p className="text-xs text-[#52525b]">
-            Zero mock devices loaded. Configure scope, verify one seed host, scan safely, and triage
-            results.
+            Name your site and subnets, test one switch, scan, then approve what was found.
           </p>
         </div>
 
@@ -499,121 +498,50 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {/* STEP 1: Mode & Privacy Posture */}
-        {step === 1 && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-lg border-2 border-[#0e0e10] bg-white p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#0e0e10]">
-                    Live Empty Workspace
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold text-emerald-700">
-                    Active Default
-                  </span>
-                </div>
-                <p className="text-xs text-[#52525b] leading-relaxed">
-                  Starts completely blank with zero sample campus switches or 3D map data. Real
-                  devices appear only after you approve discovery candidates.
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-2 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <span className="text-xs font-semibold text-[#0e0e10]">
-                    Explore Sample Sandbox
-                  </span>
-                  <p className="text-xs text-[#52525b] leading-relaxed">
-                    Preview Nodeus with an isolated read-only sample campus. Mutations, credential
-                    saves, and real scans are blocked server-side while active.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={onEnterSandbox}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#f4f4f5]"
-                  >
-                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Launch Read-Only Sandbox</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#e8e8ec]">
-              <div className="space-y-1.5">
-                <label htmlFor="site-name-input" className="text-xs font-semibold text-[#0e0e10]">
-                  Site / Workspace Name
-                </label>
-                <input
-                  id="site-name-input"
-                  type="text"
-                  value={siteName}
-                  onChange={(e) => setSiteName(e.target.value)}
-                  disabled={isSandbox || !isAdmin}
-                  placeholder="Primary Site"
-                  className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#0e0e10]">AI Diagnostics</span>
-                  <button
-                    type="button"
-                    onClick={onOpenSettings}
-                    className="text-[11px] text-[#52525b] hover:text-[#0e0e10] underline underline-offset-2"
-                  >
-                    Custom gateway in Settings
-                  </button>
-                </div>
-                <div className="inline-flex w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] p-0.5 text-xs">
-                  {(
-                    [
-                      { id: "disabled", label: "Disabled / Local-Only" },
-                      { id: "local", label: "Local Gateway" },
-                      { id: "remote", label: "Remote Gateway" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={isSandbox || !isAdmin}
-                      onClick={() => setAiMode(opt.id)}
-                      className={`flex-1 rounded py-1.5 px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
-                        aiMode === opt.id
-                          ? "bg-[#0e0e10] text-white"
-                          : "text-[#52525b] hover:text-[#0e0e10]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-[#71717a]">
-                  Zero-cloud posture by default: deterministic ICMP/SSH rules run completely offline.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-[#e8e8ec]">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void persistProfile({ siteName, aiDefaultMode: aiMode }, 2)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
-              >
-                <span>Continue to Scope &amp; Naming</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
+        {needsMfa && (
+          <div className="rounded-lg border border-[#fcbd1c]/60 bg-[#fffbeb] p-5 space-y-3 text-xs text-[#78350f]">
+            <p className="font-semibold">First, turn on two-step login for your account.</p>
+            <p>
+              Nodeus stores switch logins, so setup is locked until your account has an
+              authenticator app or passkey. Come back here afterwards.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 font-medium text-white hover:bg-[#27272a]"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Set up two-step login</span>
+            </button>
           </div>
         )}
 
-        {/* STEP 2: Network Scope & Naming Convention */}
-        {step === 2 && (
+        {/* STEP 1: Network Scope & Naming Convention */}
+        {!needsMfa && step === 1 && (
           <div className="space-y-5">
+            <div className="space-y-1.5">
+              <label htmlFor="site-name-input" className="text-xs font-semibold text-[#0e0e10]">
+                Site name
+              </label>
+              <input
+                id="site-name-input"
+                type="text"
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                disabled={isSandbox || !isAdmin}
+                placeholder="Primary Site"
+                className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[#52525b]">
+              <input
+                type="checkbox"
+                checked={showMap}
+                onChange={(e) => setShowMap(e.target.checked)}
+                disabled={isSandbox || !isAdmin}
+              />
+              <span>Show the Sunway 3D campus map on this workspace</span>
+            </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="cidrs-input" className="text-xs font-semibold text-[#0e0e10]">
@@ -675,12 +603,12 @@ export function OnboardingWizard({
             )}
 
             {/* Hostname pattern helper + live sample tester */}
-            <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-3">
+            <details className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-3">
+              <summary className="cursor-pointer text-xs font-semibold text-[#0e0e10]">
+                Optional: how to read building and floor from hostnames
+              </summary>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-[#0e0e10]">
-                    Hostname Location Inference
-                  </p>
                   <p className="text-[11px] text-[#52525b]">
                     No hardcoded campus names — choose a preset, custom regex, or manual tagging.
                   </p>
@@ -780,23 +708,17 @@ export function OnboardingWizard({
                   )}
                 </div>
               </div>
-            </div>
+            </details>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Back</span>
-              </button>
+            <div className="flex justify-end pt-2 border-t border-[#e8e8ec]">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() =>
                   void persistProfile(
                     {
+                      siteName,
+                      mapPack: showMap ? "sunway_campus" : "none",
                       declaredCidrs: cidrsInput
                         .split(",")
                         .map((s) => s.trim())
@@ -809,7 +731,7 @@ export function OnboardingWizard({
                       hostnamePatternRegex: patternRegex,
                       confirmLargeScope,
                     },
-                    3,
+                    2,
                   )
                 }
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
@@ -821,8 +743,8 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {/* STEP 3: Read-Only Credentials & 1-Host Seed Preflight */}
-        {step === 3 && (
+        {/* STEP 2: Read-Only Credentials & 1-Host Seed Preflight */}
+        {!needsMfa && step === 2 && (
           <div className="space-y-5">
             <div className="rounded-md border border-[#fcbd1c]/60 bg-[#fffbeb] px-4 py-3 text-xs text-[#78350f] flex items-start gap-2.5">
               <Lock className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -911,32 +833,18 @@ export function OnboardingWizard({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                disabled={isSandbox || !isAdmin || busy}
-                onClick={() => void handleSaveCredentials()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Encrypt &amp; Store in Vault</span>
-              </button>
-              <span className="text-[11px] text-[#71717a]">
-                {status?.vaultPersistent
-                  ? "Vault backed by persistent master key."
-                  : "Dev session: ephemeral in-memory vault key active."}
-              </span>
-            </div>
-
             {/* Mandatory 1-Host Seed Preflight */}
             <div className="rounded-lg border border-[#e8e8ec] bg-white p-4 space-y-3">
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold text-[#0e0e10]">
-                  1-Host Seed Preflight (Required before bulk live scan)
+                  Test one switch first
                 </p>
                 <p className="text-[11px] text-[#52525b]">
-                  Validates reachability, allowlisted read-only command, privilege hint, and TOFU
-                  host-key fingerprint against a single seed IP before touching the full subnet.
+                  Saves the login above (encrypted), then checks it on one switch before the scan uses
+                  it on the whole subnet.{" "}
+                  {status?.vaultPersistent
+                    ? ""
+                    : "No NODEUS_MASTER_KEY is set, so saved logins are lost when Nodeus restarts."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -950,24 +858,23 @@ export function OnboardingWizard({
                 <select
                   value={preflightVendor}
                   onChange={(e) =>
-                    setPreflightVendor(
-                      e.target.value as "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx",
-                    )
+                    setPreflightVendor(e.target.value)
                   }
                   className="rounded-md border border-[#e8e8ec] bg-[#fafafa] px-2.5 py-1.5 text-xs"
                 >
                   <option value="cisco_iosxe">Cisco IOS-XE</option>
                   <option value="huawei_vrp">Huawei VRP</option>
                   <option value="aruba_aoscx">Aruba AOS-CX</option>
+                  <option value="dell_os10">Dell OS10</option>
                 </select>
                 <button
                   type="button"
                   disabled={isSandbox || busy}
-                  onClick={() => void handleRunPreflight()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#fafafa] disabled:opacity-50"
+                  onClick={() => void handleSaveAndTest()}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
                 >
                   <Radar className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Test 1 Seed Host</span>
+                  <span>Save &amp; test one switch</span>
                 </button>
               </div>
 
@@ -994,7 +901,7 @@ export function OnboardingWizard({
             <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(1)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1003,7 +910,7 @@ export function OnboardingWizard({
               <button
                 type="button"
                 disabled={liveTransportAttached && !hasPreflightPassed}
-                onClick={() => void persistProfile({}, 4)}
+                onClick={() => void persistProfile({}, 3)}
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
               >
                 <span>Continue to Scan</span>
@@ -1013,8 +920,8 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {/* STEP 4: One-Push Network Scan */}
-        {step === 4 && (
+        {/* STEP 3: One-Push Network Scan */}
+        {!needsMfa && step === 3 && (
           <div className="space-y-5">
             <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1 max-w-xl">
@@ -1134,7 +1041,7 @@ export function OnboardingWizard({
             <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
               <button
                 type="button"
-                onClick={() => setStep(3)}
+                onClick={() => setStep(2)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1142,7 +1049,7 @@ export function OnboardingWizard({
               </button>
               <button
                 type="button"
-                onClick={() => void persistProfile({}, 5)}
+                onClick={() => void persistProfile({}, 4)}
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a]"
               >
                 <span>Open Review &amp; Approve</span>
@@ -1152,8 +1059,8 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {/* STEP 5: Dry-Run Preview & Smart Approval Triage */}
-        {step === 5 && (
+        {/* STEP 4: Dry-Run Preview & Smart Approval Triage */}
+        {!needsMfa && step === 4 && (
           <div className="space-y-4">
             <SmartTriagePanel
               candidates={candidates}
@@ -1173,7 +1080,7 @@ export function OnboardingWizard({
             <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
               <button
                 type="button"
-                onClick={() => setStep(4)}
+                onClick={() => setStep(3)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

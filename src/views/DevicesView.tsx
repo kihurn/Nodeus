@@ -61,8 +61,9 @@ const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
   down: 0,
   degraded: 1,
   unreachable: 2,
-  maintenance: 3,
-  up: 4,
+  unknown: 3,
+  maintenance: 4,
+  up: 5,
 };
 
 export function DevicesView({
@@ -534,6 +535,8 @@ export function DevicesView({
                           <span className="font-mono text-[11px] tabular-nums text-[#21201e]">
                             {d.effectiveStatus === "maintenance"
                               ? "muted"
+                              : d.effectiveStatus === "unknown"
+                              ? "—"
                               : d.ping.latencyMs !== null
                                 ? `${d.ping.latencyMs}ms`
                                 : "timeout"}

@@ -14,7 +14,7 @@ import {
   wrapUntrustedTelemetry,
 } from "../server/scrubber/token-vault.js";
 import { REDACTED_SECRET, stripVendorSecrets } from "../server/scrubber/vendor-secrets.js";
-import { buildReadOnlyCommand } from "../server/ssh-guard.js";
+import { buildReadOnlyCommand, READ_ONLY_ACTION_CATALOG } from "../server/ssh-guard.js";
 
 describe("1. AES-256-GCM Encrypted Credential Vault", () => {
   const keyA = crypto.randomBytes(32).toString("base64");
@@ -389,7 +389,38 @@ describe("6. Hardened OpenAI-Compatible AI Gateway", () => {
   });
 });
 
+describe("6b. AI connection test", () => {
+  it("does not send saved secrets to an address other than the saved gateway", async () => {
+    process.env.AI_BASE_URL = "http://10.0.0.5:8080/v1";
+    process.env.AI_API_KEY = "saved-key-123456";
+    const sent: Array<string | null> = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      sent.push(new Headers(init?.headers).get("authorization"));
+      return Response.json({ data: [] });
+    };
+    try {
+      await testAiConnection({ overrideBaseUrl: "http://10.9.9.9/v1", fetchImpl });
+      await testAiConnection({ fetchImpl });
+    } finally {
+      delete process.env.AI_BASE_URL;
+      delete process.env.AI_API_KEY;
+    }
+    assert.deepEqual(sent, [null, "Bearer saved-key-123456"]);
+  });
+});
+
 describe("7. Strict Read-Only SSH Command Allowlist", () => {
+  it("builds every read-only action for every vendor, running-config included", () => {
+    for (const vendor of ["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "dell_os10"]) {
+      for (const action of READ_ONLY_ACTION_CATALOG) {
+        const params = action.params.some((p) => p.required) ? { iface: "Gi1/0/1" } : {};
+        const res = buildReadOnlyCommand(vendor, action.id, params);
+        assert.ok(res.ok, `${vendor} ${action.id}`);
+        assert.match(res.command, /^(show|display) /);
+      }
+    }
+  });
+
   it("approves valid read-only commands across Cisco IOS-XE, Huawei VRP, and Aruba AOS-CX", () => {
     const cisco = buildReadOnlyCommand("cisco_iosxe", "show_interface_detail", { iface: "Gi1/0/1" });
     assert.equal(cisco.ok, true);

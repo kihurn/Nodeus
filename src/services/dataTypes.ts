@@ -1,18 +1,8 @@
 import type {
-  AiGatewayConfig,
   BuildingCode,
   CampusFloor,
-  CampusLogEntry,
   DeviceRole,
-  DiscoveryCandidate,
-  DriftFinding,
-  NotificationSettings,
-  OverviewSummary,
   ScaleClusterMember,
-  SearchHit,
-  SwitchConfigSnapshot,
-  SwitchDevice,
-  UnreachableTraceResult,
 } from "../types/nodeus";
 
 export interface SimulationState {
@@ -25,11 +15,8 @@ export interface CollectorConnectionInfo {
   collectorReady: boolean;
   seedCidrs: string[];
   seedRouters: string[];
-  sshUser: string;
-  sshPort: number;
   sshKeyConfigured: boolean;
   snmpConfigured: boolean;
-  aiGatewayConfigured: boolean;
 }
 
 export interface NetworkScanResult {
@@ -120,20 +107,4 @@ export interface OnboardingStatusResponse {
   hasSeedPreflightPassed: boolean;
   hasAnyScan: boolean;
   needsOnboarding: boolean;
-}
-
-export interface EmptyStateAdapter {
-  readonly isMockMode: boolean;
-  getAiGateway(): AiGatewayConfig;
-  getNotificationSettings(): NotificationSettings;
-  getSimulationState(): SimulationState;
-  getConfigSnapshots(): Promise<SwitchConfigSnapshot[]>;
-  getDriftFindings(): Promise<DriftFinding[]>;
-  getCampusLogs(): Promise<CampusLogEntry[]>;
-  getOverview(): Promise<OverviewSummary>;
-  getDevices(): Promise<SwitchDevice[]>;
-  getDiscoveryCandidates(): Promise<DiscoveryCandidate[]>;
-  search(query: string): Promise<SearchHit[]>;
-  traceDeviceReachability(deviceId: string): Promise<UnreachableTraceResult>;
-  getScaleClusterMembers(query: ScaleMembersQuery): ScaleMembersResult;
 }

@@ -2,9 +2,7 @@ import { useState, type MouseEvent } from "react";
 import type {
   CampusLatencyPoint,
   CampusLogEntry,
-  DeviceRole,
   DeviceStatus,
-  FleetRoleSummary,
   PingSamplePoint,
   SshInterfaceRow,
 } from "../types/nodeus";
@@ -356,63 +354,6 @@ export function CampusLatencyAreaChart({
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-interface FleetBreakdownBarProps {
-  roles: FleetRoleSummary[];
-  showScale: boolean;
-  onSelectRole?: (role: DeviceRole) => void;
-}
-
-export function FleetBreakdownBar({ roles, showScale, onSelectRole }: FleetBreakdownBarProps) {
-  const total = roles.reduce((sum, r) => sum + (showScale ? r.scaleCount : r.count), 0);
-
-  return (
-    <div className="space-y-2">
-      {roles.map((r, idx) => {
-        const val = showScale ? r.scaleCount : r.count;
-        const pct = total > 0 ? Math.max(val > 0 ? 4 : 0, (val / total) * 100) : 0;
-        const hasFault = r.downCount > 0 || r.degradedCount > 0;
-        const barColor =
-          r.downCount > 0
-            ? "bg-[#dc2626]"
-            : r.degradedCount > 0
-              ? "bg-[#d97706]"
-              : "bg-[#21201e]";
-
-        return (
-          <button
-            key={r.role}
-            type="button"
-            onClick={() => onSelectRole?.(r.role)}
-            className="group w-full text-left flex items-center gap-3 py-0.5 hover:bg-[#e9e9eb] rounded px-1 -mx-1 transition-colors"
-          >
-            <span className="w-28 shrink-0 text-[11px] font-medium text-[#54514b] group-hover:text-[#21201e] truncate">
-              {r.label}
-            </span>
-            <span className="flex-1 h-2 rounded-full bg-[#e9e9eb] overflow-hidden">
-              <span
-                className={`block h-full rounded-full nodeus-bar-slide ${barColor}`}
-                style={{
-                  width: `${pct}%`,
-                  animationDelay: `${idx * 35}ms`,
-                }}
-              />
-            </span>
-            <span className="w-20 shrink-0 flex items-center justify-end gap-1.5 font-mono text-[11px] tabular-nums">
-              <span className="font-semibold text-[#21201e]">{val.toLocaleString()}</span>
-              {hasFault && !showScale && (
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${r.downCount > 0 ? "bg-[#dc2626]" : "bg-[#d97706]"}`}
-                  title={`${r.downCount} down, ${r.degradedCount} degraded`}
-                />
-              )}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }

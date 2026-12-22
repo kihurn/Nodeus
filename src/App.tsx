@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Compass, FlaskConical, RefreshCw } from "lucide-react";
-import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { WorkspaceEmptyState } from "./components/onboarding/WorkspaceEmptyState";
 import type { AuthSecurityStatus } from "./components/SecuritySettingsSection";
 import { Shell } from "./components/Shell";
 import { useSimulatedLiveStream } from "./hooks/useSimulatedLiveStream";
 import { apiFetch, authClient, recordClientAuditEvent } from "./lib/auth-client";
 import type {
-  ApproveDiscoveryOverride,
   CollectorConnectionInfo,
   OnboardingStatusResponse,
   SimulationState,
@@ -15,11 +13,9 @@ import type {
 import {
   buildEmptyLiveOverview,
   fetchLiveAuditLogs,
-  fetchLiveConnectionInfo,
   fetchLiveManagedDevices,
   fetchLiveOnboardingStatus,
   getDefaultNotificationSettings,
-  getEmptyAiGatewayConfig,
   getIdleSimulationState,
   mapAuditLogsToCampusLogs,
 } from "./services/liveDataAdapter";
@@ -28,7 +24,6 @@ import {
   setSandboxModeActive,
 } from "./services/runtimeDataProvider";
 import type {
-  AiGatewayTarget,
   AiIncident,
   BuildingCode,
   CampusFloor,
@@ -48,13 +43,24 @@ import { AuthView } from "./views/AuthView";
 import { CampusMapView } from "./views/CampusMapView";
 import { ConfigBackupsView } from "./views/ConfigBackupsView";
 import { DevicesView } from "./views/DevicesView";
-import { DiscoveryView } from "./views/DiscoveryView";
 import { DriftView } from "./views/DriftView";
 import { LogsView } from "./views/LogsView";
 import { OverviewView } from "./views/OverviewView";
 import { PlaceholderView } from "./views/PlaceholderViews";
-import { ReportsSettingsView } from "./views/ReportsSettingsView";
-import { TopologyView } from "./views/TopologyView";
+
+// Heavy screens load when first opened
+const OnboardingWizard = lazy(() =>
+  import("./components/onboarding/OnboardingWizard").then((m) => ({ default: m.OnboardingWizard })),
+);
+const DiscoveryView = lazy(() =>
+  import("./views/DiscoveryView").then((m) => ({ default: m.DiscoveryView })),
+);
+const ReportsSettingsView = lazy(() =>
+  import("./views/ReportsSettingsView").then((m) => ({ default: m.ReportsSettingsView })),
+);
+const TopologyView = lazy(() =>
+  import("./views/TopologyView").then((m) => ({ default: m.TopologyView })),
+);
 
 type AuthGateState =
   | { mode: "checking" }
@@ -141,41 +147,29 @@ export function App() {
     setDemoServiceRef(null);
     setLiveError(null);
 
-    const canCallBackend =
-      authGate.mode === "authenticated" || authGate.mode === "dev-preview";
-
-    if (!canCallBackend) {
-      // Offline dev preview without backend: honest empty live state (zero fake switches!)
-      setOnboardingStatus(null);
+    const showEmpty = () => {
       setDevices([]);
       setIncidents([]);
       setConfigSnapshots([]);
       setDriftFindings([]);
       setCampusLogs([]);
       setDiscoveryCandidates([]);
-      setConnectionInfo({
-        mode: "live",
-        collectorReady: false,
-        seedCidrs: [],
-        seedRouters: [],
-        sshUser: "nodeus_ro",
-        sshPort: 22,
-        sshKeyConfigured: false,
-        snmpConfigured: false,
-        aiGatewayConfigured: false,
-      });
-      setOverview(buildEmptyLiveOverview([], 0, getEmptyAiGatewayConfig()));
-      setNotificationSettings(getDefaultNotificationSettings());
-      setSimulationState(getIdleSimulationState());
+      setOverview(buildEmptyLiveOverview([]));
+    };
+
+    if (authGate.mode !== "authenticated" && authGate.mode !== "dev-preview") {
+      // UI preview without a backend: empty live state, no sample switches
+      setOnboardingStatus(null);
+      setConnectionInfo(null);
+      showEmpty();
       return;
     }
 
     try {
-      const [status, liveDevices, auditEvents, conn] = await Promise.all([
+      const [status, liveDevices, auditEvents] = await Promise.all([
         fetchLiveOnboardingStatus(apiFetch),
         fetchLiveManagedDevices(apiFetch),
         fetchLiveAuditLogs(apiFetch),
-        fetchLiveConnectionInfo(apiFetch).catch(() => null),
       ]);
 
       setOnboardingStatus(status);
@@ -193,24 +187,17 @@ export function App() {
       setDiscoveryCandidates([]);
       setCampusLogs(mapAuditLogsToCampusLogs(auditEvents));
       setConnectionInfo(
-        conn ?? {
+        {
           mode: "live",
-          collectorReady: false,
+          collectorReady: status.liveTransportAttached,
           seedCidrs: status.profile.declaredCidrs,
           seedRouters: status.profile.seedIps,
-          sshUser: "nodeus_ro",
-          sshPort: 22,
           sshKeyConfigured: status.credentials.sshConfigured,
           snmpConfigured: status.credentials.snmpv3Configured,
-          aiGatewayConfigured: status.profile.aiDefaultMode !== "disabled",
         },
       );
       setOverview(
-        buildEmptyLiveOverview(
-          liveDevices,
-          status.pendingCandidateCount,
-          getEmptyAiGatewayConfig(),
-        ),
+        buildEmptyLiveOverview(liveDevices, status.pendingCandidateCount),
       );
       setNotificationSettings(getDefaultNotificationSettings());
       setSimulationState(getIdleSimulationState());
@@ -220,13 +207,7 @@ export function App() {
       const msg =
         err instanceof Error ? err.message : "Could not load live workspace data from backend.";
       setLiveError(msg);
-      setDevices([]);
-      setIncidents([]);
-      setConfigSnapshots([]);
-      setDriftFindings([]);
-      setCampusLogs([]);
-      setDiscoveryCandidates([]);
-      setOverview(buildEmptyLiveOverview([], 0, getEmptyAiGatewayConfig()));
+      showEmpty();
     }
   }, [authGate.mode, loadDemoWorkspace]);
 
@@ -238,42 +219,18 @@ export function App() {
     }
   }, [isSandbox, loadDemoWorkspace, loadLiveWorkspace]);
 
-  const handleEnterSandbox = useCallback(async () => {
-    setIsSandbox(true);
+  // Switching isSandbox reloads the workspace through the effect below
+  const handleEnterSandbox = useCallback(() => {
     setLiveError(null);
-    await loadDemoWorkspace();
-  }, [loadDemoWorkspace]);
+    setIsSandbox(true);
+  }, []);
 
-  const handleExitSandbox = useCallback(async () => {
-    setIsSandbox(false);
-    setSandboxModeActive(false);
+  const handleExitSandbox = useCallback(() => {
     setActiveTab("discovery");
-    await loadLiveWorkspace();
-  }, [loadLiveWorkspace]);
+    setIsSandbox(false);
+  }, []);
 
-  const refreshState = useCallback(async () => {
-    if (isDemoActive && demoServiceRef) {
-      const [ov, devs, incs, snaps, drifts, logs, candidates] = await Promise.all([
-        demoServiceRef.getOverview(),
-        demoServiceRef.getDevices(),
-        demoServiceRef.getIncidents(),
-        demoServiceRef.getConfigSnapshots(),
-        demoServiceRef.getDriftFindings(),
-        demoServiceRef.getCampusLogs(),
-        demoServiceRef.getDiscoveryCandidates(),
-      ]);
-      setOverview(ov);
-      setDevices(devs);
-      setIncidents(incs);
-      setConfigSnapshots(snaps);
-      setDriftFindings(drifts);
-      setCampusLogs(logs);
-      setDiscoveryCandidates(candidates);
-      setSimulationState(demoServiceRef.getSimulationState());
-      return;
-    }
-    await loadLiveWorkspace();
-  }, [isDemoActive, demoServiceRef, loadLiveWorkspace]);
+  const refreshState = isDemoActive ? loadDemoWorkspace : loadLiveWorkspace;
 
   const refreshOnboardingStatus = useCallback(async () => {
     if (isSandbox) return;
@@ -286,162 +243,40 @@ export function App() {
   }, [isSandbox]);
 
   const handleManualPoll = useCallback(async () => {
-    if (isDemoActive && demoServiceRef) {
-      const ov = await demoServiceRef.triggerIcmpPoll();
-      const [devs, incs, logs] = await Promise.all([
-        demoServiceRef.getDevices(),
-        demoServiceRef.getIncidents(),
-        demoServiceRef.getCampusLogs(),
-      ]);
-      setOverview(ov);
-      setDevices(devs);
-      setIncidents(incs);
-      setCampusLogs(logs);
-      setSecondsToNextPoll(ov.pollIntervalSeconds);
-      return;
-    }
-    await loadLiveWorkspace();
-  }, [isDemoActive, demoServiceRef, loadLiveWorkspace]);
-
-  const handleToggleGlobalSnmp = useCallback(
-    async (enabled: boolean) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.setGlobalSnmpEnabled(enabled);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleToggleDeviceSnmp = useCallback(
-    async (deviceId: string, enabled: boolean) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.setDeviceSnmpEnabled(deviceId, enabled);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleRunDiagnostic = useCallback(
-    async (deviceId: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.runManualDiagnostic(deviceId);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleSetAiGatewayTarget = useCallback(
-    async (target: AiGatewayTarget, endpointUrl?: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.setAiGatewayTarget(target, endpointUrl);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleSetPushAlertsEnabled = useCallback(
-    async (enabled: boolean) => {
-      if (isSandbox || !demoServiceRef) return;
-      const updated = await demoServiceRef.setPushAlertsEnabled(enabled);
-      setNotificationSettings(updated);
-    },
-    [isSandbox, demoServiceRef],
-  );
-
-  const handleSimulateCoreDrop = useCallback(async () => {
-    if (!demoServiceRef) return;
-    await demoServiceRef.simulateCoreDrop();
+    if (isDemoActive) await demoServiceRef?.triggerIcmpPoll();
     await refreshState();
-  }, [demoServiceRef, refreshState]);
+  }, [isDemoActive, demoServiceRef, refreshState]);
 
-  const handleAdvanceSimulationToHard = useCallback(async () => {
-    if (!demoServiceRef) return;
-    await demoServiceRef.advanceSimulationToHard();
-    await refreshState();
-  }, [demoServiceRef, refreshState]);
-
-  const handleResetSimulation = useCallback(async () => {
-    if (!demoServiceRef) return;
-    await demoServiceRef.resetSimulation();
-    await refreshState();
-  }, [demoServiceRef, refreshState]);
-
-  const handleAcknowledgeDevice = useCallback(
-    async (deviceId: string, owner: string, note: string) => {
+  // Sample-data actions: only in server demo mode, never in the read-only sandbox or live
+  const demoAction = useCallback(
+    async (run: (demo: DemoService) => Promise<unknown>) => {
       if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.acknowledgeDevice(deviceId, owner, note);
+      await run(demoServiceRef);
       await refreshState();
     },
     [isSandbox, demoServiceRef, refreshState],
   );
 
-  const handleClearDeviceAck = useCallback(
-    async (deviceId: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.clearDeviceAcknowledgement(deviceId);
+  // The outage simulation also works inside the sandbox
+  const simulate = useCallback(
+    async (run: (demo: DemoService) => Promise<unknown>) => {
+      if (!demoServiceRef) return;
+      await run(demoServiceRef);
       await refreshState();
     },
-    [isSandbox, demoServiceRef, refreshState],
+    [demoServiceRef, refreshState],
   );
-
-  const handleAcknowledgeIncident = useCallback(
-    async (incidentId: string, owner: string, note: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.acknowledgeIncident(incidentId, owner, note);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
+  const handleAdvanceSimulationToHard = useCallback(
+    () => simulate((demo) => demo.advanceSimulationToHard()),
+    [simulate],
   );
-
-  const handleClearIncidentAck = useCallback(
-    async (incidentId: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.clearIncidentAcknowledgement(incidentId);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleToggleDeviceMaintenance = useCallback(
-    async (
-      deviceId: string,
-      enabled: boolean,
-      durationLabel?: string,
-      reason?: string,
-    ) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.setDeviceMaintenance(deviceId, enabled, durationLabel, reason);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleApproveDiscovery = useCallback(
-    async (id: string, override?: ApproveDiscoveryOverride) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.approveDiscoveryCandidate(id, override);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleDismissDiscovery = useCallback(
-    async (id: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.dismissDiscoveryCandidate(id);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
-
-  const handleRestoreDiscovery = useCallback(
-    async (id: string) => {
-      if (isSandbox || !demoServiceRef) return;
-      await demoServiceRef.restoreDiscoveryCandidate(id);
-      await refreshState();
-    },
-    [isSandbox, demoServiceRef, refreshState],
-  );
+  const handleRunDiagnostic = (id: string) => demoAction((demo) => demo.runManualDiagnostic(id));
+  const handleToggleDeviceSnmp = (id: string, enabled: boolean) =>
+    demoAction((demo) => demo.setDeviceSnmpEnabled(id, enabled));
+  const handleAcknowledgeIncident = (id: string, owner: string, note: string) =>
+    demoAction((demo) => demo.acknowledgeIncident(id, owner, note));
+  const handleClearIncidentAck = (id: string) =>
+    demoAction((demo) => demo.clearIncidentAcknowledgement(id));
 
   const handleRunNetworkScan = useCallback(
     async (subnets: string[]) => {
@@ -457,44 +292,20 @@ export function App() {
 
   const checkAuthState = useCallback(async () => {
     try {
-      const setupRes = await apiFetch("/api/setup/status");
-      if (!setupRes.ok) {
-        if (import.meta.env.DEV) {
-          setAuthGate({ mode: "offline-dev" });
-        } else {
-          setAuthGate({ mode: "unavailable-prod" });
-        }
-        return;
-      }
-
-      const setupData = (await setupRes.json()) as { needsBootstrap?: boolean };
-      if (setupData.needsBootstrap) {
-        setAuthGate({ mode: "bootstrap" });
-        return;
-      }
-
       const statusRes = await apiFetch("/api/security/status");
-      if (statusRes.status === 401) {
-        setAuthGate({ mode: "unauthenticated" });
+      if (statusRes.ok) {
+        const status = (await statusRes.json()) as AuthSecurityStatus;
+        setAuthGate({ mode: "authenticated", status });
         return;
       }
-      if (!statusRes.ok) {
-        if (import.meta.env.DEV) {
-          setAuthGate({ mode: "offline-dev" });
-        } else {
-          setAuthGate({ mode: "unavailable-prod" });
-        }
-        return;
-      }
+      if (statusRes.status !== 401) throw new Error(`HTTP ${statusRes.status}`);
 
-      const status = (await statusRes.json()) as AuthSecurityStatus;
-      setAuthGate({ mode: "authenticated", status });
+      const setupRes = await apiFetch("/api/setup/status");
+      if (!setupRes.ok) throw new Error(`HTTP ${setupRes.status}`);
+      const { needsBootstrap } = (await setupRes.json()) as { needsBootstrap?: boolean };
+      setAuthGate({ mode: needsBootstrap ? "bootstrap" : "unauthenticated" });
     } catch {
-      if (import.meta.env.DEV) {
-        setAuthGate({ mode: "offline-dev" });
-      } else {
-        setAuthGate({ mode: "unavailable-prod" });
-      }
+      setAuthGate({ mode: import.meta.env.DEV ? "offline-dev" : "unavailable-prod" });
     }
   }, []);
 
@@ -700,6 +511,7 @@ export function App() {
       pendingDiscoveryCount={displayOverview.pendingDiscoveryCount}
       driftCount={driftFindings.length}
       isMockMode={isDemoActive}
+      polling={isDemoActive || Boolean(onboardingStatus?.liveTransportAttached)}
       pollIntervalSeconds={displayOverview.pollIntervalSeconds}
       secondsToNextPoll={secondsToNextPoll}
       sshRoutineIntervalLabel={displayOverview.sshRoutineIntervalLabel}
@@ -717,7 +529,7 @@ export function App() {
       authOfflineBanner={authGate.mode === "offline-dev"}
       siteName={onboardingStatus?.profile.siteName ?? "Primary Site"}
       isSandbox={isSandbox}
-      onExitSandbox={() => void handleExitSandbox()}
+      onExitSandbox={handleExitSandbox}
     >
       {liveError && !isSandbox && (
         <div
@@ -741,43 +553,14 @@ export function App() {
         </div>
       )}
 
+      <Suspense fallback={<p className="text-xs text-[#71717a]">Loading...</p>}>
       {activeTab === "overview" &&
         (isLiveBlank ? (
-          <div className="space-y-6">
-            <section className="rounded-lg border border-[#e8e8ec] bg-white p-8 space-y-5">
-              <div className="max-w-xl space-y-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
-                  Live Workspace &middot; Blank Start
-                </span>
-                <h2 className="text-xl font-semibold tracking-tight text-[#0e0e10]">
-                  Welcome to {onboardingStatus?.profile.siteName ?? "Nodeus"}
-                </h2>
-                <p className="text-xs text-[#52525b] leading-relaxed">
-                  Zero devices are registered yet. No sample switches or fake alerts are loaded in
-                  live mode. Start the guided onboarding wizard to declare your private subnets,
-                  verify one seed host over read-only SSH, and review discovered devices.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("discovery")}
-                  className="inline-flex items-center gap-2 rounded-md bg-[#0e0e10] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#27272a] transition-colors whitespace-nowrap"
-                >
-                  <Compass className="h-4 w-4" aria-hidden="true" />
-                  <span>Launch First Scan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleEnterSandbox()}
-                  className="inline-flex items-center gap-2 rounded-md border border-[#e8e8ec] bg-white px-4 py-2.5 text-xs font-medium text-[#0e0e10] hover:bg-[#fafafa] transition-colors whitespace-nowrap"
-                >
-                  <FlaskConical className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
-                  <span>Explore Sample Sandbox</span>
-                </button>
-              </div>
-            </section>
-          </div>
+          <WorkspaceEmptyState
+            kind="overview"
+            onPrimaryAction={() => setActiveTab("discovery")}
+            onSecondaryAction={handleEnterSandbox}
+          />
         ) : (
           <OverviewView
             overview={displayOverview}
@@ -798,7 +581,6 @@ export function App() {
       {activeTab === "campus-map" && (
         <CampusMapView
           allowSunwayMap={allowSunwayMap}
-          isSandbox={isSandbox}
           onOpenTopology={() => setActiveTab("topology")}
         />
       )}
@@ -808,7 +590,7 @@ export function App() {
           <WorkspaceEmptyState
             kind="devices"
             onPrimaryAction={() => setActiveTab("discovery")}
-            onSecondaryAction={() => void handleEnterSandbox()}
+            onSecondaryAction={handleEnterSandbox}
           />
         ) : (
           <DevicesView
@@ -822,9 +604,11 @@ export function App() {
             onClearContext={clearContext}
             onRunDiagnostic={handleRunDiagnostic}
             onToggleDeviceSnmp={handleToggleDeviceSnmp}
-            onAcknowledgeDevice={handleAcknowledgeDevice}
-            onClearDeviceAck={handleClearDeviceAck}
-            onToggleDeviceMaintenance={handleToggleDeviceMaintenance}
+            onAcknowledgeDevice={(id, owner, note) => demoAction((demo) => demo.acknowledgeDevice(id, owner, note))}
+            onClearDeviceAck={(id) => demoAction((demo) => demo.clearDeviceAcknowledgement(id))}
+            onToggleDeviceMaintenance={(id, on, duration, reason) =>
+              demoAction((demo) => demo.setDeviceMaintenance(id, on, duration, reason))
+            }
           />
         ))}
 
@@ -834,9 +618,9 @@ export function App() {
             candidates={discoveryCandidates}
             devices={devices}
             connectionInfo={connectionInfo}
-            onApprove={handleApproveDiscovery}
-            onDismiss={handleDismissDiscovery}
-            onRestore={handleRestoreDiscovery}
+            onApprove={(id, override) => demoAction((demo) => demo.approveDiscoveryCandidate(id, override))}
+            onDismiss={(id) => demoAction((demo) => demo.dismissDiscoveryCandidate(id))}
+            onRestore={(id) => demoAction((demo) => demo.restoreDiscoveryCandidate(id))}
             onRunNetworkScan={handleRunNetworkScan}
             onNavigateDevices={() => {
               clearContext();
@@ -848,7 +632,8 @@ export function App() {
             status={onboardingStatus}
             isSandbox={isSandbox}
             isAdmin={isAdmin}
-            onEnterSandbox={() => void handleEnterSandbox()}
+            needsMfa={Boolean(securityStatus?.mfaRequired && !securityStatus.mfaEnrolled)}
+            onEnterSandbox={handleEnterSandbox}
             onOpenSettings={() => setActiveTab("reports")}
             onRefreshStatus={refreshOnboardingStatus}
             onManagedChanged={loadLiveWorkspace}
@@ -863,14 +648,14 @@ export function App() {
           notificationSettings={notificationSettings}
           simulationState={simulationState}
           connectionInfo={connectionInfo}
-          onToggleGlobalSnmp={handleToggleGlobalSnmp}
+          onToggleGlobalSnmp={(on) => demoAction((demo) => demo.setGlobalSnmpEnabled(on))}
           onToggleDeviceSnmp={handleToggleDeviceSnmp}
           onSelectDevice={handleSelectDevice}
-          onSetAiGatewayTarget={handleSetAiGatewayTarget}
-          onSetPushAlertsEnabled={handleSetPushAlertsEnabled}
-          onSimulateCoreDrop={handleSimulateCoreDrop}
+          onSetAiGatewayTarget={(target, url) => demoAction((demo) => demo.setAiGatewayTarget(target, url))}
+          onSetPushAlertsEnabled={(on) => demoAction((demo) => demo.setPushAlertsEnabled(on))}
+          onSimulateCoreDrop={() => simulate((demo) => demo.simulateCoreDrop())}
           onAdvanceSimulationToHard={handleAdvanceSimulationToHard}
-          onResetSimulation={handleResetSimulation}
+          onResetSimulation={() => simulate((demo) => demo.resetSimulation())}
           onNavigateDiscovery={() => setActiveTab("discovery")}
           securityStatus={isDevPreview ? null : securityStatus}
           isDevPreview={isDevPreview}
@@ -907,7 +692,7 @@ export function App() {
           <WorkspaceEmptyState
             kind="topology"
             onPrimaryAction={() => setActiveTab("discovery")}
-            onSecondaryAction={() => void handleEnterSandbox()}
+            onSecondaryAction={handleEnterSandbox}
           />
         ) : (
           <TopologyView
@@ -924,7 +709,7 @@ export function App() {
           <WorkspaceEmptyState
             kind="drift"
             onPrimaryAction={() => setActiveTab("discovery")}
-            onSecondaryAction={() => void handleEnterSandbox()}
+            onSecondaryAction={handleEnterSandbox}
           />
         ) : (
           <DriftView findings={driftFindings} onSelectDevice={handleSelectDevice} />
@@ -935,7 +720,7 @@ export function App() {
           <WorkspaceEmptyState
             kind="config-backups"
             onPrimaryAction={() => setActiveTab("discovery")}
-            onSecondaryAction={() => void handleEnterSandbox()}
+            onSecondaryAction={handleEnterSandbox}
           />
         ) : (
           <ConfigBackupsView snapshots={configSnapshots} onSelectDevice={handleSelectDevice} />
@@ -944,7 +729,7 @@ export function App() {
       {activeTab === "logs" && (
         <LogsView logs={campusLogs} onSelectDevice={handleSelectDevice} />
       )}
+      </Suspense>
     </Shell>
   );
 }
-export default App;

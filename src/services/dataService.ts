@@ -24,7 +24,6 @@ import type {
   AiIncident,
   BuildingCode,
   BuildingHealthSummary,
-  CampusFloor,
   CampusLogEntry,
   CollectorComponent,
   DeviceRole,
@@ -50,62 +49,14 @@ import {
   ROLE_PLURAL_LABELS,
 } from "../utils/hostnameParser";
 
-export interface SimulationState {
-  active: boolean;
-  stage: "idle" | "soft" | "hard";
-}
-
-export interface CollectorConnectionInfo {
-  mode: "demo" | "live";
-  collectorReady: boolean;
-  seedCidrs: string[];
-  seedRouters: string[];
-  sshUser: string;
-  sshPort: number;
-  sshKeyConfigured: boolean;
-  snmpConfigured: boolean;
-  aiGatewayConfigured: boolean;
-}
-
-export interface NetworkScanResult {
-  startedAt: string;
-  completedAt: string;
-  mode: "demo" | "live";
-  subnetsScanned: string[];
-  hostsProbed: number;
-  lldpNeighborsFound: number;
-  sshReadOnlyVerified: number;
-  newCandidatesCount: number;
-  newCandidateIds: string[];
-  stages: Array<{ label: string; detail: string; durationMs: number }>;
-}
-
-export interface ApproveDiscoveryOverride {
-  buildingCode: BuildingCode;
-  floor: CampusFloor;
-  room: string;
-  role: DeviceRole;
-  uplinkParentId?: string;
-}
-
-export interface ScaleMembersQuery {
-  buildingCode?: BuildingCode;
-  role?: DeviceRole;
-  floor?: CampusFloor;
-  query?: string;
-  page?: number;
-  pageSize?: number;
-}
-
-export interface ScaleMembersResult {
-  items: ScaleClusterMember[];
-  total: number;
-  page: number;
-  pageSize: number;
-  upCount: number;
-  degradedCount: number;
-  downCount: number;
-}
+import type {
+  ApproveDiscoveryOverride,
+  CollectorConnectionInfo,
+  NetworkScanResult,
+  ScaleMembersQuery,
+  ScaleMembersResult,
+  SimulationState,
+} from "./dataTypes";
 
 const CORE_DROP_DEVICE_ID = "nb-level_lg-mdf_01";
 
@@ -340,57 +291,7 @@ function buildSyntheticFleet(): ScaleClusterMember[] {
 
 const SYNTHETIC_FLEET = buildSyntheticFleet();
 
-export interface DataService {
-  readonly isMockMode: boolean;
-  isGlobalSnmpEnabled(): boolean;
-  getAiGateway(): AiGatewayConfig;
-  setAiGatewayTarget(target: AiGatewayTarget, endpointUrl?: string): Promise<AiGatewayConfig>;
-  getNotificationSettings(): NotificationSettings;
-  setPushAlertsEnabled(enabled: boolean): Promise<NotificationSettings>;
-  getSimulationState(): SimulationState;
-  simulateCoreDrop(): Promise<OverviewSummary>;
-  advanceSimulationToHard(): Promise<OverviewSummary>;
-  resetSimulation(): Promise<OverviewSummary>;
-  acknowledgeDevice(deviceId: string, owner: string, note: string): Promise<SwitchDevice | null>;
-  clearDeviceAcknowledgement(deviceId: string): Promise<SwitchDevice | null>;
-  acknowledgeIncident(incidentId: string, owner: string, note: string): Promise<AiIncident | null>;
-  clearIncidentAcknowledgement(incidentId: string): Promise<AiIncident | null>;
-  setDeviceMaintenance(
-    deviceId: string,
-    enabled: boolean,
-    durationLabel?: string,
-    reason?: string,
-  ): Promise<SwitchDevice | null>;
-  getOverview(): Promise<OverviewSummary>;
-  getDevices(): Promise<SwitchDevice[]>;
-  getDeviceById(id: string): Promise<SwitchDevice | null>;
-  getIncidents(): Promise<AiIncident[]>;
-  getConfigSnapshots(): Promise<SwitchConfigSnapshot[]>;
-  getDriftFindings(): Promise<DriftFinding[]>;
-  getCampusLogs(): Promise<CampusLogEntry[]>;
-  getDiscoveryCandidates(): Promise<DiscoveryCandidate[]>;
-  approveDiscoveryCandidate(
-    id: string,
-    override?: ApproveDiscoveryOverride,
-  ): Promise<{ device: SwitchDevice; candidate: DiscoveryCandidate } | null>;
-  dismissDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null>;
-  restoreDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null>;
-  simulateNewDiscovery(): Promise<DiscoveryCandidate>;
-  getConnectionInfo(): Promise<CollectorConnectionInfo>;
-  runNetworkScan(subnets?: string[]): Promise<NetworkScanResult>;
-  getScaleClusterMembers(query?: ScaleMembersQuery): ScaleMembersResult;
-  traceDeviceReachability(deviceId: string): Promise<UnreachableTraceResult | null>;
-  getCollectorStatus(): Promise<CollectorComponent[]>;
-  getStateChanges(): Promise<StateChangeEvent[]>;
-  search(query: string): Promise<SearchHit[]>;
-  setGlobalSnmpEnabled(enabled: boolean): Promise<SwitchDevice[]>;
-  setDeviceSnmpEnabled(deviceId: string, enabled: boolean): Promise<SwitchDevice | null>;
-  runManualDiagnostic(deviceId: string): Promise<SwitchDevice | null>;
-  triggerIcmpPoll(): Promise<OverviewSummary>;
-}
-
-class MockDataService implements DataService {
-  readonly isMockMode: boolean = true;
+class MockDataService {
   private globalSnmpEnabled = false;
   private aiGateway: AiGatewayConfig = { ...DEFAULT_AI_GATEWAY };
   private pushAlertsEnabled = false;
@@ -1425,24 +1326,13 @@ class MockDataService implements DataService {
   }
 
   async getConnectionInfo(): Promise<CollectorConnectionInfo> {
-    try {
-      const res = await fetch("/api/nodeus/status");
-      if (res.ok) {
-        return (await res.json()) as CollectorConnectionInfo;
-      }
-    } catch {
-      // Fallback to local defaults when API is unreachable
-    }
     return {
       mode: "demo",
       collectorReady: false,
       seedCidrs: ["10.10.0.0/21", "10.20.0.0/16"],
       seedRouters: ["10.10.0.254", "10.10.0.253"],
-      sshUser: "nodeus_ro",
-      sshPort: 22,
       sshKeyConfigured: false,
       snmpConfigured: false,
-      aiGatewayConfigured: false,
     };
   }
 
@@ -1476,48 +1366,4 @@ class MockDataService implements DataService {
   }
 }
 
-/**
- * Live backend adapter — automatically active when VITE_NODEUS_MODE=live.
- * Delegates discovery scans & collector status directly to server-side
- * /api/nodeus/* routes so SSH credentials stay exclusively on the server.
- */
-class LiveApiDataService extends MockDataService {
-  override readonly isMockMode = false;
-
-  override async runNetworkScan(subnets?: string[]): Promise<NetworkScanResult> {
-    const startedAt = new Date().toISOString();
-    const res = await fetch("/api/nodeus/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subnets: subnets ?? [] }),
-    });
-    if (!res.ok) {
-      const payload = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(payload.error || `Live scan failed (HTTP ${res.status})`);
-    }
-    const data = (await res.json()) as {
-      subnets?: string[];
-      discovered?: DiscoveryCandidate[];
-      message?: string;
-    };
-    return {
-      startedAt,
-      completedAt: new Date().toISOString(),
-      mode: "live",
-      subnetsScanned: data.subnets ?? subnets ?? [],
-      hostsProbed: 0,
-      lldpNeighborsFound: data.discovered?.length ?? 0,
-      sshReadOnlyVerified: data.discovered?.length ?? 0,
-      newCandidatesCount: data.discovered?.length ?? 0,
-      newCandidateIds: (data.discovered ?? []).map((d) => d.id),
-      stages: [
-        { label: "Server Collector", detail: data.message ?? "Live scan queued", durationMs: 0 },
-      ],
-    };
-  }
-}
-
-const USE_LIVE_MODE = import.meta.env.VITE_NODEUS_MODE === "live";
-export const dataService: DataService = USE_LIVE_MODE
-  ? new LiveApiDataService()
-  : new MockDataService();
+export const dataService = new MockDataService();

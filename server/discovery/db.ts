@@ -200,7 +200,7 @@ export function initDiscoverySchema(): void {
       role TEXT NOT NULL DEFAULT 'access',
       building TEXT,
       floor TEXT,
-      status TEXT NOT NULL DEFAULT 'up',
+      status TEXT NOT NULL DEFAULT 'unknown',
       parent_device_id TEXT,
       approved_batch_id TEXT,
       manual_notes TEXT,
@@ -405,7 +405,7 @@ export function getSiteProfile(): SiteProfile {
     hostnamePatternRegex: String(row.hostname_pattern_regex ?? ""),
     approvalPolicy:
       row.approval_policy === "manual_all" ? "manual_all" : "auto_high_confidence",
-    onboardingStep: Math.max(1, Math.min(5, Number(row.onboarding_step) || 1)),
+    onboardingStep: Math.max(1, Math.min(4, Number(row.onboarding_step) || 1)),
     declaredCidrs: safeParseArray(String(row.declared_cidrs_json ?? "[]")),
     seedIps: safeParseArray(String(row.seed_ips_json ?? "[]")),
     seedPreflightPassedAt: row.seed_preflight_passed_at
@@ -450,7 +450,7 @@ export function updateSiteProfile(
     approvalPolicy: patch.approvalPolicy ?? current.approvalPolicy,
     onboardingStep:
       patch.onboardingStep !== undefined
-        ? Math.max(1, Math.min(5, Math.floor(patch.onboardingStep)))
+        ? Math.max(1, Math.min(4, Math.floor(patch.onboardingStep)))
         : current.onboardingStep,
     declaredCidrs: patch.declaredCidrs ?? current.declaredCidrs,
     seedIps: patch.seedIps ?? current.seedIps,

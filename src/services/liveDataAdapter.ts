@@ -5,6 +5,7 @@ import type {
   CampusLogEntry,
   DeviceRole,
   DriftFinding,
+  EffectiveDeviceStatus,
   NotificationSettings,
   OverviewSummary,
   SearchHit,
@@ -13,7 +14,6 @@ import type {
   UnreachableTraceResult,
 } from "../types/nodeus";
 import type {
-  CollectorConnectionInfo,
   ManagedAuditLogItem,
   OnboardingStatusResponse,
   ScaleMembersQuery,
@@ -72,9 +72,11 @@ function normalizeFloor(raw: string | null): CampusFloor {
 }
 
 function mapManagedRowToSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
-  const isUp = row.status !== "down" && row.status !== "degraded";
-  const status: "up" | "degraded" | "down" =
-    row.status === "down" ? "down" : row.status === "degraded" ? "degraded" : "up";
+  // Never show "up" for a device nobody has checked
+  const effective: EffectiveDeviceStatus =
+    row.status === "up" || row.status === "down" || row.status === "degraded"
+      ? row.status
+      : "unknown";
   return {
     id: row.id,
     hostname: row.hostname,
@@ -87,7 +89,7 @@ function mapManagedRowToSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
     stateType: "hard",
     retryCount: "0/3",
     isFlapping: false,
-    effectiveStatus: status,
+    effectiveStatus: effective,
     location: {
       building: row.building || "Unassigned Site",
       buildingCode: normalizeBuildingCode(row.building),
@@ -99,10 +101,10 @@ function mapManagedRowToSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
       snmpEnabled: false,
     },
     ping: {
-      status,
+      status: effective === "unknown" ? "degraded" : effective,
       intervalSeconds: 30,
       latencyMs: null,
-      packetLossPct: isUp ? 0 : 100,
+      packetLossPct: effective === "down" ? 100 : 0,
       history24: [],
       lastPolledAt: row.updated_at,
     },
@@ -218,16 +220,6 @@ export async function fetchLiveAuditLogs(
   }
   const data = (await res.json()) as { events?: ManagedAuditLogItem[] };
   return Array.isArray(data.events) ? data.events : [];
-}
-
-export async function fetchLiveConnectionInfo(
-  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
-): Promise<CollectorConnectionInfo> {
-  const res = await fetchFn("/api/nodeus/status");
-  if (!res.ok) {
-    throw new Error(`Collector status unavailable (HTTP ${res.status})`);
-  }
-  return (await res.json()) as CollectorConnectionInfo;
 }
 
 export function mapAuditLogsToCampusLogs(events: ManagedAuditLogItem[]): CampusLogEntry[] {

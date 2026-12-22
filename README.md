@@ -49,6 +49,20 @@ Stop: `sh lab/down.sh`, `sh engines/netdisco/dc.sh down`, `(cd engines/librenms 
 
 **Keep WSL running.** WSL stops an idle distro, and the lab loses its links when it comes back. Keep a terminal open on `ideabase-lab` (or run `wsl -d ideabase-lab -- sleep infinity`). After a restart, run `sh start.sh` again.
 
+## Nodeus app
+
+React UI in `src/`, Node server in `server.ts` and `server/`, Docker wrapper in `cli/`. Needs Node 22.9 or newer.
+
+```sh
+npm ci
+npm run dev        # http://localhost:3000, blank until setup
+npm test
+```
+
+Set `NODEUS_DATA_MODE=demo` in `.env` to start with sample data. The first page creates the admin account; Discovery then walks through subnets, a read-only login, a scan and approval. **There is no live collector yet**: `server/worker/probe-server.ts` is where ping and SSH go. Until then a scan reports that nothing is attached, and devices show "Not checked".
+
+For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`). The Python dashboard in `dashboard/` is separate and is the one that reads LibreNMS and NetBox.
+
 ## Notes
 
 - Stock net-snmp has no BRIDGE-MIB for Linux bridges; `lab/node/bridge_mib.py` serves the MAC table (dot1d/dot1q FDB, base ports, PVID) so Netdisco and LibreNMS can read it.

@@ -326,6 +326,11 @@ export async function preflightSeedHost(input: {
     vendorHint: input.vendorHint,
   });
 
+  if (verify.verified && !verify.hostKeyFingerprintSha256) {
+    verify.verified = false;
+    verify.error = "The switch returned no SSH host key, so its identity cannot be checked.";
+  }
+
   if (!verify.verified) {
     const diagnostic: ZeroResultDiagnosticCode = verify.authRejected
       ? "ssh_auth_rejected"
@@ -362,15 +367,11 @@ export async function preflightSeedHost(input: {
     };
   }
 
-  const fingerprint =
-    verify.hostKeyFingerprintSha256 ||
-    `SHA256:${crypto.createHash("sha256").update(input.seedIp).digest("base64")}`;
-
   const tofuRes = verifyOrPinSshHostKey({
     hostIp: input.seedIp,
     hostname: verify.hostname ?? null,
     keyType: verify.hostKeyType ?? "ssh-ed25519",
-    fingerprintSha256: fingerprint,
+    fingerprintSha256: verify.hostKeyFingerprintSha256!,
     actor: input.actor,
   });
 
@@ -688,7 +689,12 @@ export async function executeDiscoveryScan(input: {
   if (isJobHalted(jobId)) {
     return { job: getScanJob(jobId)!, candidates: [], progress, diagnostics };
   }
-  const neighbors = await input.transport.crawlNeighbors(input.seedIps, aliveIps);
+  // Several switches report the same neighbor: log in to each address once
+  const neighbors = [
+    ...new Map(
+      (await input.transport.crawlNeighbors(input.seedIps, aliveIps)).map((n) => [n.mgmtIp, n]),
+    ).values(),
+  ];
   progress.lldpNeighborsFound = neighbors.length;
   progress.stages[1].status = "done";
   progress.stages[1].detail = `Identified ${neighbors.length} LLDP/CDP neighbor entries`;
@@ -758,6 +764,11 @@ export async function executeDiscoveryScan(input: {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
     );
 
+    // A rescan replaces the pending entry for an address instead of queueing it twice
+    const dropStaleStmt = db.prepare(
+      `DELETE FROM discovery_candidates WHERE mgmt_ip = ? AND triage_status = 'pending'`,
+    );
+
     const ts = new Date().toISOString();
     for (const entry of verifiedEntries) {
       const hostname = (entry.ssh.hostname ?? entry.neighbor.hostname).trim();
@@ -768,7 +779,9 @@ export async function executeDiscoveryScan(input: {
         profile.hostnamePatternRegex,
         sysLocation,
       );
-      const effectiveSshVerified = Boolean(entry.ssh.verified && !entry.tofuBlocked);
+      const effectiveSshVerified = Boolean(
+        entry.ssh.verified && entry.ssh.hostKeyFingerprintSha256 && !entry.tofuBlocked,
+      );
       const evalRes = evaluateDiscoveryConfidence({
         hostname,
         mgmtIp: entry.neighbor.mgmtIp,
@@ -783,6 +796,7 @@ export async function executeDiscoveryScan(input: {
         ignoreRules,
       });
 
+      dropStaleStmt.run(entry.neighbor.mgmtIp);
       const id = crypto.randomUUID();
       const triageStatus = evalRes.ignored ? "dismissed" : "pending";
       insertStmt.run(

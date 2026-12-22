@@ -31,6 +31,7 @@ interface ShellProps {
   pendingDiscoveryCount?: number;
   driftCount?: number;
   isMockMode: boolean;
+  polling: boolean;
   pollIntervalSeconds: number;
   secondsToNextPoll: number;
   sshRoutineIntervalLabel: string;
@@ -110,6 +111,7 @@ export function Shell({
   pendingDiscoveryCount = 0,
   driftCount = 0,
   isMockMode,
+  polling,
   pollIntervalSeconds,
   secondsToNextPoll,
   sshRoutineIntervalLabel,
@@ -458,15 +460,15 @@ export function Shell({
               <button
                 type="button"
                 onClick={onManualPoll}
-                title={`Run ICMP poll now (${secondsToNextPoll}s)`}
+                title={polling ? `Run ICMP poll now (${secondsToNextPoll}s)` : "No collector is attached. Click to reload."}
                 className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
               >
                 <span
-                  className="nodeus-status-up h-1.5 w-1.5 rounded-full bg-[#059669] shrink-0"
+                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "nodeus-status-up bg-[#059669]" : "bg-[#6e6a62]"}`}
                   aria-hidden="true"
                 />
                 <span className="font-mono text-[11px] tabular-nums">
-                  ICMP {pollIntervalSeconds}s
+                  {polling ? `ICMP ${pollIntervalSeconds}s` : "Polling off"}
                 </span>
                 <RefreshCw className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
                 <span
@@ -488,7 +490,7 @@ export function Shell({
               >
                 <Terminal className="h-3 w-3 text-[#6e6a62] shrink-0" aria-hidden="true" />
                 <span className="font-mono text-[11px] tabular-nums">
-                  SSH {sshRoutineIntervalLabel}
+                  {polling ? `SSH ${sshRoutineIntervalLabel}` : "SSH off"}
                 </span>
               </button>
             </div>

@@ -16,13 +16,11 @@ interface MapLoadFailure {
 
 export interface CampusMapViewProps {
   allowSunwayMap?: boolean;
-  isSandbox?: boolean;
   onOpenTopology?: () => void;
 }
 
 export function CampusMapView({
   allowSunwayMap = false,
-  isSandbox = false,
   onOpenTopology,
 }: CampusMapViewProps) {
   const [mode, setMode] = useState<MapViewerMode>("campus");
@@ -31,8 +29,7 @@ export function CampusMapView({
   const frameReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const baseUrl = VIEWER_URLS[mode];
-  const activeUrl = isSandbox ? `${baseUrl}?sandbox=1` : baseUrl;
+  const activeUrl = VIEWER_URLS[mode];
 
   useEffect(() => {
     if (!allowSunwayMap) return;

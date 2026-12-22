@@ -5,7 +5,6 @@ import {
   Radar,
   RotateCcw,
   ShieldCheck,
-  Terminal,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -185,7 +184,7 @@ export function DiscoveryView({
               </span>
             </div>
             <p className="text-xs text-[#54514b]">
-              One-click sweep using ICMP, LLDP/CDP neighbors, and read-only SSH ({connectionInfo?.sshUser ?? "nodeus_ro"}:{connectionInfo?.sshPort ?? 22}) — new devices queue below for approval.
+              One-click sweep using ICMP, LLDP/CDP neighbors, and read-only SSH — new devices queue below for approval.
             </p>
           </div>
 
@@ -255,15 +254,7 @@ export function DiscoveryView({
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6e6a62] font-mono pt-1 border-t border-[#d7d7db]/70">
-          <span className="inline-flex items-center gap-1.5">
-            <Terminal className="h-3 w-3" aria-hidden="true" />
-            Read-only account via <code className="text-[#21201e]">NODEUS_SSH_KEY_PATH</code>
-          </span>
-          <span>·</span>
-          <span>
-            Switch to live gear via <code className="text-[#21201e]">NODEUS_DATA_MODE=live</code> in{" "}
-            <code className="text-[#21201e]">.env</code>
-          </span>
+          <span>Sample data. Nothing here touches a real network.</span>
         </div>
       </section>
 

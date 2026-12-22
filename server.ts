@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express, { type NextFunction, type Request, type Response } from "express";
 import {
@@ -23,7 +22,6 @@ import {
 } from "./server/auth.js";
 import { isVaultPersistent } from "./server/crypto-vault.js";
 import { db } from "./server/db.js";
-import { getServerDataMode, getSiteProfile } from "./server/discovery/db.js";
 import { registerDiscoveryRoutes } from "./server/discovery/routes.js";
 import { WorkerProxyScanTransport } from "./server/worker/worker-transport.js";
 import { createRateLimiter, noStoreApiHeaders } from "./server/hardening.js";
@@ -39,14 +37,10 @@ import {
   roleRequiresMfa,
   type NodeusRole,
 } from "./src/shared/auth-roles.js";
-import { Cache } from "./src/cache.js";
-import { trace } from "./src/model.js";
-import { moveDevice } from "./src/netboxWrite.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST_CLIENT = path.join(__dirname, "dist", "client");
+const DIST_CLIENT = path.resolve("dist/client");
 const CAMPUS_DIR = path.resolve(
-  process.env.NODEUS_CAMPUS_DIR || path.join(__dirname, "dashboard", "campus-map"),
+  process.env.NODEUS_CAMPUS_DIR || "dashboard/campus-map",
 );
 const CAMPUS_PARTS = new Set(["campus", "3d"]);
 const CAMPUS_TYPES: Record<string, string> = {
@@ -54,19 +48,8 @@ const CAMPUS_TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
 };
 const PORT = Number(process.env.PORT) || 3000;
-const SUMMARY_KEYS = [
-  "devices",
-  "aps",
-  "locations",
-  "nodes",
-  "links",
-  "drift",
-  "alerts",
-  "rules",
-  "changes",
-  "sources",
-] as const;
-
+// Loopback by default: whoever opens a fresh install first becomes its admin.
+const HOST = process.env.HOST || "127.0.0.1";
 const ALLOWED_AUDIT_CLIENT_ACTIONS = new Set([
   "totp_enabled",
   "totp_disabled",
@@ -83,7 +66,6 @@ const ALLOWED_AUDIT_CLIENT_ACTIONS = new Set([
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const cache = new Cache(process.env.NODEUS_STATE);
 let bootstrapInFlight = false;
 
 interface AuthedUser {
@@ -159,11 +141,6 @@ function setSecurityHeaders(res: Response) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
   res.setHeader("Cache-Control", "no-store");
-  const allowPreviewIframe =
-    process.env.NODE_ENV !== "production" || process.env.ALLOW_PREVIEW_IFRAME === "true";
-  const frameAncestors = allowPreviewIframe
-    ? "frame-ancestors 'self' https://aistudio.google.com https://*.aistudio.google.com https://*.usercontent.goog https://*.googleusercontent.com https://*.google.com"
-    : "frame-ancestors 'self'";
   res.setHeader(
     "Content-Security-Policy",
     [
@@ -174,7 +151,7 @@ function setSecurityHeaders(res: Response) {
       "font-src 'self' data:",
       "connect-src 'self'",
       "frame-src 'self'",
-      frameAncestors,
+      "frame-ancestors 'self'",
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
@@ -920,45 +897,10 @@ async function startServer() {
     },
   );
 
-  // Protected monitoring & inventory API routes
-  app.get("/api/state", requireAuth, (req: AuthedRequest, res) => {
-    const view = cache.view;
-    if (!view) {
-      res.status(503).json({ error: "collecting first data" });
-      return;
-    }
-    const summary: Record<string, unknown> = {};
-    for (const k of SUMMARY_KEYS) summary[k] = view[k];
-    res.json({
-      ...summary,
-      events: view.events
-        .filter((e) => !String(e.message).startsWith("ifPhysAddress"))
-        .slice(0, 8),
-      logged_in: true,
-      login_enabled: true,
-      role: req.nodeusUser!.role,
-      campus3d:
-        campusAvailable() &&
-        (getServerDataMode() === "demo" || getSiteProfile().mapPack === "sunway_campus")
-          ? "/campus-map"
-          : null,
-      sample: !cache.liveSources.librenms && !cache.liveSources.netbox,
-      now: Date.now() / 1000,
-    });
-  });
-
-  app.use("/campus-map", (req, res) => {
+  // Floor plans: signed-in users only
+  app.use("/campus-map", requireAuth, (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.status(405).json({ error: "method not allowed" });
-      return;
-    }
-    const mapAllowed =
-      getServerDataMode() === "demo" ||
-      getSiteProfile().mapPack === "sunway_campus" ||
-      req.query.sandbox === "1" ||
-      String(req.headers.referer || "").includes("sandbox=1");
-    if (!mapAllowed) {
-      res.status(404).json({ error: "No 3D site map configured for this workspace" });
       return;
     }
     if (!campusAvailable()) {
@@ -994,199 +936,6 @@ async function startServer() {
     res.status(404).json({ error: "not found" });
   });
 
-  app.get("/api/events", requireAuth, (_req, res) => {
-    const view = cache.view;
-    if (!view) {
-      res.status(503).json({ error: "collecting first data" });
-      return;
-    }
-    res.json(view.events);
-  });
-
-  app.get("/api/nodeus/status", requireAuth, (_req, res) => {
-    const dataMode = getServerDataMode();
-    const seedCidrs = (process.env.NODEUS_SEED_CIDRS || "10.10.0.0/21")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const seedRouters = (process.env.NODEUS_SEED_ROUTERS || "10.10.0.254,10.10.0.253")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sshUser = process.env.NODEUS_SSH_USER || "nodeus_ro";
-    const sshPort = Number(process.env.NODEUS_SSH_PORT) || 22;
-    const sshKeyConfigured = Boolean(
-      process.env.NODEUS_SSH_KEY_PATH && fs.existsSync(process.env.NODEUS_SSH_KEY_PATH),
-    );
-    const snmpConfigured = Boolean(process.env.NODEUS_SNMPV3_USER);
-
-    res.json({
-      mode: dataMode,
-      collectorReady: dataMode === "live" && sshKeyConfigured,
-      seedCidrs,
-      seedRouters,
-      sshUser,
-      sshPort,
-      sshKeyConfigured,
-      snmpConfigured,
-      aiGatewayConfigured: Boolean(process.env.NODEUS_AI_GATEWAY_URL),
-    });
-  });
-
-  app.post(
-    "/api/nodeus/scan",
-    requireAuth,
-    requireRole(["operator", "admin"]),
-    requireMfaForMutations,
-    (req: AuthedRequest, res) => {
-      const user = req.nodeusUser!;
-      const dataMode = getServerDataMode();
-      const requestedSubnets = Array.isArray((req.body as { subnets?: unknown })?.subnets)
-        ? (req.body as { subnets: unknown[] }).subnets
-            .map((v) => String(v).trim())
-            .filter((v) => /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(v))
-        : [];
-      const sshKeyConfigured = Boolean(
-        process.env.NODEUS_SSH_KEY_PATH && fs.existsSync(process.env.NODEUS_SSH_KEY_PATH),
-      );
-
-      if (dataMode === "live" && !sshKeyConfigured) {
-        res.status(503).json({
-          error: "Read-only SSH key path not found on server. Set NODEUS_SSH_KEY_PATH in .env.",
-        });
-        return;
-      }
-
-      const subnets = requestedSubnets.length
-        ? requestedSubnets
-        : (process.env.NODEUS_SEED_CIDRS || "10.10.0.0/21").split(",").map((s) => s.trim());
-
-      recordAuditEvent({
-        actorUserId: user.id,
-        actorEmail: user.email,
-        action: "network_scan_started",
-        target: subnets.join(", "),
-        ipAddress: getClientIp(req),
-        outcome: "success",
-        metadata: { mode: dataMode, subnetCount: subnets.length },
-      });
-
-      res.json({
-        mode: dataMode,
-        startedAt: new Date().toISOString(),
-        subnets,
-        message:
-          dataMode === "live"
-            ? "Live ICMP + LLDP + Read-Only SSH crawl scheduled"
-            : "Demo mode active — using seeded discovery pool",
-        discovered: [],
-      });
-    },
-  );
-
-  app.get("/api/device/:id", requireAuth, (req, res) => {
-    const view = cache.view;
-    if (!view) {
-      res.status(503).json({ error: "collecting first data" });
-      return;
-    }
-    const rawId = req.params.id;
-    const idParam = Array.isArray(rawId) ? rawId[0] ?? "" : rawId;
-    if (!/^\d+$/.test(idParam)) {
-      res.status(404).json({ error: "no such device" });
-      return;
-    }
-    const found = view.detail[Number(idParam)];
-    if (!found) {
-      res.status(404).json({ error: "no such device" });
-      return;
-    }
-    res.json(found);
-  });
-
-  app.get(
-    "/api/trace",
-    requireAuth,
-    requireRole(["operator", "admin"]),
-    (req: AuthedRequest, res) => {
-      const view = cache.view;
-      if (!view) {
-        res.status(503).json({ error: "collecting first data" });
-        return;
-      }
-      const q = typeof req.query.q === "string" ? req.query.q.slice(0, 64) : "";
-      res.json(trace(view, q));
-    },
-  );
-
-  // Deprecated legacy auth endpoints — kept closed so nothing bypasses Better Auth
-  app.post("/api/login", (_req, res) => {
-    res.status(410).json({ error: "Use /api/auth/sign-in/email" });
-  });
-
-  app.post("/api/logout", (_req, res) => {
-    res.setHeader("Set-Cookie", "nodeus=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
-    res.status(410).json({ error: "Use /api/auth/sign-out" });
-  });
-
-  app.post(
-    "/api/move",
-    requireAuth,
-    requireRole(["operator", "admin"]),
-    requireMfaForMutations,
-    async (req: AuthedRequest, res) => {
-      const user = req.nodeusUser!;
-      if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
-        res.status(415).json({ error: "JSON only" });
-        return;
-      }
-      try {
-        const [code, error] = await moveDevice(
-          cache.raw.netbox,
-          req.body,
-          cache.liveSources.netbox,
-        );
-        const body = req.body as { device?: number; expected?: unknown; location?: number };
-        if (code === 200) {
-          console.log(
-            `moved NetBox device ${body.device}: location ${String(body.expected)} -> ${body.location}`,
-          );
-        }
-        recordAuditEvent({
-          actorUserId: user.id,
-          actorEmail: user.email,
-          action: "netbox_device_moved",
-          target: body.device !== undefined ? String(body.device) : null,
-          ipAddress: getClientIp(req),
-          outcome: code === 200 ? "success" : "failure",
-          metadata: {
-            httpStatus: code,
-            expectedLocation: body.expected ?? null,
-            newLocation: body.location ?? null,
-          },
-        });
-        if (code === 200 || code === 409) {
-          await cache.refreshNetBox();
-        }
-        res.status(code).json(error ? { error } : {});
-      } catch (err) {
-        const msg =
-          err && typeof err === "object" && "status" in err
-            ? `NetBox refused the change (HTTP ${(err as { status: number }).status})`
-            : "NetBox is unreachable";
-        recordAuditEvent({
-          actorUserId: user.id,
-          actorEmail: user.email,
-          action: "netbox_device_moved",
-          ipAddress: getClientIp(req),
-          outcome: "failure",
-          metadata: { reason: msg },
-        });
-        res.status(502).json({ error: msg });
-      }
-    },
-  );
-
   const isProd = process.env.NODE_ENV === "production";
   if (!isProd) {
     const { createServer } = await import("vite");
@@ -1202,14 +951,8 @@ async function startServer() {
     });
   }
 
-  const refreshSeconds = Math.max(
-    15,
-    Number.parseInt(process.env.NODEUS_REFRESH || "60", 10) || 60,
-  );
-  cache.start(refreshSeconds);
-
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Nodeus NOC listening on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Nodeus listening on http://${HOST}:${PORT}`);
   });
 }
 

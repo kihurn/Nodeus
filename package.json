@@ -6,18 +6,22 @@
     "nodeus": "./dist-cli/nodeus.js"
   },
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx --env-file-if-exists=.env server.ts",
     "build": "vite build",
     "server:build": "tsc -p tsconfig.server.json",
     "cli:build": "node scripts/build-cli.mjs",
     "start": "NODE_ENV=production node dist-server/server.js",
     "lint": "tsc --noEmit",
-    "test:security": "node --import tsx --test tests/security.test.ts",
-    "test:onboarding": "node --import tsx --test tests/onboarding.test.ts",
-    "test:packaging": "node --import tsx --test tests/cli-packaging.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
+  "private": true,
   "dependencies": {
     "@better-auth/passkey": "^1.7.31",
+    "better-auth": "^1.7.31",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
@@ -29,9 +33,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "better-auth": "^1.7.31",
-    "better-sqlite3": "^13.2.0",
-    "express": "^5.3.0",
     "lucide-react": "^1.94.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

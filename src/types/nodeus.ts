@@ -26,7 +26,8 @@ export type EffectiveDeviceStatus =
   | "degraded"
   | "down"
   | "unreachable"
-  | "maintenance";
+  | "maintenance"
+  | "unknown";
 export type CampusFloor = "LG" | "G" | "1" | "2" | "3" | "4" | "5";
 export type BuildingCode = "nb" | "sb" | "nub" | "eb" | "gc";
 

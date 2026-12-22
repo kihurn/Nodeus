@@ -501,8 +501,12 @@ export async function testAiConnection(
     };
   }
 
-  const apiKey = options?.overrideApiKey?.trim() || resolved.apiKey;
-  const extraHeaders = options?.overrideExtraHeaders ?? resolved.extraHeaders;
+  // Saved secrets go only to the saved gateway, never to an address typed into the test box
+  const sameGateway =
+    Boolean(resolved.baseUrl) && new URL(baseUrl).origin === new URL(resolved.baseUrl).origin;
+  const apiKey = options?.overrideApiKey?.trim() || (sameGateway ? resolved.apiKey : "");
+  const extraHeaders =
+    options?.overrideExtraHeaders ?? (sameGateway ? resolved.extraHeaders : {});
   const secretList = [apiKey, ...Object.values(extraHeaders)].filter(Boolean);
 
   const startedAt = Date.now();

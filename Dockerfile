@@ -12,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       g++ \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json bun.lock* package-lock.json* ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 FROM build-deps AS builder
 WORKDIR /app
@@ -22,8 +22,7 @@ COPY public ./public
 COPY src ./src
 COPY server.ts ./
 COPY server ./server
-COPY scripts ./scripts
-COPY dashboard ./dashboard
+COPY dashboard/campus-map ./dashboard/campus-map
 
 # Build Vite client bundle + compiled server/worker JS (zero runtime tsx needed in prod)
 RUN npm run build && npm run server:build
@@ -37,6 +36,7 @@ FROM node:22-bookworm-slim AS gateway
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV HOST=0.0.0.0
 
 RUN groupadd --gid 10001 nodeus \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin nodeus \

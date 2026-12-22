@@ -7,14 +7,14 @@ const outDir = path.join(root, "dist-cli");
 
 fs.rmSync(outDir, { recursive: true, force: true });
 execFileSync(
-  path.join(root, "node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc"),
-  ["-p", "tsconfig.cli.json"],
+  process.execPath,
+  [path.join(root, "node_modules", "typescript", "bin", "tsc"), "-p", "tsconfig.cli.json"],
   { stdio: "inherit" },
 );
 
 // Emit executable entry shim at dist-cli/nodeus.js matching package.json "bin"
 const shimPath = path.join(outDir, "nodeus.js");
-fs.writeFileSync(shimPath, '#!/usr/bin/env node\nimport "./cli/nodeus.js";\n', {
+fs.writeFileSync(shimPath, '#!/usr/bin/env node\nimport { run } from "./cli/nodeus.js";\nrun();\n', {
   mode: 0o755,
 });
 try {

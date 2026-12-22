@@ -1,18 +1,15 @@
 import { Compass, FileDiff, GitBranch, History, Radar, Server } from "lucide-react";
-import type { ReactNode } from "react";
 
 interface WorkspaceEmptyStateProps {
-  kind: "devices" | "discovery" | "topology" | "drift" | "config-backups";
+  kind: "overview" | "devices" | "topology" | "drift" | "config-backups";
   onPrimaryAction?: () => void;
   onSecondaryAction?: () => void;
-  extra?: ReactNode;
 }
 
 export function WorkspaceEmptyState({
   kind,
   onPrimaryAction,
   onSecondaryAction,
-  extra,
 }: WorkspaceEmptyStateProps) {
   const config = {
     devices: {
@@ -22,12 +19,12 @@ export function WorkspaceEmptyState({
         "Approve discovered switches, routers, or access points from your first network scan to populate the live inventory table.",
       primaryLabel: "Start Network Scan",
     },
-    discovery: {
+    overview: {
       Icon: Radar,
-      title: "No discovery candidates queued",
+      title: "Nothing is being watched yet",
       description:
-        "Declare your RFC1918 subnets, verify one seed host over read-only SSH, and run a scan to populate high-confidence and review queues.",
-      primaryLabel: "Open Setup Wizard",
+        "Setup has four short steps: subnets, a read-only login, a scan, and your approval. No sample switches are shown here.",
+      primaryLabel: "Start setup",
     },
     topology: {
       Icon: GitBranch,
@@ -84,7 +81,6 @@ export function WorkspaceEmptyState({
           </button>
         )}
       </div>
-      {extra}
     </div>
   );
 }
