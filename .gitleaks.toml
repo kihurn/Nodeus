@@ -1,0 +1,54 @@
+# Gitleaks v8.25+ / v8.30+ configuration for Nodeus
+# Uses Go RE2 syntax (no lookaheads/lookbehinds) and [[allowlists]] array syntax.
+
+title = "Nodeus Security Secret Scanning Rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "c0re-api-key"
+description = "C0RE AI Gateway API Key"
+regex = '''c0re_[A-Za-z0-9_-]{24,}'''
+keywords = ["c0re_"]
+
+[[rules]]
+id = "cisco-inline-secret"
+description = "Cisco IOS-XE inline secret, password, or SNMP community"
+regex = '''(?i)(?:\benable\s+(?:secret|password)(?:\s+level\s+\d+)?(?:\s+[05789])?\s+\S+|\busername\s+\S+(?:\s+privilege\s+\d+)?\s+(?:secret|password)(?:\s+[05789])?\s+\S+|\bsnmp-server\s+community\s+\S+)'''
+keywords = ["enable secret", "enable password", "snmp-server community", "username "]
+
+[[rules]]
+id = "huawei-inline-secret"
+description = "Huawei VRP inline local-user password or SNMP community"
+regex = '''(?i)(?:\blocal-user\s+\S+\s+password\s+(?:irreversible-cipher|cipher|simple)\s+\S+|\bsnmp-agent\s+community\s+(?:read|write)(?:\s+(?:cipher|simple))?\s+\S+)'''
+keywords = ["local-user ", "snmp-agent community"]
+
+[[rules]]
+id = "aruba-inline-secret"
+description = "Aruba AOS-CX plaintext/ciphertext RADIUS key or SNMPv3 plaintext pass"
+regex = '''(?i)(?:\bradius-server\s+(?:host\s+\S+\s+)?key\s+(?:plaintext|ciphertext)\s+\S+|\bsnmpv3\s+user\s+\S+[^\r\n]{0,120}(?:auth-pass|priv-pass)\s+plaintext\s+\S+)'''
+keywords = ["radius-server", "snmpv3 user"]
+
+[[rules]]
+id = "nodeus-master-key-assignment"
+description = "Hardcoded NODEUS_MASTER_KEY literal assignment"
+regex = '''NODEUS_MASTER_KEY=[A-Za-z0-9+/=]{16,}'''
+keywords = ["NODEUS_MASTER_KEY="]
+
+[[allowlists]]
+description = "Synthetic test fixtures using fake dummy secrets only"
+paths = [
+  '''^tests/''',
+]
+
+[[allowlists]]
+description = "Empty/placeholder assignments in .env.example"
+paths = [
+  '''^\.env\.example$''',
+]
+regexes = [
+  '''NODEUS_MASTER_KEY=$''',
+  '''AI_API_KEY=$''',
+  '''AI_EXTRA_HEADERS_JSON=$''',
+]

@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist-cli",
+    "rootDir": ".",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "cli/**/*.ts",
+    "server/ops/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dist-server", "dist-cli", "tests", "dashboard"]
+}

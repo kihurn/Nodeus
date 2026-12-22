@@ -1,0 +1,38 @@
+# Nodeus TLS Reverse Proxy Template (Caddy v2)
+# ------------------------------------------------------------------
+# Use when exposing Nodeus over your company LAN or VPN via:
+#   nodeus start --bind-lan --domain nodeus.example.com
+#
+# DNS setup: create a single A record pointing nodeus.example.com to
+# this Linux host's IP (no nameserver migration required).
+#
+# Nodeus env alignment (automatically set by --bind-lan --domain):
+#   BETTER_AUTH_URL=https://nodeus.example.com
+#   PASSKEY_RP_ID=nodeus.example.com
+#   TRUSTED_PROXY_IP_HEADER=x-forwarded-for
+#
+# Note: Only set TRUSTED_PROXY_IP_HEADER=x-forwarded-for when Caddy
+# is the sole ingress path to 127.0.0.1:3000.
+
+nodeus.example.com {
+	# Automatic HTTPS certificate termination via ACME (or replace with internal CA certs):
+	# tls /etc/caddy/certs/nodeus.crt /etc/caddy/certs/nodeus.key
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Content-Security-Policy "frame-ancestors 'self'"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:3000 {
+		# Forward real client IP for audit logs and rate limits
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up Host {host}
+
+		# Flush immediately for SSE / streaming updates
+		flush_interval -1
+	}
+}

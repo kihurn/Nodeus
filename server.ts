@@ -1,8 +1,44 @@
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Request, type Response } from "express";
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import express, { type NextFunction, type Request, type Response } from "express";
+import {
+  diagnoseWithAi,
+  getActiveAiConcurrency,
+  getPresidioConfigFromResolved,
+  getPublicAiConfig,
+  resolveAiConfig,
+  saveAiSettings,
+  testAiConnection,
+  type UpdateAiSettingsInput,
+} from "./server/ai-gateway.js";
+import {
+  auth,
+  AUTH_BASE_URL,
+  ensureAuthSchema,
+  getTotalUserCount,
+  getUserPasskeyCount,
+  TRUSTED_PROXY_IP_HEADER,
+} from "./server/auth.js";
+import { isVaultPersistent } from "./server/crypto-vault.js";
+import { db } from "./server/db.js";
+import { getServerDataMode, getSiteProfile } from "./server/discovery/db.js";
+import { registerDiscoveryRoutes } from "./server/discovery/routes.js";
+import { WorkerProxyScanTransport } from "./server/worker/worker-transport.js";
+import { createRateLimiter, noStoreApiHeaders } from "./server/hardening.js";
+import { scrubForAi } from "./server/scrubber/pipeline.js";
+import { checkPresidioHealth, ScrubberError } from "./server/scrubber/presidio-client.js";
+import { listAuditEvents, recordAuditEvent } from "./server/security-audit.js";
+import {
+  buildReadOnlyCommand,
+  READ_ONLY_ACTION_CATALOG,
+} from "./server/ssh-guard.js";
+import {
+  normalizeRole,
+  roleRequiresMfa,
+  type NodeusRole,
+} from "./src/shared/auth-roles.js";
 import { Cache } from "./src/cache.js";
 import { trace } from "./src/model.js";
 import { moveDevice } from "./src/netboxWrite.js";
@@ -18,8 +54,6 @@ const CAMPUS_TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
 };
 const PORT = Number(process.env.PORT) || 3000;
-const PASSWORD = process.env.IDEABASE_PASSWORD || "";
-const SESSION_SECONDS = 8 * 3600;
 const SUMMARY_KEYS = [
   "devices",
   "aps",
@@ -33,9 +67,62 @@ const SUMMARY_KEYS = [
   "sources",
 ] as const;
 
+const ALLOWED_AUDIT_CLIENT_ACTIONS = new Set([
+  "totp_enabled",
+  "totp_disabled",
+  "backup_codes_regenerated",
+  "passkey_added",
+  "passkey_deleted",
+  "passkey_renamed",
+  "user_created",
+  "user_role_changed",
+  "user_banned",
+  "user_unbanned",
+  "sign_out",
+]);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const cache = new Cache(process.env.NODEUS_STATE);
-const sessions = new Map<string, number>();
-let failures: number[] = [];
+let bootstrapInFlight = false;
+
+interface AuthedUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  role: NodeusRole;
+  twoFactorEnabled: boolean;
+  passkeyCount: number;
+  mfaRequired: boolean;
+  mfaEnrolled: boolean;
+  banned: boolean;
+}
+
+interface AuthedSession {
+  id: string;
+  expiresAt: Date;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
+interface AuthedRequest extends Request {
+  nodeusUser?: AuthedUser;
+  nodeusSession?: AuthedSession;
+}
+
+function getClientIp(req: Request): string {
+  if (TRUSTED_PROXY_IP_HEADER) {
+    const headerVal = req.headers[TRUSTED_PROXY_IP_HEADER];
+    if (typeof headerVal === "string" && headerVal.trim()) {
+      return headerVal.split(",")[0].trim().slice(0, 64);
+    }
+    if (Array.isArray(headerVal) && headerVal[0]) {
+      return headerVal[0].split(",")[0].trim().slice(0, 64);
+    }
+  }
+  return (req.socket.remoteAddress || "").slice(0, 64);
+}
 
 function campusAvailable(): boolean {
   return fs.existsSync(path.join(CAMPUS_DIR, "campus", "campus.json"));
@@ -68,37 +155,148 @@ function resolveCampusAsset(reqPath: string): string | null {
   return null;
 }
 
-function parseCookies(cookieHeader: string | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!cookieHeader) return out;
-  for (const part of cookieHeader.split(";")) {
-    const idx = part.indexOf("=");
-    if (idx === -1) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    out[k] = decodeURIComponent(v);
-  }
-  return out;
-}
-
-function getToken(req: Request): string {
-  return parseCookies(req.headers.cookie).nodeus || "";
-}
-
-function isLoggedIn(req: Request): boolean {
-  const token = getToken(req);
-  if (!token) return false;
-  const expiry = sessions.get(token) ?? 0;
-  return expiry > Date.now() / 1000;
-}
-
 function setSecurityHeaders(res: Response) {
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Referrer-Policy", "same-origin");
   res.setHeader("Cache-Control", "no-store");
+  const allowPreviewIframe =
+    process.env.NODE_ENV !== "production" || process.env.ALLOW_PREVIEW_IFRAME === "true";
+  const frameAncestors = allowPreviewIframe
+    ? "frame-ancestors 'self' https://aistudio.google.com https://*.aistudio.google.com https://*.usercontent.goog https://*.googleusercontent.com https://*.google.com"
+    : "frame-ancestors 'self'";
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "frame-src 'self'",
+      frameAncestors,
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join("; "),
+  );
+}
+
+async function resolveSession(req: Request): Promise<{
+  user: AuthedUser;
+  session: AuthedSession;
+} | null> {
+  try {
+    const result = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+    if (!result || !result.user || !result.session) return null;
+
+    const rawUser = result.user as {
+      id: string;
+      name: string;
+      email: string;
+      image?: string | null;
+      role?: unknown;
+      twoFactorEnabled?: boolean | null;
+      banned?: boolean | null;
+    };
+
+    if (rawUser.banned) return null;
+
+    const role = normalizeRole(rawUser.role);
+    const twoFactorEnabled = Boolean(rawUser.twoFactorEnabled);
+    const passkeyCount = getUserPasskeyCount(rawUser.id);
+    const mfaRequired = roleRequiresMfa(role);
+    const mfaEnrolled = twoFactorEnabled || passkeyCount > 0;
+
+    return {
+      user: {
+        id: rawUser.id,
+        name: rawUser.name,
+        email: rawUser.email,
+        image: rawUser.image ?? null,
+        role,
+        twoFactorEnabled,
+        passkeyCount,
+        mfaRequired,
+        mfaEnrolled,
+        banned: Boolean(rawUser.banned),
+      },
+      session: {
+        id: result.session.id,
+        expiresAt: result.session.expiresAt,
+        ipAddress: result.session.ipAddress ?? null,
+        userAgent: result.session.userAgent ?? null,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  const resolved = await resolveSession(req);
+  if (!resolved) {
+    res.status(401).json({ error: "unauthorized" });
+    return;
+  }
+  req.nodeusUser = resolved.user;
+  req.nodeusSession = resolved.session;
+  next();
+}
+
+function requireRole(allowed: NodeusRole[]) {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const user = req.nodeusUser;
+    if (!user) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    if (!allowed.includes(user.role)) {
+      recordAuditEvent({
+        actorUserId: user.id,
+        actorEmail: user.email,
+        action: "access_denied_role",
+        target: req.path,
+        ipAddress: getClientIp(req),
+        outcome: "denied",
+        metadata: { role: user.role, required: allowed },
+      });
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    next();
+  };
+}
+
+function requireMfaForMutations(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = req.nodeusUser;
+  if (!user) {
+    res.status(401).json({ error: "unauthorized" });
+    return;
+  }
+  if (user.mfaRequired && !user.mfaEnrolled) {
+    recordAuditEvent({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "access_denied_mfa_required",
+      target: req.path,
+      ipAddress: getClientIp(req),
+      outcome: "denied",
+      metadata: { role: user.role },
+    });
+    res.status(403).json({
+      error: "mfa_required",
+      message: "Enable TOTP or register a passkey before performing this action.",
+    });
+    return;
+  }
+  next();
 }
 
 async function startServer() {
+  await ensureAuthSchema();
+
   const app = express();
   app.set("trust proxy", 1);
 
@@ -108,22 +306,622 @@ async function startServer() {
     console.warn(`[campus-map] directory missing or incomplete at ${CAMPUS_DIR}`);
   }
 
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     setSecurityHeaders(res);
+
+    const origin = req.headers.origin;
+    if (origin && origin === AUTH_BASE_URL) {
+      res.setHeader("Access-Control-Allow-Origin", AUTH_BASE_URL);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS",
+      );
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-Requested-With, X-Nodeus-Sandbox",
+      );
+      res.setHeader("Vary", "Origin");
+    }
+
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+
+    if (!TRUSTED_PROXY_IP_HEADER) {
+      req.headers["x-client-ip"] = req.socket.remoteAddress ?? "";
+    }
+
     next();
   });
 
-  app.use(express.json({ limit: "4kb" }));
+  // Mount Better Auth handler BEFORE express.json() so it reads the raw body stream.
+  // Express v5 wildcard syntax uses *splat (not * or {*splat}).
+  app.all("/api/auth/*splat", (req, res) => {
+    return toNodeHandler(auth)(req, res);
+  });
 
-  app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction) => {
+  app.use("/api", noStoreApiHeaders);
+
+  const aiRateLimiter = createRateLimiter({ windowMs: 60_000, max: 20, label: "ai" });
+  const scrubberRateLimiter = createRateLimiter({ windowMs: 60_000, max: 30, label: "scrubber" });
+  const settingsRateLimiter = createRateLimiter({ windowMs: 60_000, max: 30, label: "settings" });
+
+  app.use("/api/ai", aiRateLimiter);
+  app.use("/api/scrubber", scrubberRateLimiter);
+  app.use("/api/settings", settingsRateLimiter);
+
+  app.use(express.json({ limit: "256kb" }));
+
+  const workerUrl = (process.env.NODEUS_WORKER_URL || "").trim();
+  const workerToken = (process.env.NODEUS_WORKER_TOKEN || "").trim();
+  const liveTransport =
+    workerUrl && workerToken
+      ? new WorkerProxyScanTransport({ baseUrl: workerUrl, token: workerToken })
+      : undefined;
+
+  registerDiscoveryRoutes(app, {
+    requireAuth,
+    requireRole,
+    requireMfaForMutations,
+    getClientIp,
+    liveTransport,
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (err && typeof err === "object" && "type" in err && err.type === "entity.parse.failed") {
       res.status(400).json({ error: "bad JSON" });
+      return;
+    }
+    if (err && typeof err === "object" && "type" in err && err.type === "entity.too.large") {
+      res.status(413).json({ error: "payload_too_large" });
       return;
     }
     next(err);
   });
 
-  app.get("/api/state", (req, res) => {
+  // Minimal unauthenticated liveness check (zero secrets, versions, or topology leaked)
+  app.get("/api/health", (_req, res) => {
+    let dbOk = false;
+    try {
+      db.prepare("SELECT 1").get();
+      dbOk = true;
+    } catch {
+      dbOk = false;
+    }
+    const aiCfg = resolveAiConfig();
+    res.status(dbOk ? 200 : 503).json({
+      status: dbOk ? "ok" : "error",
+      db: dbOk ? "ok" : "error",
+      aiMode: aiCfg.mode,
+    });
+  });
+
+  // Authenticated readiness check for operators and admins
+  app.get(
+    "/api/ready",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    async (_req, res) => {
+      let walMode = "unknown";
+      try {
+        const row = db.pragma("journal_mode", { simple: true });
+        walMode = typeof row === "string" ? row : String(row ?? "unknown");
+      } catch {
+        walMode = "error";
+      }
+      const cfg = resolveAiConfig();
+      const presidio = await checkPresidioHealth(getPresidioConfigFromResolved(cfg));
+      res.json({
+        dbWalMode: walMode,
+        vaultPersistent: isVaultPersistent(),
+        aiGatewayConfigured: cfg.mode !== "disabled" && Boolean(cfg.baseUrl && cfg.model),
+        aiMode: cfg.mode,
+        aiActiveConcurrency: getActiveAiConcurrency(),
+        aiMaxConcurrency: cfg.maxConcurrency,
+        presidio,
+      });
+    },
+  );
+
+  // Public first-run setup endpoints (permanently lock after the first admin exists)
+  app.get("/api/setup/status", (_req, res) => {
+    res.json({ needsBootstrap: getTotalUserCount() === 0 });
+  });
+
+  app.post("/api/setup/bootstrap", async (req, res) => {
+    if (getTotalUserCount() > 0) {
+      res.status(403).json({ error: "setup_locked" });
+      return;
+    }
+    if (bootstrapInFlight) {
+      res.status(409).json({ error: "setup_in_progress" });
+      return;
+    }
+
+    const body = (req.body ?? {}) as {
+      name?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+
+    if (!name || name.length > 120) {
+      res.status(400).json({ error: "Please enter a valid display name." });
+      return;
+    }
+    if (!EMAIL_RE.test(email) || email.length > 180) {
+      res.status(400).json({ error: "Please enter a valid email address." });
+      return;
+    }
+    if (password.length < 12) {
+      res.status(400).json({ error: "Password must be at least 12 characters." });
+      return;
+    }
+
+    bootstrapInFlight = true;
+    try {
+      if (getTotalUserCount() > 0) {
+        res.status(403).json({ error: "setup_locked" });
+        return;
+      }
+
+      const created = await auth.api.createUser({
+        body: {
+          email,
+          password,
+          name,
+          role: "admin",
+        },
+      });
+
+      recordAuditEvent({
+        actorUserId: created.user?.id ?? null,
+        actorEmail: email,
+        action: "bootstrap_admin_created",
+        target: email,
+        ipAddress: getClientIp(req),
+        outcome: "success",
+        metadata: { role: "admin" },
+      });
+
+      res.status(201).json({ ok: true });
+    } catch (err) {
+      console.error("[setup] bootstrap admin creation failed:", err);
+      recordAuditEvent({
+        actorEmail: email,
+        action: "bootstrap_admin_created",
+        target: email,
+        ipAddress: getClientIp(req),
+        outcome: "failure",
+      });
+      res.status(400).json({
+        error: "Could not create initial administrator account. Check server logs.",
+      });
+    } finally {
+      bootstrapInFlight = false;
+    }
+  });
+
+  // Authenticated security inspection & management endpoints
+  app.get("/api/security/status", requireAuth, (req: AuthedRequest, res) => {
+    const user = req.nodeusUser!;
+    res.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image ?? null,
+      },
+      role: user.role,
+      twoFactorEnabled: user.twoFactorEnabled,
+      passkeyCount: user.passkeyCount,
+      mfaRequired: user.mfaRequired,
+      mfaEnrolled: user.mfaEnrolled,
+    });
+  });
+
+  app.get(
+    "/api/security/audit",
+    requireAuth,
+    requireRole(["admin"]),
+    (req, res) => {
+      const limit = Number.parseInt(String(req.query.limit ?? "50"), 10);
+      const offset = Number.parseInt(String(req.query.offset ?? "0"), 10);
+      res.json(
+        listAuditEvents(
+          Number.isFinite(limit) ? limit : 50,
+          Number.isFinite(offset) ? offset : 0,
+        ),
+      );
+    },
+  );
+
+  app.get("/api/security/sessions", requireAuth, (req: AuthedRequest, res) => {
+    const user = req.nodeusUser!;
+    const currentSessionId = req.nodeusSession!.id;
+    const scopeAll = req.query.scope === "all";
+
+    if (scopeAll && user.role !== "admin") {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+
+    try {
+      const rows = scopeAll
+        ? (db
+            .prepare(
+              `SELECT s.id, s.userId, u.email AS userEmail, u.name AS userName,
+                      s.ipAddress, s.userAgent, s.createdAt, s.expiresAt
+               FROM "session" s
+               LEFT JOIN "user" u ON u.id = s.userId
+               ORDER BY s.createdAt DESC
+               LIMIT 200`,
+            )
+            .all() as Array<Record<string, unknown>>)
+        : (db
+            .prepare(
+              `SELECT s.id, s.userId, u.email AS userEmail, u.name AS userName,
+                      s.ipAddress, s.userAgent, s.createdAt, s.expiresAt
+               FROM "session" s
+               LEFT JOIN "user" u ON u.id = s.userId
+               WHERE s.userId = ?
+               ORDER BY s.createdAt DESC
+               LIMIT 100`,
+            )
+            .all(user.id) as Array<Record<string, unknown>>);
+
+      // Explicitly never expose raw session token values to the client.
+      res.json({
+        sessions: rows.map((row) => ({
+          id: String(row.id ?? ""),
+          userId: String(row.userId ?? ""),
+          userEmail: row.userEmail ? String(row.userEmail) : null,
+          userName: row.userName ? String(row.userName) : null,
+          ipAddress: row.ipAddress ? String(row.ipAddress) : null,
+          userAgent: row.userAgent ? String(row.userAgent) : null,
+          createdAt: row.createdAt ? String(row.createdAt) : null,
+          expiresAt: row.expiresAt ? String(row.expiresAt) : null,
+          isCurrent: String(row.id ?? "") === currentSessionId,
+        })),
+      });
+    } catch (err) {
+      console.error("[security] failed to list sessions:", err);
+      res.status(500).json({ error: "Could not load active sessions." });
+    }
+  });
+
+  app.post("/api/security/sessions/revoke", requireAuth, (req: AuthedRequest, res) => {
+    const user = req.nodeusUser!;
+    const sessionId =
+      typeof (req.body as { sessionId?: unknown })?.sessionId === "string"
+        ? (req.body as { sessionId: string }).sessionId.trim()
+        : "";
+
+    if (!sessionId || sessionId.length > 128) {
+      res.status(400).json({ error: "Invalid session ID." });
+      return;
+    }
+
+    try {
+      const target = db
+        .prepare(`SELECT id, userId FROM "session" WHERE id = ?`)
+        .get(sessionId) as { id: string; userId: string } | undefined;
+
+      if (!target) {
+        res.status(404).json({ error: "Session not found." });
+        return;
+      }
+
+      if (target.userId !== user.id && user.role !== "admin") {
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "session_revoke_denied",
+          target: sessionId,
+          ipAddress: getClientIp(req),
+          outcome: "denied",
+        });
+        res.status(403).json({ error: "forbidden" });
+        return;
+      }
+
+      db.prepare(`DELETE FROM "session" WHERE id = ?`).run(sessionId);
+
+      recordAuditEvent({
+        actorUserId: user.id,
+        actorEmail: user.email,
+        action: "session_revoked",
+        target: sessionId,
+        ipAddress: getClientIp(req),
+        outcome: "success",
+        metadata: { targetUserId: target.userId },
+      });
+
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("[security] failed to revoke session:", err);
+      res.status(500).json({ error: "Could not revoke session." });
+    }
+  });
+
+  app.post("/api/security/audit-event", requireAuth, (req: AuthedRequest, res) => {
+    const user = req.nodeusUser!;
+    const body = (req.body ?? {}) as {
+      action?: unknown;
+      target?: unknown;
+      outcome?: unknown;
+      metadata?: unknown;
+    };
+    const action = typeof body.action === "string" ? body.action.trim() : "";
+    if (!ALLOWED_AUDIT_CLIENT_ACTIONS.has(action)) {
+      res.status(400).json({ error: "Unsupported audit action." });
+      return;
+    }
+
+    const outcome =
+      body.outcome === "failure" || body.outcome === "denied" ? body.outcome : "success";
+    const target = typeof body.target === "string" ? body.target.slice(0, 160) : null;
+    const metadata =
+      body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+        ? (body.metadata as Record<string, unknown>)
+        : undefined;
+
+    recordAuditEvent({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action,
+      target,
+      ipAddress: getClientIp(req),
+      outcome,
+      metadata,
+    });
+
+    res.json({ ok: true });
+  });
+
+  // AI Gateway & Privacy Airlock settings (Admin only; secrets write-only & encrypted)
+  app.get(
+    "/api/settings/ai",
+    requireAuth,
+    requireRole(["admin"]),
+    async (_req, res) => {
+      const cfg = resolveAiConfig();
+      const presidio = await checkPresidioHealth(getPresidioConfigFromResolved(cfg));
+      res.json({
+        config: getPublicAiConfig(),
+        vaultPersistent: isVaultPersistent(),
+        presidioHealth: presidio,
+      });
+    },
+  );
+
+  app.put(
+    "/api/settings/ai",
+    requireAuth,
+    requireRole(["admin"]),
+    requireMfaForMutations,
+    (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      try {
+        const body = (req.body ?? {}) as UpdateAiSettingsInput;
+        saveAiSettings(body, user.email);
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "ai_settings_updated",
+          target: "ai_gateway_config",
+          ipAddress: getClientIp(req),
+          outcome: "success",
+          metadata: {
+            mode: body.mode ?? "unchanged",
+            apiKeyUpdated: Boolean(body.apiKey && body.apiKey.trim()),
+            apiKeyCleared: Boolean(body.clearApiKey),
+            headersUpdated: Boolean(body.extraHeadersJson && body.extraHeadersJson.trim()),
+            headersCleared: Boolean(body.clearExtraHeaders),
+          },
+        });
+        res.json({ ok: true, config: getPublicAiConfig() });
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : "Invalid AI settings payload.",
+        });
+      }
+    },
+  );
+
+  app.post(
+    "/api/ai/test",
+    requireAuth,
+    requireRole(["admin"]),
+    requireMfaForMutations,
+    async (req: AuthedRequest, res) => {
+      const body = (req.body ?? {}) as { baseUrl?: unknown };
+      const overrideBaseUrl =
+        typeof body.baseUrl === "string" && body.baseUrl.trim() ? body.baseUrl.trim() : undefined;
+      const result = await testAiConnection({ overrideBaseUrl });
+      res.json(result);
+    },
+  );
+
+  // Scrubber Lab dry-run preview (Admin only; never calls AI gateway, never persists raw input)
+  app.post(
+    "/api/scrubber/preview",
+    requireAuth,
+    requireRole(["admin"]),
+    async (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      const body = (req.body ?? {}) as {
+        configText?: unknown;
+        freeText?: unknown;
+        ipMode?: unknown;
+        knownHostnames?: unknown;
+      };
+      const configText = typeof body.configText === "string" ? body.configText.slice(0, 120_000) : "";
+      const freeText = typeof body.freeText === "string" ? body.freeText.slice(0, 32_000) : "";
+      const ipMode = body.ipMode === "prefix_preserving" ? "prefix_preserving" : "token";
+      const knownHostnames = Array.isArray(body.knownHostnames)
+        ? body.knownHostnames.filter((v): v is string => typeof v === "string").slice(0, 200)
+        : undefined;
+
+      const cfg = resolveAiConfig();
+      let scrubResult: Awaited<ReturnType<typeof scrubForAi>> | null = null;
+      try {
+        scrubResult = await scrubForAi({
+          configText,
+          freeTextFields: freeText ? { description: freeText } : undefined,
+          knownEntities: knownHostnames ? { hostnames: knownHostnames } : undefined,
+          ipMode,
+          presidioConfig: getPresidioConfigFromResolved(cfg),
+          actor: {
+            userId: user.id,
+            email: user.email,
+            ipAddress: getClientIp(req),
+          },
+        });
+
+        const sampleRehydrateInput = [
+          scrubResult.payload.freeTextFields.description ?? "",
+          scrubResult.payload.configText,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+
+        res.json({
+          scrubbedText: sampleRehydrateInput,
+          rehydratedSample: scrubResult.rehydrate(sampleRehydrateInput),
+          summary: scrubResult.summary,
+          stagesRan: scrubResult.summary.stagesRan,
+          presidioStatus: scrubResult.summary.presidioStatus,
+        });
+      } catch (err) {
+        if (err instanceof ScrubberError) {
+          res.status(422).json({
+            error: err.code,
+            message: err.message,
+          });
+          return;
+        }
+        res.status(500).json({
+          error: "scrub_failed",
+          message: "Privacy airlock blocked preview due to an unexpected error.",
+        });
+      } finally {
+        scrubResult?.clear();
+      }
+    },
+  );
+
+  // Hardened AI Diagnostics endpoint (Operator/Admin with MFA; Viewer strictly blocked)
+  app.post(
+    "/api/ai/diagnose",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    requireMfaForMutations,
+    async (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      const body = (req.body ?? {}) as {
+        incidentTitle?: unknown;
+        deterministicSummary?: unknown;
+        interfaceErrors?: unknown;
+        hostname?: unknown;
+        configExcerpt?: unknown;
+        building?: unknown;
+      };
+
+      const freeTextFields: Record<string, string> = {};
+      if (typeof body.incidentTitle === "string") {
+        freeTextFields.title = body.incidentTitle.slice(0, 300);
+      }
+      if (typeof body.deterministicSummary === "string") {
+        freeTextFields.summary = body.deterministicSummary.slice(0, 4000);
+      }
+      if (typeof body.interfaceErrors === "string") {
+        freeTextFields.counters = body.interfaceErrors.slice(0, 2000);
+      }
+
+      const configText =
+        typeof body.configExcerpt === "string" ? body.configExcerpt.slice(0, 64_000) : "";
+
+      const knownHostnames =
+        typeof body.hostname === "string" && body.hostname.trim() ? [body.hostname.trim()] : [];
+      const knownBuildings =
+        typeof body.building === "string" && body.building.trim() ? [body.building.trim()] : [];
+
+      const result = await diagnoseWithAi({
+        configText,
+        freeTextFields,
+        knownEntities: {
+          hostnames: knownHostnames,
+          buildingNames: knownBuildings,
+        },
+        actor: {
+          userId: user.id,
+          email: user.email,
+          ipAddress: getClientIp(req),
+        },
+      });
+
+      if (result.status === "busy") {
+        res.status(429).json(result);
+        return;
+      }
+      res.json(result);
+    },
+  );
+
+  // Strict Read-Only SSH Command Allowlist endpoints (Operator/Admin)
+  app.get(
+    "/api/diagnostics/actions",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    (_req, res) => {
+      res.json({ actions: READ_ONLY_ACTION_CATALOG });
+    },
+  );
+
+  app.post(
+    "/api/diagnostics/preview-command",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      const body = (req.body ?? {}) as {
+        vendor?: unknown;
+        action?: unknown;
+        params?: unknown;
+      };
+      const vendor = typeof body.vendor === "string" ? body.vendor.trim() : "";
+      const action = typeof body.action === "string" ? body.action.trim() : "";
+      const params =
+        body.params && typeof body.params === "object" && !Array.isArray(body.params)
+          ? (body.params as Record<string, unknown>)
+          : {};
+
+      const built = buildReadOnlyCommand(vendor, action, params);
+      if (!built.ok) {
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "ssh_command_rejected",
+          target: `${vendor}:${action}`.slice(0, 120),
+          ipAddress: getClientIp(req),
+          outcome: "denied",
+          metadata: { reason: built.error.slice(0, 120) },
+        });
+        res.status(400).json(built);
+        return;
+      }
+
+      res.json(built);
+    },
+  );
+
+  // Protected monitoring & inventory API routes
+  app.get("/api/state", requireAuth, (req: AuthedRequest, res) => {
     const view = cache.view;
     if (!view) {
       res.status(503).json({ error: "collecting first data" });
@@ -136,9 +934,14 @@ async function startServer() {
       events: view.events
         .filter((e) => !String(e.message).startsWith("ifPhysAddress"))
         .slice(0, 8),
-      logged_in: isLoggedIn(req),
-      login_enabled: Boolean(PASSWORD),
-      campus3d: campusAvailable() ? "/campus-map" : null,
+      logged_in: true,
+      login_enabled: true,
+      role: req.nodeusUser!.role,
+      campus3d:
+        campusAvailable() &&
+        (getServerDataMode() === "demo" || getSiteProfile().mapPack === "sunway_campus")
+          ? "/campus-map"
+          : null,
       sample: !cache.liveSources.librenms && !cache.liveSources.netbox,
       now: Date.now() / 1000,
     });
@@ -149,8 +952,19 @@ async function startServer() {
       res.status(405).json({ error: "method not allowed" });
       return;
     }
+    const mapAllowed =
+      getServerDataMode() === "demo" ||
+      getSiteProfile().mapPack === "sunway_campus" ||
+      req.query.sandbox === "1" ||
+      String(req.headers.referer || "").includes("sandbox=1");
+    if (!mapAllowed) {
+      res.status(404).json({ error: "No 3D site map configured for this workspace" });
+      return;
+    }
     if (!campusAvailable()) {
-      console.warn(`[campus-map] 404 ${req.method} ${req.originalUrl} (CAMPUS_DIR unavailable: ${CAMPUS_DIR})`);
+      console.warn(
+        `[campus-map] 404 ${req.method} ${req.originalUrl} (CAMPUS_DIR unavailable: ${CAMPUS_DIR})`,
+      );
       res.status(404).json({ error: "3D campus map not found" });
       return;
     }
@@ -174,11 +988,13 @@ async function startServer() {
       res.json({ buildings: {} });
       return;
     }
-    console.warn(`[campus-map] 404 ${req.method} ${req.originalUrl} (subPath=${subPath}, dir=${CAMPUS_DIR})`);
+    console.warn(
+      `[campus-map] 404 ${req.method} ${req.originalUrl} (subPath=${subPath}, dir=${CAMPUS_DIR})`,
+    );
     res.status(404).json({ error: "not found" });
   });
 
-  app.get("/api/events", (_req, res) => {
+  app.get("/api/events", requireAuth, (_req, res) => {
     const view = cache.view;
     if (!view) {
       res.status(503).json({ error: "collecting first data" });
@@ -187,13 +1003,95 @@ async function startServer() {
     res.json(view.events);
   });
 
-  app.get("/api/device/:id", (req, res) => {
+  app.get("/api/nodeus/status", requireAuth, (_req, res) => {
+    const dataMode = getServerDataMode();
+    const seedCidrs = (process.env.NODEUS_SEED_CIDRS || "10.10.0.0/21")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const seedRouters = (process.env.NODEUS_SEED_ROUTERS || "10.10.0.254,10.10.0.253")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sshUser = process.env.NODEUS_SSH_USER || "nodeus_ro";
+    const sshPort = Number(process.env.NODEUS_SSH_PORT) || 22;
+    const sshKeyConfigured = Boolean(
+      process.env.NODEUS_SSH_KEY_PATH && fs.existsSync(process.env.NODEUS_SSH_KEY_PATH),
+    );
+    const snmpConfigured = Boolean(process.env.NODEUS_SNMPV3_USER);
+
+    res.json({
+      mode: dataMode,
+      collectorReady: dataMode === "live" && sshKeyConfigured,
+      seedCidrs,
+      seedRouters,
+      sshUser,
+      sshPort,
+      sshKeyConfigured,
+      snmpConfigured,
+      aiGatewayConfigured: Boolean(process.env.NODEUS_AI_GATEWAY_URL),
+    });
+  });
+
+  app.post(
+    "/api/nodeus/scan",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    requireMfaForMutations,
+    (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      const dataMode = getServerDataMode();
+      const requestedSubnets = Array.isArray((req.body as { subnets?: unknown })?.subnets)
+        ? (req.body as { subnets: unknown[] }).subnets
+            .map((v) => String(v).trim())
+            .filter((v) => /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(v))
+        : [];
+      const sshKeyConfigured = Boolean(
+        process.env.NODEUS_SSH_KEY_PATH && fs.existsSync(process.env.NODEUS_SSH_KEY_PATH),
+      );
+
+      if (dataMode === "live" && !sshKeyConfigured) {
+        res.status(503).json({
+          error: "Read-only SSH key path not found on server. Set NODEUS_SSH_KEY_PATH in .env.",
+        });
+        return;
+      }
+
+      const subnets = requestedSubnets.length
+        ? requestedSubnets
+        : (process.env.NODEUS_SEED_CIDRS || "10.10.0.0/21").split(",").map((s) => s.trim());
+
+      recordAuditEvent({
+        actorUserId: user.id,
+        actorEmail: user.email,
+        action: "network_scan_started",
+        target: subnets.join(", "),
+        ipAddress: getClientIp(req),
+        outcome: "success",
+        metadata: { mode: dataMode, subnetCount: subnets.length },
+      });
+
+      res.json({
+        mode: dataMode,
+        startedAt: new Date().toISOString(),
+        subnets,
+        message:
+          dataMode === "live"
+            ? "Live ICMP + LLDP + Read-Only SSH crawl scheduled"
+            : "Demo mode active — using seeded discovery pool",
+        discovered: [],
+      });
+    },
+  );
+
+  app.get("/api/device/:id", requireAuth, (req, res) => {
     const view = cache.view;
     if (!view) {
       res.status(503).json({ error: "collecting first data" });
       return;
     }
-    const idParam = req.params.id;
+    const rawId = req.params.id;
+    const idParam = Array.isArray(rawId) ? rawId[0] ?? "" : rawId;
     if (!/^\d+$/.test(idParam)) {
       res.status(404).json({ error: "no such device" });
       return;
@@ -206,103 +1104,88 @@ async function startServer() {
     res.json(found);
   });
 
-  app.get("/api/trace", (req, res) => {
-    const view = cache.view;
-    if (!view) {
-      res.status(503).json({ error: "collecting first data" });
-      return;
-    }
-    if (!isLoggedIn(req)) {
-      res.status(401).json({ error: "Ideabase login needed" });
-      return;
-    }
-    const q = typeof req.query.q === "string" ? req.query.q.slice(0, 64) : "";
-    res.json(trace(view, q));
+  app.get(
+    "/api/trace",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    (req: AuthedRequest, res) => {
+      const view = cache.view;
+      if (!view) {
+        res.status(503).json({ error: "collecting first data" });
+        return;
+      }
+      const q = typeof req.query.q === "string" ? req.query.q.slice(0, 64) : "";
+      res.json(trace(view, q));
+    },
+  );
+
+  // Deprecated legacy auth endpoints — kept closed so nothing bypasses Better Auth
+  app.post("/api/login", (_req, res) => {
+    res.status(410).json({ error: "Use /api/auth/sign-in/email" });
   });
 
-  app.post("/api/login", (req, res) => {
-    if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
-      res.status(415).json({ error: "JSON only" });
-      return;
-    }
-    if (!PASSWORD) {
-      res.status(403).json({ error: "Login is off: set IDEABASE_PASSWORD in .env" });
-      return;
-    }
-    const now = Date.now() / 1000;
-    failures = failures.filter((t) => now - t < 60);
-    if (failures.length >= 5) {
-      res.status(429).json({ error: "Too many attempts. Wait a minute." });
-      return;
-    }
-    const candidate = Buffer.from(String((req.body as { password?: unknown })?.password ?? ""));
-    const expected = Buffer.from(PASSWORD);
-    const match =
-      candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
-    if (!match) {
-      failures.push(now);
-      res.status(401).json({ error: "Wrong password" });
-      return;
-    }
-
-    for (const [t, expiry] of sessions) {
-      if (expiry < now) sessions.delete(t);
-    }
-    const token = crypto.randomBytes(32).toString("base64url");
-    sessions.set(token, now + SESSION_SECONDS);
-
-    const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
-    const sameSite = isHttps ? "SameSite=None; Secure" : "SameSite=Lax";
-    res.setHeader(
-      "Set-Cookie",
-      `nodeus=${token}; HttpOnly; ${sameSite}; Path=/; Max-Age=${SESSION_SECONDS}`,
-    );
-    res.json({});
+  app.post("/api/logout", (_req, res) => {
+    res.setHeader("Set-Cookie", "nodeus=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
+    res.status(410).json({ error: "Use /api/auth/sign-out" });
   });
 
-  app.post("/api/logout", (req, res) => {
-    sessions.delete(getToken(req));
-    res.setHeader("Set-Cookie", "nodeus=; Max-Age=0; Path=/");
-    res.json({});
-  });
-
-  app.post("/api/move", async (req, res) => {
-    if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
-      res.status(415).json({ error: "JSON only" });
-      return;
-    }
-    if (!PASSWORD) {
-      res.status(403).json({ error: "Login is off: set IDEABASE_PASSWORD in .env" });
-      return;
-    }
-    if (!isLoggedIn(req)) {
-      res.status(401).json({ error: "Ideabase login needed" });
-      return;
-    }
-    try {
-      const [code, error] = await moveDevice(
-        cache.raw.netbox,
-        req.body,
-        cache.liveSources.netbox,
-      );
-      if (code === 200) {
-        const body = req.body as { device: number; expected: unknown; location: number };
-        console.log(
-          `moved NetBox device ${body.device}: location ${String(body.expected)} -> ${body.location}`,
+  app.post(
+    "/api/move",
+    requireAuth,
+    requireRole(["operator", "admin"]),
+    requireMfaForMutations,
+    async (req: AuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
+        res.status(415).json({ error: "JSON only" });
+        return;
+      }
+      try {
+        const [code, error] = await moveDevice(
+          cache.raw.netbox,
+          req.body,
+          cache.liveSources.netbox,
         );
+        const body = req.body as { device?: number; expected?: unknown; location?: number };
+        if (code === 200) {
+          console.log(
+            `moved NetBox device ${body.device}: location ${String(body.expected)} -> ${body.location}`,
+          );
+        }
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "netbox_device_moved",
+          target: body.device !== undefined ? String(body.device) : null,
+          ipAddress: getClientIp(req),
+          outcome: code === 200 ? "success" : "failure",
+          metadata: {
+            httpStatus: code,
+            expectedLocation: body.expected ?? null,
+            newLocation: body.location ?? null,
+          },
+        });
+        if (code === 200 || code === 409) {
+          await cache.refreshNetBox();
+        }
+        res.status(code).json(error ? { error } : {});
+      } catch (err) {
+        const msg =
+          err && typeof err === "object" && "status" in err
+            ? `NetBox refused the change (HTTP ${(err as { status: number }).status})`
+            : "NetBox is unreachable";
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "netbox_device_moved",
+          ipAddress: getClientIp(req),
+          outcome: "failure",
+          metadata: { reason: msg },
+        });
+        res.status(502).json({ error: msg });
       }
-      if (code === 200 || code === 409) {
-        await cache.refreshNetBox();
-      }
-      res.status(code).json(error ? { error } : {});
-    } catch (err) {
-      const msg =
-        err && typeof err === "object" && "status" in err
-          ? `NetBox refused the change (HTTP ${(err as { status: number }).status})`
-          : "NetBox is unreachable";
-      res.status(502).json({ error: msg });
-    }
-  });
+    },
+  );
 
   const isProd = process.env.NODE_ENV === "production";
   if (!isProd) {

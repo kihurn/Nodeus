@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist-server",
+    "rootDir": ".",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "server.ts",
+    "server/**/*.ts",
+    "src/shared/**/*.ts",
+    "src/cache.ts",
+    "src/model.ts",
+    "src/netboxWrite.ts",
+    "src/sources.ts",
+    "src/mockData.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dist-server", "dist-cli", "tests", "dashboard"]
+}

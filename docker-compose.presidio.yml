@@ -1,0 +1,49 @@
+# Optional Microsoft Presidio free-text PII sidecar for Nodeus AI Privacy Airlock.
+# Enable with: nodeus start --with-presidio
+# Attached strictly to nodeus_backend (internal: true) with zero host ports exposed.
+
+services:
+  nodeus-gateway:
+    environment:
+      PRESIDIO_ANALYZER_URL: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER_URL: http://presidio-anonymizer:3000
+
+  presidio-analyzer:
+    # Pin sha256 digest at release build time
+    image: ghcr.io/data-privacy-stack/presidio-analyzer:2.2.366-distroless
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - nodeus_backend
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health')\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  presidio-anonymizer:
+    # Pin sha256 digest at release build time
+    image: ghcr.io/data-privacy-stack/presidio-anonymizer:2.2.366
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - nodeus_backend
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health')\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

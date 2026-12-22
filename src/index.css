@@ -2,32 +2,467 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Warm Obsidian Sidebar (#21201e) */
+  --color-sidebar: #21201e;
+  --color-sidebar-hover: #2b2926;
+  --color-sidebar-active: #34322e;
+  --color-sidebar-border: #383530;
+  --color-sidebar-ink: #f5f4f0;
+  --color-sidebar-muted: #b0aca5;
+
+  /* Warm Gray Canvas + Crisp White Elevated Cards + Clear Borders */
+  --color-canvas: #f0f0f1;
+  --color-surface: #ffffff;
+  --color-inset: #e9e9eb;
+  --color-hairline: #d7d7db;
+  --color-border-strong: #c4c4ca;
+  --color-ink-primary: #21201e;
+  --color-ink-secondary: #54514b;
+  --color-ink-muted: #6e6a62;
+  --color-accent-gold: #fcbd1c;
+}
+
+:root {
+  --sidebar-bg: #21201e;
+  --sidebar-hover: #2b2926;
+  --sidebar-active: #34322e;
+  --sidebar-border: #383530;
+  --sidebar-ink: #f5f4f0;
+  --sidebar-muted: #b0aca5;
+
+  --bg-canvas: #f0f0f1;
+  --bg-surface: #ffffff;
+  --bg-inset: #e9e9eb;
+  --border-hairline: #d7d7db;
+  --border-strong: #c4c4ca;
+  --ink-primary: #21201e;
+  --ink-secondary: #54514b;
+  --ink-muted: #6e6a62;
+
+  --brand-accent: #fcbd1c;
+  --brand-accent-ink: #21201e;
+  --status-up: #059669;
+  --status-degraded: #b45309;
+  --status-degraded-icon: #d97706;
+  --status-down: #dc2626;
+  --status-ai: #0284c7;
 }
 
 @layer base {
   html {
     color-scheme: light;
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+    scrollbar-color: rgba(110, 106, 98, 0.35) transparent;
   }
-}
 
-.bg-light-grid {
-  background-color: #f8fafc;
-  background-image:
-    linear-gradient(to right, rgba(226, 232, 240, 0.72) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(226, 232, 240, 0.72) 1px, transparent 1px);
-  background-size: 24px 24px;
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(252, 189, 28, 0.78);
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle warm-depth card elevation helper */
+.nodeus-card-depth {
+  box-shadow:
+    0 1px 2px rgba(33, 32, 30, 0.045),
+    0 1px 1px rgba(33, 32, 30, 0.025);
+}
+
+/* Lightweight GPU-composited motion engine */
+@keyframes nodeusViewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nodeusRiseIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Status-distinct indicator animations */
+@keyframes nodeusPulseUp {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.45);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+    box-shadow: 0 0 0 5px rgba(5, 150, 105, 0);
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+  }
+}
+
+@keyframes nodeusPulseDegraded {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.48);
+  }
+  28% {
+    opacity: 0.52;
+    transform: scale(0.92);
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.1);
+  }
+  56% {
+    opacity: 1;
+    transform: scale(1.05);
+    box-shadow: 0 0 0 6px rgba(217, 119, 6, 0);
+  }
+}
+
+@keyframes nodeusPulseDown {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.62);
+  }
+  55% {
+    opacity: 0.85;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 7px rgba(220, 38, 38, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+@keyframes nodeusSvgPing {
+  0% {
+    r: 3.5;
+    opacity: 0.72;
+  }
+  100% {
+    r: 10.5;
+    opacity: 0;
+  }
+}
+
+@keyframes nodeusSvgWarnBreath {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes nodeusDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.42);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(0.96);
+    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0);
+  }
+}
+
+@keyframes nodeusValueFlash {
+  0% {
+    background-color: rgba(252, 189, 28, 0.22);
+    color: #21201e;
+  }
+  65% {
+    background-color: rgba(5, 150, 105, 0.1);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes nodeusDrawLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodeusPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nodeusDrawerIn {
+  from {
+    opacity: 0.6;
+    transform: translate3d(20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nodeusPollSweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nodeusBarGrow {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes nodeusBarSlideX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nodeusFlowDash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodeusFlowDashSlow {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodeusLinkFaultPulse {
+  0%,
+  100% {
+    stroke-opacity: 0.45;
+  }
+  50% {
+    stroke-opacity: 0.95;
+  }
+}
+
+@keyframes nodeusLiveBeacon {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes nodeusRowBreathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.nodeus-view-enter {
+  animation: nodeusViewEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-rise-in {
+  animation: nodeusRiseIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-dot-pulse {
+  animation: nodeusDotPulse 2.4s ease-in-out infinite;
+}
+
+.nodeus-status-up {
+  animation: nodeusPulseUp 2.8s ease-in-out infinite;
+}
+
+.nodeus-status-degraded {
+  animation: nodeusPulseDegraded 1.75s ease-in-out infinite;
+}
+
+.nodeus-status-down {
+  animation: nodeusPulseDown 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nodeus-status-muted {
+  animation: nodeusRowBreathe 3.6s ease-in-out infinite;
+}
+
+.nodeus-svg-ping-up {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodeusSvgPing 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.nodeus-svg-ping-down {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodeusSvgPing 1.25s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.nodeus-svg-warn-breath {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodeusSvgWarnBreath 1.8s ease-in-out infinite;
+}
+
+.nodeus-value-flash {
+  border-radius: 4px;
+  animation: nodeusValueFlash 520ms ease-out both;
+}
+
+.nodeus-draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: nodeusDrawLine 600ms ease-out forwards;
+}
+
+.nodeus-pop-in {
+  animation: nodeusPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-drawer-in {
+  animation: nodeusDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-poll-sweep {
+  transform-origin: left center;
+  animation: nodeusPollSweep linear forwards;
+}
+
+.nodeus-bar-grow {
+  transform-origin: bottom center;
+  animation: nodeusBarGrow 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-bar-slide {
+  transform-origin: left center;
+  animation: nodeusBarSlideX 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nodeus-flow-dash {
+  stroke-dasharray: 5 7;
+  animation: nodeusFlowDash 1.15s linear infinite;
+}
+
+.nodeus-flow-dash-slow {
+  stroke-dasharray: 4 6;
+  animation: nodeusFlowDashSlow 2.1s linear infinite;
+}
+
+.nodeus-link-fault {
+  stroke-dasharray: 4 4;
+  animation: nodeusLinkFaultPulse 1.3s ease-in-out infinite;
+}
+
+.nodeus-live-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodeusLiveBeacon 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Smooth path transitions for live-updating SVG graphs */
+.nodeus-live-line {
+  transition: d 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nodeus-view-enter,
+  .nodeus-rise-in,
+  .nodeus-dot-pulse,
+  .nodeus-status-up,
+  .nodeus-status-degraded,
+  .nodeus-status-down,
+  .nodeus-status-muted,
+  .nodeus-svg-ping-up,
+  .nodeus-svg-ping-down,
+  .nodeus-svg-warn-breath,
+  .nodeus-value-flash,
+  .nodeus-draw-line,
+  .nodeus-pop-in,
+  .nodeus-drawer-in,
+  .nodeus-poll-sweep,
+  .nodeus-bar-grow,
+  .nodeus-bar-slide,
+  .nodeus-flow-dash,
+  .nodeus-flow-dash-slow,
+  .nodeus-link-fault,
+  .nodeus-live-beacon,
+  .nodeus-live-line {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }

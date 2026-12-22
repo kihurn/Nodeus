@@ -3,13 +3,19 @@ import {
   MOCK_DRIFT_FINDINGS,
 } from "../data/assuranceData";
 import {
+  CAMPUS_BUILDING_FLOORS,
+  createDeviceFromApprovedCandidate,
   DEFAULT_AI_GATEWAY,
   MOCK_COLLECTORS,
+  MOCK_DISCOVERY_CANDIDATES,
   MOCK_INCIDENTS,
+  MOCK_LATENCY_24H,
   MOCK_NOTIFICATION_RULES,
   MOCK_SNMP_TELEMETRY,
   MOCK_STATE_CHANGES,
   MOCK_SWITCHES,
+  SCALE_ROLE_COUNTS,
+  SIMULATION_DISCOVERY_POOL,
 } from "../data/mockData";
 import type {
   AcknowledgementInfo,
@@ -18,13 +24,18 @@ import type {
   AiIncident,
   BuildingCode,
   BuildingHealthSummary,
+  CampusFloor,
   CampusLogEntry,
   CollectorComponent,
+  DeviceRole,
   DeviceStatus,
+  DiscoveryCandidate,
   DriftFinding,
+  FleetRoleSummary,
   FloorHealthSummary,
   NotificationSettings,
   OverviewSummary,
+  ScaleClusterMember,
   SearchHit,
   StateChangeEvent,
   SwitchConfigSnapshot,
@@ -32,60 +43,82 @@ import type {
   TraceCheckStep,
   UnreachableTraceResult,
 } from "../types/nodeus";
+import {
+  BUILDING_DIRECTORY,
+  buildUniformHostname,
+  parseUniformHostname,
+  ROLE_PLURAL_LABELS,
+} from "../utils/hostnameParser";
 
 export interface SimulationState {
   active: boolean;
   stage: "idle" | "soft" | "hard";
 }
 
-export interface DataService {
-  readonly isMockMode: boolean;
-  isGlobalSnmpEnabled(): boolean;
-  getAiGateway(): AiGatewayConfig;
-  setAiGatewayTarget(
-    target: AiGatewayTarget,
-    endpointUrl?: string,
-  ): Promise<AiGatewayConfig>;
-  getNotificationSettings(): NotificationSettings;
-  setPushAlertsEnabled(enabled: boolean): Promise<NotificationSettings>;
-  getSimulationState(): SimulationState;
-  simulateCoreDrop(): Promise<OverviewSummary>;
-  advanceSimulationToHard(): Promise<OverviewSummary>;
-  resetSimulation(): Promise<OverviewSummary>;
-  acknowledgeDevice(
-    deviceId: string,
-    owner: string,
-    note: string,
-  ): Promise<SwitchDevice | null>;
-  clearDeviceAcknowledgement(deviceId: string): Promise<SwitchDevice | null>;
-  acknowledgeIncident(
-    incidentId: string,
-    owner: string,
-    note: string,
-  ): Promise<AiIncident | null>;
-  clearIncidentAcknowledgement(incidentId: string): Promise<AiIncident | null>;
-  setDeviceMaintenance(
-    deviceId: string,
-    enabled: boolean,
-    durationLabel?: string,
-    reason?: string,
-  ): Promise<SwitchDevice | null>;
-  getOverview(): Promise<OverviewSummary>;
-  getDevices(): Promise<SwitchDevice[]>;
-  getDeviceById(id: string): Promise<SwitchDevice | null>;
-  getIncidents(): Promise<AiIncident[]>;
-  getConfigSnapshots(): Promise<SwitchConfigSnapshot[]>;
-  getDriftFindings(): Promise<DriftFinding[]>;
-  getCampusLogs(): Promise<CampusLogEntry[]>;
-  traceDeviceReachability(deviceId: string): Promise<UnreachableTraceResult | null>;
-  getCollectorStatus(): Promise<CollectorComponent[]>;
-  getStateChanges(): Promise<StateChangeEvent[]>;
-  search(query: string): Promise<SearchHit[]>;
-  setGlobalSnmpEnabled(enabled: boolean): Promise<SwitchDevice[]>;
-  setDeviceSnmpEnabled(deviceId: string, enabled: boolean): Promise<SwitchDevice | null>;
-  runManualDiagnostic(deviceId: string): Promise<SwitchDevice | null>;
-  triggerIcmpPoll(): Promise<OverviewSummary>;
+export interface CollectorConnectionInfo {
+  mode: "demo" | "live";
+  collectorReady: boolean;
+  seedCidrs: string[];
+  seedRouters: string[];
+  sshUser: string;
+  sshPort: number;
+  sshKeyConfigured: boolean;
+  snmpConfigured: boolean;
+  aiGatewayConfigured: boolean;
 }
+
+export interface NetworkScanResult {
+  startedAt: string;
+  completedAt: string;
+  mode: "demo" | "live";
+  subnetsScanned: string[];
+  hostsProbed: number;
+  lldpNeighborsFound: number;
+  sshReadOnlyVerified: number;
+  newCandidatesCount: number;
+  newCandidateIds: string[];
+  stages: Array<{ label: string; detail: string; durationMs: number }>;
+}
+
+export interface ApproveDiscoveryOverride {
+  buildingCode: BuildingCode;
+  floor: CampusFloor;
+  room: string;
+  role: DeviceRole;
+  uplinkParentId?: string;
+}
+
+export interface ScaleMembersQuery {
+  buildingCode?: BuildingCode;
+  role?: DeviceRole;
+  floor?: CampusFloor;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ScaleMembersResult {
+  items: ScaleClusterMember[];
+  total: number;
+  page: number;
+  pageSize: number;
+  upCount: number;
+  degradedCount: number;
+  downCount: number;
+}
+
+const CORE_DROP_DEVICE_ID = "nb-level_lg-mdf_01";
+
+const ROLE_ORDER: DeviceRole[] = [
+  "router",
+  "firewall",
+  "load_balancer",
+  "core",
+  "distribution",
+  "access",
+  "wlc",
+  "ap",
+];
 
 const FLOOR_ORDER: Record<string, number> = {
   LG: 0,
@@ -129,39 +162,26 @@ function buildBuildingSummaries(devices: SwitchDevice[]): BuildingHealthSummary[
 
     const floors: FloorHealthSummary[] = [...byFloor.entries()]
       .sort(([a], [b]) => (FLOOR_ORDER[a] ?? 99) - (FLOOR_ORDER[b] ?? 99))
-      .map(([, fDevs]) => {
-        const upCount = fDevs.filter((x) => x.effectiveStatus === "up").length;
-        const degradedCount = fDevs.filter((x) => x.effectiveStatus === "degraded").length;
-        const downCount = fDevs.filter((x) => x.effectiveStatus === "down").length;
-        const unreachableCount = fDevs.filter((x) => x.effectiveStatus === "unreachable").length;
-        const maintenanceCount = fDevs.filter((x) => x.effectiveStatus === "maintenance").length;
-        return {
-          floor: fDevs[0].location.floor,
-          deviceCount: fDevs.length,
-          upCount,
-          degradedCount,
-          downCount,
-          unreachableCount,
-          maintenanceCount,
-          status: worstStatus(fDevs.map(effectiveToBuildingStatus)),
-        };
-      });
-
-    const upCount = list.filter((x) => x.effectiveStatus === "up").length;
-    const degradedCount = list.filter((x) => x.effectiveStatus === "degraded").length;
-    const downCount = list.filter((x) => x.effectiveStatus === "down").length;
-    const unreachableCount = list.filter((x) => x.effectiveStatus === "unreachable").length;
-    const maintenanceCount = list.filter((x) => x.effectiveStatus === "maintenance").length;
+      .map(([, fDevs]) => ({
+        floor: fDevs[0].location.floor,
+        deviceCount: fDevs.length,
+        upCount: fDevs.filter((x) => x.effectiveStatus === "up").length,
+        degradedCount: fDevs.filter((x) => x.effectiveStatus === "degraded").length,
+        downCount: fDevs.filter((x) => x.effectiveStatus === "down").length,
+        unreachableCount: fDevs.filter((x) => x.effectiveStatus === "unreachable").length,
+        maintenanceCount: fDevs.filter((x) => x.effectiveStatus === "maintenance").length,
+        status: worstStatus(fDevs.map(effectiveToBuildingStatus)),
+      }));
 
     summaries.push({
       buildingCode: code,
       building: list[0].location.building,
       deviceCount: list.length,
-      upCount,
-      degradedCount,
-      downCount,
-      unreachableCount,
-      maintenanceCount,
+      upCount: list.filter((x) => x.effectiveStatus === "up").length,
+      degradedCount: list.filter((x) => x.effectiveStatus === "degraded").length,
+      downCount: list.filter((x) => x.effectiveStatus === "down").length,
+      unreachableCount: list.filter((x) => x.effectiveStatus === "unreachable").length,
+      maintenanceCount: list.filter((x) => x.effectiveStatus === "maintenance").length,
       status: worstStatus(list.map(effectiveToBuildingStatus)),
       floors,
     });
@@ -171,6 +191,21 @@ function buildBuildingSummaries(devices: SwitchDevice[]): BuildingHealthSummary[
   return summaries.sort(
     (a, b) => rank[a.status] - rank[b.status] || a.building.localeCompare(b.building),
   );
+}
+
+function buildRoleSummaries(devices: SwitchDevice[]): FleetRoleSummary[] {
+  return ROLE_ORDER.map((role) => {
+    const group = devices.filter((d) => d.role === role);
+    return {
+      role,
+      label: ROLE_PLURAL_LABELS[role],
+      count: group.length,
+      upCount: group.filter((x) => x.effectiveStatus === "up" || x.effectiveStatus === "maintenance").length,
+      degradedCount: group.filter((x) => x.effectiveStatus === "degraded").length,
+      downCount: group.filter((x) => x.effectiveStatus === "down" || x.effectiveStatus === "unreachable").length,
+      scaleCount: Math.max(SCALE_ROLE_COUNTS[role], group.length),
+    };
+  });
 }
 
 function cloneDevice(d: SwitchDevice): SwitchDevice {
@@ -215,7 +250,14 @@ function cloneIncident(inc: AiIncident): AiIncident {
     suggestedChecks: inc.suggestedChecks
       ? inc.suggestedChecks.map((chk) => ({ ...chk }))
       : undefined,
-    remediationPlaceholder: { ...inc.remediationPlaceholder },
+    remediationPreview: { ...inc.remediationPreview },
+  };
+}
+
+function cloneCandidate(c: DiscoveryCandidate): DiscoveryCandidate {
+  return {
+    ...c,
+    parsedLocation: { ...c.parsedLocation },
   };
 }
 
@@ -232,9 +274,9 @@ function applySnmpState(device: SwitchDevice, enabled: boolean): SwitchDevice {
           optics: snmpSeed.optics.map((o) => ({ ...o })),
         }
       : {
-          bandwidthInMbps: new Array(24).fill(220),
-          bandwidthOutMbps: new Array(24).fill(160),
-          sensors: { tempC: 39, fanRpm: 3600, psuStatus: "ok" },
+          bandwidthInMbps: new Array(24).fill(210),
+          bandwidthOutMbps: new Array(24).fill(150),
+          sensors: { tempC: 38, fanRpm: 3500, psuStatus: "ok" },
           optics: [],
         };
   } else {
@@ -244,15 +286,121 @@ function applySnmpState(device: SwitchDevice, enabled: boolean): SwitchDevice {
   return next;
 }
 
+function buildSyntheticFleet(): ScaleClusterMember[] {
+  const members: ScaleClusterMember[] = [];
+  const buildings: Array<{ code: BuildingCode; octet: number; apCount: number; swCount: number }> = [
+    { code: "nb", octet: 1, apCount: 320, swCount: 52 },
+    { code: "sb", octet: 2, apCount: 286, swCount: 44 },
+    { code: "nub", octet: 3, apCount: 224, swCount: 34 },
+    { code: "eb", octet: 4, apCount: 146, swCount: 22 },
+    { code: "gc", octet: 5, apCount: 80, swCount: 12 },
+  ];
+
+  for (const b of buildings) {
+    const floors = CAMPUS_BUILDING_FLOORS[b.code];
+    for (let i = 1; i <= b.swCount; i++) {
+      const floor = floors[(i - 1) % floors.length];
+      const room = `idf_${String(i).padStart(2, "0")}`;
+      const isDown = b.code === "nub" && floor === "4" && i === 4;
+      const isDeg =
+        (b.code === "sb" && floor === "2" && i === 2) ||
+        (b.code === "eb" && floor === "LG" && i === 1);
+      members.push({
+        hostname: `${b.code}-level_${floor.toLowerCase()}-${room}`,
+        ip: `10.10.${b.octet}.${10 + i}`,
+        role: i % 9 === 0 ? "distribution" : "access",
+        buildingCode: b.code,
+        floor,
+        room: `${b.code.toUpperCase()}-${floor}IDF-${String(i).padStart(2, "0")}`,
+        status: isDown ? "down" : isDeg ? "degraded" : "up",
+        latencyMs: isDown ? null : isDeg ? 96.4 : Number((2.8 + ((i * 7) % 24) * 0.1).toFixed(1)),
+      });
+    }
+
+    for (let i = 1; i <= b.apCount; i++) {
+      const floor = floors[(i - 1) % floors.length];
+      const rmNum = 100 + ((i - 1) % 38) + 1;
+      const isDeg = b.code === "sb" && floor === "2" && (i === 2 || i === 18);
+      members.push({
+        hostname: `${b.code}-level_${floor.toLowerCase()}-rm${rmNum}-ap_${String(((i - 1) % 4) + 1).padStart(2, "0")}`,
+        ip: `10.20.${b.octet * 10 + Math.floor(i / 250)}.${(i % 240) + 10}`,
+        role: "ap",
+        buildingCode: b.code,
+        floor,
+        room: `${b.code.toUpperCase()}-${floor}RM${rmNum}`,
+        status: isDeg ? "degraded" : "up",
+        latencyMs: isDeg ? 148.2 : Number((3.9 + ((i * 5) % 19) * 0.12).toFixed(1)),
+        clients: 6 + ((i * 13) % 42),
+      });
+    }
+  }
+
+  return members;
+}
+
+const SYNTHETIC_FLEET = buildSyntheticFleet();
+
+export interface DataService {
+  readonly isMockMode: boolean;
+  isGlobalSnmpEnabled(): boolean;
+  getAiGateway(): AiGatewayConfig;
+  setAiGatewayTarget(target: AiGatewayTarget, endpointUrl?: string): Promise<AiGatewayConfig>;
+  getNotificationSettings(): NotificationSettings;
+  setPushAlertsEnabled(enabled: boolean): Promise<NotificationSettings>;
+  getSimulationState(): SimulationState;
+  simulateCoreDrop(): Promise<OverviewSummary>;
+  advanceSimulationToHard(): Promise<OverviewSummary>;
+  resetSimulation(): Promise<OverviewSummary>;
+  acknowledgeDevice(deviceId: string, owner: string, note: string): Promise<SwitchDevice | null>;
+  clearDeviceAcknowledgement(deviceId: string): Promise<SwitchDevice | null>;
+  acknowledgeIncident(incidentId: string, owner: string, note: string): Promise<AiIncident | null>;
+  clearIncidentAcknowledgement(incidentId: string): Promise<AiIncident | null>;
+  setDeviceMaintenance(
+    deviceId: string,
+    enabled: boolean,
+    durationLabel?: string,
+    reason?: string,
+  ): Promise<SwitchDevice | null>;
+  getOverview(): Promise<OverviewSummary>;
+  getDevices(): Promise<SwitchDevice[]>;
+  getDeviceById(id: string): Promise<SwitchDevice | null>;
+  getIncidents(): Promise<AiIncident[]>;
+  getConfigSnapshots(): Promise<SwitchConfigSnapshot[]>;
+  getDriftFindings(): Promise<DriftFinding[]>;
+  getCampusLogs(): Promise<CampusLogEntry[]>;
+  getDiscoveryCandidates(): Promise<DiscoveryCandidate[]>;
+  approveDiscoveryCandidate(
+    id: string,
+    override?: ApproveDiscoveryOverride,
+  ): Promise<{ device: SwitchDevice; candidate: DiscoveryCandidate } | null>;
+  dismissDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null>;
+  restoreDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null>;
+  simulateNewDiscovery(): Promise<DiscoveryCandidate>;
+  getConnectionInfo(): Promise<CollectorConnectionInfo>;
+  runNetworkScan(subnets?: string[]): Promise<NetworkScanResult>;
+  getScaleClusterMembers(query?: ScaleMembersQuery): ScaleMembersResult;
+  traceDeviceReachability(deviceId: string): Promise<UnreachableTraceResult | null>;
+  getCollectorStatus(): Promise<CollectorComponent[]>;
+  getStateChanges(): Promise<StateChangeEvent[]>;
+  search(query: string): Promise<SearchHit[]>;
+  setGlobalSnmpEnabled(enabled: boolean): Promise<SwitchDevice[]>;
+  setDeviceSnmpEnabled(deviceId: string, enabled: boolean): Promise<SwitchDevice | null>;
+  runManualDiagnostic(deviceId: string): Promise<SwitchDevice | null>;
+  triggerIcmpPoll(): Promise<OverviewSummary>;
+}
+
 class MockDataService implements DataService {
-  readonly isMockMode = true;
+  readonly isMockMode: boolean = true;
   private globalSnmpEnabled = false;
   private aiGateway: AiGatewayConfig = { ...DEFAULT_AI_GATEWAY };
   private pushAlertsEnabled = false;
   private simulationState: SimulationState = { active: false, stage: "idle" };
   private devices: SwitchDevice[] = MOCK_SWITCHES.map((d) => cloneDevice(d));
+  private discoveryCandidates: DiscoveryCandidate[] = MOCK_DISCOVERY_CANDIDATES.map(cloneCandidate);
+  private simDiscoveryCursor = 0;
   private incidentAcknowledgements = new Map<string, AcknowledgementInfo>();
   private extraEvents: StateChangeEvent[] = [];
+  private extraDiscoveryLogs: CampusLogEntry[] = [];
   private lastPollIso = new Date().toISOString();
 
   private getEffectiveDevices(): SwitchDevice[] {
@@ -300,54 +448,56 @@ class MockDataService implements DataService {
     const rawIncidents: AiIncident[] = MOCK_INCIDENTS.map((inc) => cloneIncident(inc));
 
     if (this.simulationState.active) {
-      const core = byId.get("sw-nb-lg-01");
+      const core = byId.get(CORE_DROP_DEVICE_ID);
       const suppressedChildren = effectiveDevices.filter(
-        (d) => d.effectiveStatus === "unreachable" && d.unreachableParentHostname === "nb-lg-core-01",
+        (d) =>
+          d.effectiveStatus === "unreachable" &&
+          d.unreachableParentHostname === CORE_DROP_DEVICE_ID,
       );
       const isSoft = this.simulationState.stage === "soft";
       const simIncident: AiIncident = {
         id: "inc-sim-core-01",
         title: isSoft
-          ? "Primary Core Switch nb-lg-core-01 Soft Down (2/3 Retries)"
-          : "Primary Core Switch nb-lg-core-01 Hard Down — Downstream Alerts Suppressed",
+          ? `Core ${CORE_DROP_DEVICE_ID} Soft Down (2/3 Retries)`
+          : `Core ${CORE_DROP_DEVICE_ID} Hard Down — Downstream Suppressed`,
         severity: "critical",
         status: "active",
         createdAt: new Date().toISOString(),
-        rootCauseDeviceId: "sw-nb-lg-01",
-        rootCauseHostname: "nb-lg-core-01",
-        affectedDeviceIds: ["sw-nb-lg-01", ...suppressedChildren.map((c) => c.id)],
-        affectedHostnames: ["nb-lg-core-01", ...suppressedChildren.map((c) => c.hostname)],
+        rootCauseDeviceId: CORE_DROP_DEVICE_ID,
+        rootCauseHostname: CORE_DROP_DEVICE_ID,
+        affectedDeviceIds: [CORE_DROP_DEVICE_ID, ...suppressedChildren.map((c) => c.id)],
+        affectedHostnames: [CORE_DROP_DEVICE_ID, ...suppressedChildren.map((c) => c.hostname)],
         affectedBuildingCodes: ["nb", "nub", "eb"],
         suppressedChildIds: suppressedChildren.map((c) => c.id),
         suppressedChildHostnames: suppressedChildren.map((c) => c.hostname),
         deterministicSummary: isSoft
-          ? `nb-lg-core-01 (10.10.0.1) missed 2/3 ICMP probes (Soft state). Parent-child dependency graph pre-flagged ${suppressedChildren.length} downstream switches as Unreachable (Parent Down) to prevent alert storms.`
-          : `nb-lg-core-01 (10.10.0.1) failed 3/3 ICMP probes (Hard Down, 100% loss). Parent-child reachability automatically suppressed ${suppressedChildren.length} duplicate Critical alerts across North, University, and East distribution/access switches.`,
+          ? `${CORE_DROP_DEVICE_ID} (10.10.0.1) missed 2/3 ICMP probes (Soft state). ${suppressedChildren.length} downstream nodes pre-flagged as Unreachable (Parent Down).`
+          : `${CORE_DROP_DEVICE_ID} (10.10.0.1) failed 3/3 ICMP probes (Hard Down, 100% loss). Suppressed ${suppressedChildren.length} duplicate alerts across North, University, and East buildings.`,
         interfaceErrorsSummary:
           core?.ssh.interfaces
             .map((i) => `${i.name}: ${i.status} (${i.crcErrors} CRC)`)
             .slice(0, 2)
-            .join(" · ") || "nb-lg-core-01 management ICMP/SSH unreachable",
+            .join(" · ") || `${CORE_DROP_DEVICE_ID} ICMP/SSH unreachable`,
         aiHypothesis:
-          "Primary core chassis power or supervisor failover in NB-LGMDF-01; upstream peer sb-g-core-01 remains healthy via South Building path.",
+          "Primary core chassis power or supervisor failover in NB-LGMDF-01; peer sb-level_g-mdf_01 remains healthy.",
         confidence: 96,
         suggestedChecks: [
           {
             command: "display interface 10GE1/0/1",
-            purpose: "Verify cross-campus core peer link state from sb-g-core-01",
-            targetHostname: "sb-g-core-01",
+            purpose: "Verify cross-campus core peer link from sb-level_g-mdf_01",
+            targetHostname: "sb-level_g-mdf_01",
           },
           {
             command: "display ospf peer brief",
-            purpose: "Confirm OSPF Area 0 adjacency loss toward nb-lg-core-01",
-            targetHostname: "sb-g-core-01",
+            purpose: `Confirm OSPF Area 0 adjacency loss toward ${CORE_DROP_DEVICE_ID}`,
+            targetHostname: "sb-level_g-mdf_01",
           },
         ],
-        remediationPlaceholder: {
+        remediationPreview: {
           command: "display alarm active ; display power",
           undoCommand: "n/a (physical console / UPS inspection)",
-          description: "Verify NB-LGMDF-01 rack PDU & core supervisor LED status before failback",
-          phase3Locked: true,
+          description: "Verify NB-LGMDF-01 rack PDU & supervisor LED status before failback",
+          readOnlyLocked: true,
         },
       };
       rawIncidents.unshift(simIncident);
@@ -357,11 +507,7 @@ class MockDataService implements DataService {
     for (const inc of rawIncidents) {
       const rootDev = byId.get(inc.rootCauseDeviceId);
       if (rootDev) {
-        // Suppress if root device is in scheduled maintenance or unreachable behind a down parent
-        if (rootDev.effectiveStatus === "maintenance") {
-          continue;
-        }
-        if (rootDev.effectiveStatus === "unreachable") {
+        if (rootDev.effectiveStatus === "maintenance" || rootDev.effectiveStatus === "unreachable") {
           continue;
         }
         if (rootDev.effectiveStatus === "up" && !this.simulationState.active) {
@@ -404,7 +550,7 @@ class MockDataService implements DataService {
         gateway.enabled && gateway.status === "online"
           ? `${targetLabel} — Connected`
           : targetLabel,
-      phase: "gateway",
+      kind: "gateway",
       state:
         gateway.enabled && gateway.status === "online"
           ? "active"
@@ -414,7 +560,7 @@ class MockDataService implements DataService {
       detail:
         gateway.enabled && gateway.status === "online"
           ? `Optional AI hypotheses active via ${gateway.endpointUrl}`
-          : "Standalone core rule telemetry active (AI offline is a healthy normal state)",
+          : "Deterministic ICMP + SSH telemetry runs standalone",
     };
 
     const maintCount = effectiveDevices.filter((d) => d.effectiveStatus === "maintenance").length;
@@ -422,7 +568,7 @@ class MockDataService implements DataService {
 
     return MOCK_COLLECTORS.map((col) => {
       if (col.id === "col-gateway") return gatewayCollector;
-      if (col.id === "col-phase1") {
+      if (col.id === "col-polling") {
         return {
           ...col,
           detail: `${col.detail}${maintCount > 0 ? ` · ${maintCount} in maintenance` : ""}${supCount > 0 ? ` · ${supCount} suppressed` : ""}`,
@@ -490,7 +636,7 @@ class MockDataService implements DataService {
     this.simulationState = { active: true, stage: "soft" };
 
     this.devices = this.devices.map((d) => {
-      if (d.id !== "sw-nb-lg-01") return d;
+      if (d.id !== CORE_DROP_DEVICE_ID) return d;
       const next = cloneDevice(d);
       next.ping.status = "down";
       next.ping.latencyMs = null;
@@ -515,8 +661,8 @@ class MockDataService implements DataService {
       {
         id: `ev-sim-${Date.now()}`,
         timestamp: nowIso,
-        deviceId: "sw-nb-lg-01",
-        hostname: "nb-lg-core-01",
+        deviceId: CORE_DROP_DEVICE_ID,
+        hostname: CORE_DROP_DEVICE_ID,
         buildingCode: "nb",
         building: "North Building",
         floor: "LG",
@@ -527,7 +673,7 @@ class MockDataService implements DataService {
         isFlapping: false,
         latencyMs: null,
         packetLossPct: 100,
-        message: `Simulated Core Drop (Soft 2/3) · ${suppressedCount} downstream devices marked Unreachable (Parent Down)`,
+        message: `Core Drop (Soft 2/3) · ${suppressedCount} downstream devices marked Unreachable`,
       },
       ...this.extraEvents,
     ];
@@ -543,7 +689,7 @@ class MockDataService implements DataService {
     this.simulationState = { active: true, stage: "hard" };
 
     this.devices = this.devices.map((d) => {
-      if (d.id !== "sw-nb-lg-01") return d;
+      if (d.id !== CORE_DROP_DEVICE_ID) return d;
       const next = cloneDevice(d);
       next.stateType = "hard";
       next.retryCount = "3/3";
@@ -559,8 +705,8 @@ class MockDataService implements DataService {
       {
         id: `ev-sim-hard-${Date.now()}`,
         timestamp: nowIso,
-        deviceId: "sw-nb-lg-01",
-        hostname: "nb-lg-core-01",
+        deviceId: CORE_DROP_DEVICE_ID,
+        hostname: CORE_DROP_DEVICE_ID,
         buildingCode: "nb",
         building: "North Building",
         floor: "LG",
@@ -571,7 +717,7 @@ class MockDataService implements DataService {
         isFlapping: false,
         latencyMs: null,
         packetLossPct: 100,
-        message: `Escalated to Hard Down (3/3) · Root Core alert active, ${suppressedCount} child alerts suppressed`,
+        message: `Escalated to Hard Down (3/3) · ${suppressedCount} child alerts suppressed`,
       },
       ...this.extraEvents,
     ];
@@ -582,15 +728,12 @@ class MockDataService implements DataService {
   async resetSimulation(): Promise<OverviewSummary> {
     this.simulationState = { active: false, stage: "idle" };
     this.extraEvents = [];
-    const baselineCore = MOCK_SWITCHES.find((d) => d.id === "sw-nb-lg-01");
+    const baselineCore = MOCK_SWITCHES.find((d) => d.id === CORE_DROP_DEVICE_ID);
     if (baselineCore) {
       this.devices = this.devices.map((d) => {
-        if (d.id !== "sw-nb-lg-01") return d;
+        if (d.id !== CORE_DROP_DEVICE_ID) return d;
         const restored = cloneDevice(baselineCore);
-        if (this.globalSnmpEnabled) {
-          return applySnmpState(restored, true);
-        }
-        return restored;
+        return this.globalSnmpEnabled ? applySnmpState(restored, true) : restored;
       });
     }
     this.incidentAcknowledgements.delete("inc-sim-core-01");
@@ -602,12 +745,11 @@ class MockDataService implements DataService {
     owner: string,
     note: string,
   ): Promise<SwitchDevice | null> {
-    const nowIso = new Date().toISOString();
     const ack: AcknowledgementInfo = {
       acknowledged: true,
       owner: owner.trim() || "NOC Engineer",
       note: note.trim() || "Investigating alert",
-      acknowledgedAt: nowIso,
+      acknowledgedAt: new Date().toISOString(),
     };
     this.devices = this.devices.map((d) => {
       if (d.id !== deviceId) return d;
@@ -633,22 +775,19 @@ class MockDataService implements DataService {
     owner: string,
     note: string,
   ): Promise<AiIncident | null> {
-    const nowIso = new Date().toISOString();
     const ack: AcknowledgementInfo = {
       acknowledged: true,
       owner: owner.trim() || "NOC Engineer",
       note: note.trim() || "Acknowledged by operator",
-      acknowledgedAt: nowIso,
+      acknowledgedAt: new Date().toISOString(),
     };
     this.incidentAcknowledgements.set(incidentId, ack);
 
-    const incidents = await this.getIncidents();
-    const target = incidents.find((i) => i.id === incidentId) ?? null;
+    const target = (await this.getIncidents()).find((i) => i.id === incidentId);
     if (target) {
       await this.acknowledgeDevice(target.rootCauseDeviceId, ack.owner, ack.note);
     }
-    const refreshed = await this.getIncidents();
-    return refreshed.find((i) => i.id === incidentId) ?? null;
+    return (await this.getIncidents()).find((i) => i.id === incidentId) ?? null;
   }
 
   async clearIncidentAcknowledgement(incidentId: string): Promise<AiIncident | null> {
@@ -657,8 +796,7 @@ class MockDataService implements DataService {
     if (existing) {
       await this.clearDeviceAcknowledgement(existing.rootCauseDeviceId);
     }
-    const refreshed = await this.getIncidents();
-    return refreshed.find((i) => i.id === incidentId) ?? null;
+    return (await this.getIncidents()).find((i) => i.id === incidentId) ?? null;
   }
 
   async setDeviceMaintenance(
@@ -686,6 +824,200 @@ class MockDataService implements DataService {
     return this.getDeviceById(deviceId);
   }
 
+  async getDiscoveryCandidates(): Promise<DiscoveryCandidate[]> {
+    return this.discoveryCandidates.map(cloneCandidate);
+  }
+
+  async approveDiscoveryCandidate(
+    id: string,
+    override?: ApproveDiscoveryOverride,
+  ): Promise<{ device: SwitchDevice; candidate: DiscoveryCandidate } | null> {
+    const candidate = this.discoveryCandidates.find((c) => c.id === id);
+    if (!candidate) return null;
+
+    const buildingCode = override?.buildingCode ?? candidate.parsedLocation.buildingCode ?? "nb";
+    const floor = override?.floor ?? candidate.parsedLocation.floor ?? "G";
+    const role = override?.role ?? candidate.suggestedRole;
+    const roomInput =
+      override?.room ??
+      candidate.parsedLocation.room ??
+      `${buildingCode.toUpperCase()}-${floor}IDF-01`;
+    const building = BUILDING_DIRECTORY[buildingCode];
+
+    let hostname = buildUniformHostname(buildingCode, floor, roomInput, role, 1);
+    if (candidate.parseConfidence === "exact" && !override) {
+      hostname = candidate.rawHostname.toLowerCase();
+    }
+    // Avoid ID collisions
+    let suffix = 2;
+    const baseName = hostname;
+    while (this.devices.some((d) => d.id === hostname)) {
+      hostname = `${baseName}_${suffix++}`;
+    }
+
+    const uplinkParentId =
+      override?.uplinkParentId ??
+      candidate.observedUplinkDeviceId ??
+      this.devices.find(
+        (d) =>
+          d.location.buildingCode === buildingCode &&
+          (d.role === "distribution" || d.role === "core"),
+      )?.id;
+
+    const newDevice = createDeviceFromApprovedCandidate(candidate, {
+      hostname,
+      buildingCode,
+      building,
+      floor,
+      room: roomInput.toUpperCase(),
+      role,
+      uplinkParentId,
+    });
+
+    if (this.globalSnmpEnabled) {
+      this.devices.push(applySnmpState(newDevice, true));
+    } else {
+      this.devices.push(newDevice);
+    }
+
+    const nowIso = new Date().toISOString();
+    this.discoveryCandidates = this.discoveryCandidates.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            status: "approved",
+            reviewedAt: nowIso,
+            reviewedBy: "NOC Engineer",
+            parsedLocation: {
+              building,
+              buildingCode,
+              floor,
+              room: roomInput.toUpperCase(),
+              mapNodeId: `${buildingCode}:${floor}`,
+            },
+            suggestedRole: role,
+          }
+        : c,
+    );
+
+    this.extraDiscoveryLogs.unshift({
+      id: `log-disc-app-${Date.now()}`,
+      timestamp: nowIso,
+      deviceId: newDevice.id,
+      hostname: newDevice.hostname,
+      ip: newDevice.ip,
+      buildingCode,
+      building,
+      floor,
+      severity: "info",
+      facility: "DISCOVERY",
+      source: "discovery",
+      message: `Approved ${candidate.rawHostname} into inventory as ${newDevice.hostname}`,
+    });
+
+    const updated = this.discoveryCandidates.find((c) => c.id === id)!;
+    return { device: cloneDevice(newDevice), candidate: cloneCandidate(updated) };
+  }
+
+  async dismissDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null> {
+    const nowIso = new Date().toISOString();
+    const target = this.discoveryCandidates.find((c) => c.id === id);
+    if (!target) return null;
+    this.discoveryCandidates = this.discoveryCandidates.map((c) =>
+      c.id === id ? { ...c, status: "dismissed", reviewedAt: nowIso, reviewedBy: "NOC Engineer" } : c,
+    );
+    const updated = this.discoveryCandidates.find((c) => c.id === id)!;
+    return cloneCandidate(updated);
+  }
+
+  async restoreDiscoveryCandidate(id: string): Promise<DiscoveryCandidate | null> {
+    const target = this.discoveryCandidates.find((c) => c.id === id);
+    if (!target) return null;
+    this.discoveryCandidates = this.discoveryCandidates.map((c) =>
+      c.id === id ? { ...c, status: "pending", reviewedAt: undefined, reviewedBy: undefined } : c,
+    );
+    const updated = this.discoveryCandidates.find((c) => c.id === id)!;
+    return cloneCandidate(updated);
+  }
+
+  async simulateNewDiscovery(): Promise<DiscoveryCandidate> {
+    const seed = SIMULATION_DISCOVERY_POOL[this.simDiscoveryCursor % SIMULATION_DISCOVERY_POOL.length];
+    this.simDiscoveryCursor += 1;
+    const parsed = parseUniformHostname(seed.rawHostname, seed.hintRole);
+    const nowIso = new Date().toISOString();
+
+    const candidate: DiscoveryCandidate = {
+      id: `disc-sim-${Date.now()}`,
+      detectedAt: nowIso,
+      source: seed.source,
+      rawHostname:
+        this.simDiscoveryCursor > SIMULATION_DISCOVERY_POOL.length
+          ? `${seed.rawHostname}_${this.simDiscoveryCursor}`
+          : seed.rawHostname,
+      ip: seed.ip,
+      mac: seed.mac,
+      vendor: seed.vendor,
+      model: seed.model,
+      osVersion: seed.osVersion,
+      observedUplinkDeviceId: seed.observedUplinkDeviceId,
+      observedUplinkPort: seed.observedUplinkPort,
+      suggestedRole: parsed.role,
+      parsedLocation: {
+        building: parsed.building,
+        buildingCode: parsed.buildingCode,
+        floor: parsed.floor,
+        room: parsed.room,
+        mapNodeId: parsed.mapNodeId,
+      },
+      parseConfidence: parsed.confidence,
+      parseReason: parsed.reason,
+      status: "pending",
+    };
+
+    this.discoveryCandidates = [candidate, ...this.discoveryCandidates];
+    this.extraDiscoveryLogs.unshift({
+      id: `log-disc-${Date.now()}`,
+      timestamp: nowIso,
+      deviceId: candidate.id,
+      hostname: candidate.rawHostname,
+      ip: candidate.ip,
+      buildingCode: parsed.buildingCode ?? "nb",
+      building: parsed.building ?? "Unassigned",
+      floor: parsed.floor ?? "G",
+      severity: "info",
+      facility: "DISCOVERY",
+      source: "discovery",
+      message: `Detected via ${candidate.source.toUpperCase()} · ${parsed.reason}`,
+    });
+
+    return cloneCandidate(candidate);
+  }
+
+  getScaleClusterMembers(params: ScaleMembersQuery = {}): ScaleMembersResult {
+    const page = Math.max(1, params.page ?? 1);
+    const pageSize = Math.max(5, Math.min(50, params.pageSize ?? 12));
+    const q = (params.query ?? "").trim().toLowerCase();
+
+    const filtered = SYNTHETIC_FLEET.filter((m) => {
+      if (params.buildingCode && m.buildingCode !== params.buildingCode) return false;
+      if (params.role && m.role !== params.role) return false;
+      if (params.floor && m.floor !== params.floor) return false;
+      if (q && !`${m.hostname} ${m.ip} ${m.room}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      upCount: filtered.filter((m) => m.status === "up").length,
+      degradedCount: filtered.filter((m) => m.status === "degraded").length,
+      downCount: filtered.filter((m) => m.status === "down").length,
+    };
+  }
+
   async getDevices(): Promise<SwitchDevice[]> {
     return this.getEffectiveDevices();
   }
@@ -696,8 +1028,7 @@ class MockDataService implements DataService {
   }
 
   async getIncidents(): Promise<AiIncident[]> {
-    const effective = this.getEffectiveDevices();
-    return this.buildActiveIncidents(effective);
+    return this.buildActiveIncidents(this.getEffectiveDevices());
   }
 
   async getConfigSnapshots(): Promise<SwitchConfigSnapshot[]> {
@@ -713,7 +1044,7 @@ class MockDataService implements DataService {
 
   async getCampusLogs(): Promise<CampusLogEntry[]> {
     const effective = this.getEffectiveDevices();
-    const entries: CampusLogEntry[] = [];
+    const entries: CampusLogEntry[] = [...this.extraDiscoveryLogs];
 
     for (const ev of [...this.extraEvents, ...MOCK_STATE_CHANGES]) {
       const dev = effective.find((d) => d.id === ev.deviceId);
@@ -768,91 +1099,80 @@ class MockDataService implements DataService {
     const byId = new Map(effective.map((d) => [d.id, d]));
     const parent = target.uplinkParentId ? byId.get(target.uplinkParentId) : undefined;
     const aiOnline = this.aiGateway.enabled && this.aiGateway.status === "online";
-    const activeIncidents = this.buildActiveIncidents(effective);
-    const matchingInc = activeIncidents.find((i) => i.affectedDeviceIds.includes(target.id));
+    const matchingInc = this.buildActiveIncidents(effective).find((i) =>
+      i.affectedDeviceIds.includes(target.id),
+    );
 
     const steps: TraceCheckStep[] = [];
 
-    // Step 1: ICMP reachability check
     if (target.effectiveStatus === "maintenance") {
       steps.push({
         stepNumber: 1,
-        title: "ICMP Reachability Check",
+        title: "ICMP Reachability",
         status: "info",
-        summary: `Maintenance window active (${target.maintenance?.durationLabel ?? "active"})`,
-        detail: `Alerts suppressed (${target.maintenance?.reason ?? "scheduled maintenance"}). Underlying probe: ${
-          target.ping.latencyMs !== null ? `${target.ping.latencyMs} ms` : "timeout"
-        }.`,
+        summary: `Maintenance active (${target.maintenance?.durationLabel ?? "active"})`,
+        detail: `Alerts suppressed (${target.maintenance?.reason ?? "scheduled maintenance"}).`,
       });
     } else if (target.ping.status === "down" || target.effectiveStatus === "unreachable") {
       steps.push({
         stepNumber: 1,
-        title: "ICMP Reachability Check",
+        title: "ICMP Reachability",
         status: "fail",
-        summary: `100% packet loss (${target.stateType === "soft" ? `Soft ${target.retryCount ?? "2/3"}` : "Hard Down 3/3"})`,
-        detail: `Last ICMP echo to ${target.ip} timed out at ${target.ping.lastPolledAt}.`,
+        summary: `100% loss (${target.stateType === "soft" ? `Soft ${target.retryCount ?? "2/3"}` : "Hard 3/3"})`,
+        detail: `Last echo to ${target.ip} timed out at ${target.ping.lastPolledAt}.`,
       });
     } else if (target.ping.status === "degraded") {
       steps.push({
         stepNumber: 1,
-        title: "ICMP Reachability Check",
+        title: "ICMP Reachability",
         status: "warn",
-        summary: `RTT ${target.ping.latencyMs ?? "—"} ms · ${target.ping.packetLossPct}% loss`,
-        detail: `Exceeds healthy campus baseline (<10 ms, 0% loss). State: ${target.stateType}${
-          target.retryCount ? ` (${target.retryCount})` : ""
-        }${target.isFlapping ? ", Flapping" : ""}.`,
+        summary: `${target.ping.latencyMs ?? "—"} ms · ${target.ping.packetLossPct}% loss`,
+        detail: `Above baseline (<10 ms, 0% loss). State: ${target.stateType}${target.isFlapping ? ", Flapping" : ""}.`,
       });
     } else {
       steps.push({
         stepNumber: 1,
-        title: "ICMP Reachability Check",
+        title: "ICMP Reachability",
         status: "pass",
-        summary: `Reachable · ${target.ping.latencyMs ?? 0} ms RTT (0% loss)`,
-        detail: `Continuous 30s ICMP probe healthy on ${target.ip}.`,
+        summary: `Reachable · ${target.ping.latencyMs ?? 0} ms (0% loss)`,
+        detail: `30s ICMP probe healthy on ${target.ip}.`,
       });
     }
 
-    // Step 2: Upstream parent switch check
     if (!parent) {
       steps.push({
         stepNumber: 2,
-        title: "Upstream Parent Switch Check",
+        title: "Upstream Parent",
         status: target.effectiveStatus === "down" ? "fail" : "info",
-        summary: `${target.hostname} is a campus Core root node`,
-        detail:
-          target.effectiveStatus === "down"
-            ? "No upstream campus parent switch; outage originates at this Core device or its management path."
-            : "Core chassis reports directly via campus backbone.",
+        summary: `${target.hostname} is a top-level edge node`,
+        detail: "No upstream campus switch; connects directly to WAN / ISP transit.",
       });
     } else if (parent.effectiveStatus === "down" || parent.effectiveStatus === "unreachable") {
       steps.push({
         stepNumber: 2,
-        title: "Upstream Parent Switch Check",
+        title: "Upstream Parent",
         status: "fail",
-        summary: `Parent ${parent.hostname} (${parent.ip}) is ${
-          parent.effectiveStatus === "unreachable" ? "Unreachable" : "Down"
-        }`,
-        detail: `Upstream dependency failed before reaching ${target.hostname}. Child alert suppressed as Unreachable (Parent Down).`,
+        summary: `${parent.hostname} is ${parent.effectiveStatus === "unreachable" ? "Unreachable" : "Down"}`,
+        detail: `Child alerts for ${target.hostname} suppressed as Unreachable (Parent Down).`,
       });
     } else if (parent.effectiveStatus === "degraded") {
       steps.push({
         stepNumber: 2,
-        title: "Upstream Parent Switch Check",
+        title: "Upstream Parent",
         status: "warn",
-        summary: `Parent ${parent.hostname} is Degraded (${parent.ping.latencyMs ?? "—"} ms)`,
-        detail: `Upstream parent responds to ICMP with packet loss (${parent.ping.packetLossPct}%).`,
+        summary: `${parent.hostname} degraded (${parent.ping.latencyMs ?? "—"} ms)`,
+        detail: `Upstream parent shows ${parent.ping.packetLossPct}% packet loss.`,
       });
     } else {
       steps.push({
         stepNumber: 2,
-        title: "Upstream Parent Switch Check",
+        title: "Upstream Parent",
         status: "pass",
-        summary: `Parent ${parent.hostname} (${parent.ip}) is Up (${parent.ping.latencyMs ?? "—"} ms)`,
-        detail: `Upstream distribution/core switch is healthy, isolating fault to the link or ${target.hostname}.`,
+        summary: `${parent.hostname} is Up (${parent.ping.latencyMs ?? "—"} ms)`,
+        detail: `Fault isolated to the link or ${target.hostname}.`,
       });
     }
 
-    // Step 3: Last known upstream LLDP port & SSH link state
     const parentPortMatch = parent?.ssh.interfaces.find(
       (iface) =>
         iface.description?.toLowerCase().includes(target.hostname.toLowerCase()) ||
@@ -876,53 +1196,48 @@ class MockDataService implements DataService {
         parentPortMatch.inputErrors > 0;
       steps.push({
         stepNumber: 3,
-        title: "Upstream LLDP Port & SSH Link State",
+        title: "LLDP Port & Counters",
         status: parentPortMatch.status !== "up" ? "fail" : portBad ? "warn" : "pass",
         summary: `${parent.hostname} ${parentPortMatch.name}: ${parentPortMatch.status.toUpperCase()} (${parentPortMatch.speed})`,
-        detail: `CRC errors: ${parentPortMatch.crcErrors} · Input errors: ${parentPortMatch.inputErrors} · Desc: ${
-          parentPortMatch.description ?? "—"
-        }.`,
+        detail: `CRC: ${parentPortMatch.crcErrors} · Input err: ${parentPortMatch.inputErrors}.`,
       });
     } else if (highestErrorIface && (highestErrorIface.crcErrors > 0 || highestErrorIface.status !== "up")) {
       upstreamPortLabel = highestErrorIface.name;
       steps.push({
         stepNumber: 3,
-        title: "Local Uplink & SSH Interface Counters",
+        title: "Local Interface Counters",
         status: highestErrorIface.status !== "up" ? "fail" : "warn",
-        summary: `${target.hostname} ${highestErrorIface.name}: ${highestErrorIface.status.toUpperCase()} · ${highestErrorIface.crcErrors} CRC`,
-        detail: `Input errors: ${highestErrorIface.inputErrors}, CPU: ${
-          target.ssh.cpuPct !== null ? `${target.ssh.cpuPct}%` : "—"
-        }.`,
+        summary: `${highestErrorIface.name}: ${highestErrorIface.status.toUpperCase()} · ${highestErrorIface.crcErrors} CRC`,
+        detail: `Input err: ${highestErrorIface.inputErrors} · CPU: ${target.ssh.cpuPct ?? "—"}%.`,
       });
     } else {
       upstreamPortLabel = localUplink?.name;
       steps.push({
         stepNumber: 3,
-        title: "Last Known LLDP & SSH Interface State",
+        title: "LLDP & SSH State",
         status: target.ssh.reachable ? "pass" : "warn",
         summary: localUplink
-          ? `${target.hostname} ${localUplink.name}: ${localUplink.status.toUpperCase()} (${localUplink.speed})`
-          : "Cached SSH inventory snapshot",
-        detail: `LLDP neighbors recorded: ${target.ssh.lldpNeighbors.length}. ${target.ssh.configSummary}.`,
+          ? `${localUplink.name}: ${localUplink.status.toUpperCase()} (${localUplink.speed})`
+          : "Cached snapshot",
+        detail: `${target.ssh.lldpNeighbors.length} LLDP neighbors · ${target.ssh.configSummary}.`,
       });
     }
 
-    // Deterministic verdict
     let verdict: string;
     if (target.effectiveStatus === "unreachable" && target.unreachableParentHostname) {
-      verdict = `Root outage is upstream parent ${target.unreachableParentHostname} being Down. Restore ${target.unreachableParentHostname} first; ${target.hostname} alerts remain suppressed.`;
+      verdict = `Restore upstream parent ${target.unreachableParentHostname} first; alerts on ${target.hostname} stay suppressed.`;
     } else if (target.effectiveStatus === "down" && parent && parentPortMatch && parentPortMatch.status !== "up") {
-      verdict = `Likely upstream fiber/SFP fault or local closet power loss on ${parent.hostname} port ${parentPortMatch.name} → ${target.hostname} (${target.location.room}).`;
+      verdict = `Likely fiber/SFP fault or power loss between ${parent.hostname} ${parentPortMatch.name} and ${target.location.room}.`;
     } else if (target.effectiveStatus === "down" && !parent) {
-      verdict = `Root Core chassis ${target.hostname} (${target.location.room}) unreachable on management ICMP/SSH. Verify PDU/power and check peer core OSPF adjacency.`;
+      verdict = `Top-level node ${target.hostname} unreachable. Verify rack PDU and ISP handoff in ${target.location.room}.`;
     } else if (highestErrorIface && highestErrorIface.crcErrors >= 1000) {
-      verdict = `Optical/patch degradation on ${target.hostname} port ${highestErrorIface.name} (${highestErrorIface.crcErrors.toLocaleString()} CRC errors). Inspect/clean SFP+ LC connector in ${target.location.room}.`;
+      verdict = `Optical degradation on ${target.hostname} ${highestErrorIface.name} (${highestErrorIface.crcErrors.toLocaleString()} CRC). Inspect LC patch in ${target.location.room}.`;
     } else if (highestErrorIface && highestErrorIface.crcErrors > 0) {
-      verdict = `Speed/duplex mismatch or loop-guard event on ${target.hostname} port ${highestErrorIface.name} (${highestErrorIface.crcErrors} CRC errors, CPU ${target.ssh.cpuPct ?? "—"}%).`;
+      verdict = `Duplex mismatch or loop-guard event on ${highestErrorIface.name} (${highestErrorIface.crcErrors} CRC, CPU ${target.ssh.cpuPct ?? "—"}%).`;
     } else if (target.effectiveStatus === "maintenance") {
-      verdict = `Device is inside scheduled maintenance (${target.maintenance?.durationLabel} — ${target.maintenance?.reason}).`;
+      verdict = `Device is in scheduled maintenance (${target.maintenance?.durationLabel}).`;
     } else {
-      verdict = `${target.hostname} and its upstream path to ${parent?.hostname ?? "campus backbone"} are healthy.`;
+      verdict = `${target.hostname} and its path to ${parent?.hostname ?? "WAN"} are healthy.`;
     }
 
     return {
@@ -955,49 +1270,32 @@ class MockDataService implements DataService {
   }
 
   async setDeviceSnmpEnabled(deviceId: string, enabled: boolean): Promise<SwitchDevice | null> {
-    this.devices = this.devices.map((d) => {
-      if (d.id !== deviceId) return d;
-      return applySnmpState(d, enabled);
-    });
+    this.devices = this.devices.map((d) => (d.id === deviceId ? applySnmpState(d, enabled) : d));
     this.globalSnmpEnabled = this.devices.every((d) => d.capabilities.snmpEnabled);
     return this.getDeviceById(deviceId);
   }
 
   async runManualDiagnostic(deviceId: string): Promise<SwitchDevice | null> {
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const nowIso = new Date().toISOString();
-    const clock = new Date(nowIso).toISOString().slice(0, 19).replace("T", " ");
+    const clock = nowIso.slice(0, 19).replace("T", " ");
 
     this.devices = this.devices.map((d) => {
       if (d.id !== deviceId) return d;
       const next = cloneDevice(d);
       next.ssh.lastRoutinePollAt = nowIso;
       next.ssh.lastTriggerType = "manual_diagnostic";
-      if (next.ssh.reachable) {
-        next.ssh.recentLogs = [
-          {
-            timestamp: clock,
-            severity: "info" as const,
-            facility: "DIAG",
-            message:
-              "On-demand read-only SSH diagnostic session completed cleanly (manual_diagnostic)",
-          },
-          ...next.ssh.recentLogs,
-        ].slice(0, 6);
-        next.ssh.rawCliOutputs = next.ssh.rawCliOutputs.map((cmd, idx) =>
-          idx === 0 ? { ...cmd, collectedAt: nowIso } : cmd,
-        );
-      } else {
-        next.ssh.recentLogs = [
-          {
-            timestamp: clock,
-            severity: "critical" as const,
-            facility: "DIAG",
-            message: `Manual SSH diagnostic timed out on ${next.ip}:22 (host unreachable)`,
-          },
-          ...next.ssh.recentLogs,
-        ].slice(0, 6);
-      }
+      next.ssh.recentLogs = [
+        {
+          timestamp: clock,
+          severity: next.ssh.reachable ? ("info" as const) : ("critical" as const),
+          facility: "DIAG",
+          message: next.ssh.reachable
+            ? "On-demand read-only SSH diagnostic completed"
+            : `SSH diagnostic timed out on ${next.ip}:22`,
+        },
+        ...next.ssh.recentLogs,
+      ].slice(0, 6);
       return next;
     });
     return this.getDeviceById(deviceId);
@@ -1028,6 +1326,7 @@ class MockDataService implements DataService {
     const unreachableCount = devices.filter((d) => d.effectiveStatus === "unreachable").length;
     const maintenanceCount = devices.filter((d) => d.effectiveStatus === "maintenance").length;
     const acknowledgedCount = devices.filter((d) => d.acknowledgement?.acknowledged).length;
+    const pendingDiscoveryCount = this.discoveryCandidates.filter((c) => c.status === "pending").length;
 
     return {
       totalDevices: devices.length,
@@ -1040,15 +1339,20 @@ class MockDataService implements DataService {
       acknowledgedCount,
       avgRttMs,
       activeAlertsCount: incidents.filter((i) => !i.acknowledgement?.acknowledged).length,
+      pendingDiscoveryCount,
       lastPollIso: this.lastPollIso,
       pollIntervalSeconds: 30,
-      sshRoutineIntervalLabel: "10–15m (staggered)",
+      sshRoutineIntervalLabel: "10–15m",
       sshInventoryIntervalLabel: "1–6h",
       globalSnmpEnabled: this.globalSnmpEnabled,
       snmpEnabledDeviceCount: devices.filter((d) => d.capabilities.snmpEnabled).length,
       aiGateway: this.getAiGateway(),
       simulationActive: this.simulationState.active,
       buildings: buildBuildingSummaries(devices),
+      roleSummaries: buildRoleSummaries(devices),
+      latencySeries24h: MOCK_LATENCY_24H.map((pt, idx) =>
+        idx === MOCK_LATENCY_24H.length - 1 ? { ...pt, avgRttMs } : { ...pt },
+      ),
       recentStateChanges: [...this.extraEvents, ...MOCK_STATE_CHANGES].slice(0, 8),
       topIncident: incidents[0] ?? null,
       collectors: this.buildCollectors(devices),
@@ -1065,7 +1369,7 @@ class MockDataService implements DataService {
 
     for (const d of effective) {
       const hay =
-        `${d.hostname} ${d.ip} ${d.location.building} ${d.location.buildingCode} ${d.location.floor} ${d.location.room} ${d.model}`.toLowerCase();
+        `${d.hostname} ${d.ip} ${d.role} ${d.location.building} ${d.location.buildingCode} ${d.location.floor} ${d.location.room} ${d.model}`.toLowerCase();
       if (hay.includes(q)) {
         hits.push({
           kind: "device",
@@ -1078,31 +1382,39 @@ class MockDataService implements DataService {
       }
     }
 
+    for (const c of this.discoveryCandidates.filter((x) => x.status === "pending")) {
+      if (`${c.rawHostname} ${c.ip} ${c.vendor} ${c.model}`.toLowerCase().includes(q)) {
+        hits.push({
+          kind: "discovery",
+          id: c.id,
+          label: c.rawHostname,
+          sublabel: `Pending approval · ${c.ip} · ${c.parseConfidence} match`,
+          targetTab: "discovery",
+        });
+      }
+    }
+
     for (const inc of incidents) {
-      const hay =
-        `${inc.title} ${inc.affectedHostnames.join(" ")} ${inc.deterministicSummary} ${inc.aiHypothesis ?? ""}`.toLowerCase();
+      const hay = `${inc.title} ${inc.affectedHostnames.join(" ")} ${inc.deterministicSummary}`.toLowerCase();
       if (hay.includes(q)) {
         hits.push({
           kind: "incident",
           id: inc.id,
           label: inc.title,
-          sublabel: inc.confidence
-            ? `${inc.confidence}% confidence · ${inc.affectedHostnames.join(", ")}`
-            : `Deterministic ICMP/SSH · ${inc.affectedHostnames.join(", ")}`,
+          sublabel: inc.affectedHostnames.join(", "),
           status: inc.severity,
           targetTab: "ai-diagnostics",
         });
       }
     }
 
-    const buildings = buildBuildingSummaries(effective);
-    for (const b of buildings) {
+    for (const b of buildBuildingSummaries(effective)) {
       if (`${b.building} ${b.buildingCode}`.toLowerCase().includes(q)) {
         hits.push({
           kind: "building",
           id: b.buildingCode,
           label: b.building,
-          sublabel: `${b.deviceCount} switches · ${b.downCount} down · ${b.degradedCount} degraded`,
+          sublabel: `${b.deviceCount} devices · ${b.downCount} down · ${b.degradedCount} degraded`,
           status: b.status,
           targetTab: "campus-map",
         });
@@ -1111,6 +1423,101 @@ class MockDataService implements DataService {
 
     return hits.slice(0, 8);
   }
+
+  async getConnectionInfo(): Promise<CollectorConnectionInfo> {
+    try {
+      const res = await fetch("/api/nodeus/status");
+      if (res.ok) {
+        return (await res.json()) as CollectorConnectionInfo;
+      }
+    } catch {
+      // Fallback to local defaults when API is unreachable
+    }
+    return {
+      mode: "demo",
+      collectorReady: false,
+      seedCidrs: ["10.10.0.0/21", "10.20.0.0/16"],
+      seedRouters: ["10.10.0.254", "10.10.0.253"],
+      sshUser: "nodeus_ro",
+      sshPort: 22,
+      sshKeyConfigured: false,
+      snmpConfigured: false,
+      aiGatewayConfigured: false,
+    };
+  }
+
+  async runNetworkScan(subnets?: string[]): Promise<NetworkScanResult> {
+    const startedAt = new Date().toISOString();
+    const targetSubnets =
+      subnets && subnets.length > 0 ? subnets : ["10.10.0.0/21", "10.20.0.0/16"];
+
+    // Add 2 newly discovered nodes from pool so one-click scan yields reviewable results
+    const c1 = await this.simulateNewDiscovery();
+    const c2 = await this.simulateNewDiscovery();
+    const completedAt = new Date().toISOString();
+
+    return {
+      startedAt,
+      completedAt,
+      mode: "demo",
+      subnetsScanned: targetSubnets,
+      hostsProbed: 512,
+      lldpNeighborsFound: 28,
+      sshReadOnlyVerified: 26,
+      newCandidatesCount: 2,
+      newCandidateIds: [c1.id, c2.id],
+      stages: [
+        { label: "ICMP Sweep", detail: `Probed ${targetSubnets.join(", ")} (512 addresses)`, durationMs: 320 },
+        { label: "LLDP / CDP Crawl", detail: "Walked neighbors starting from core routers", durationMs: 420 },
+        { label: "Read-Only SSH Check", detail: "Verified hostname, vendor, model & OS version", durationMs: 460 },
+        { label: "Location Parse", detail: "Queued 2 candidates with building & floor placement", durationMs: 180 },
+      ],
+    };
+  }
 }
 
-export const dataService: DataService = new MockDataService();
+/**
+ * Live backend adapter — automatically active when VITE_NODEUS_MODE=live.
+ * Delegates discovery scans & collector status directly to server-side
+ * /api/nodeus/* routes so SSH credentials stay exclusively on the server.
+ */
+class LiveApiDataService extends MockDataService {
+  override readonly isMockMode = false;
+
+  override async runNetworkScan(subnets?: string[]): Promise<NetworkScanResult> {
+    const startedAt = new Date().toISOString();
+    const res = await fetch("/api/nodeus/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subnets: subnets ?? [] }),
+    });
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(payload.error || `Live scan failed (HTTP ${res.status})`);
+    }
+    const data = (await res.json()) as {
+      subnets?: string[];
+      discovered?: DiscoveryCandidate[];
+      message?: string;
+    };
+    return {
+      startedAt,
+      completedAt: new Date().toISOString(),
+      mode: "live",
+      subnetsScanned: data.subnets ?? subnets ?? [],
+      hostsProbed: 0,
+      lldpNeighborsFound: data.discovered?.length ?? 0,
+      sshReadOnlyVerified: data.discovered?.length ?? 0,
+      newCandidatesCount: data.discovered?.length ?? 0,
+      newCandidateIds: (data.discovered ?? []).map((d) => d.id),
+      stages: [
+        { label: "Server Collector", detail: data.message ?? "Live scan queued", durationMs: 0 },
+      ],
+    };
+  }
+}
+
+const USE_LIVE_MODE = import.meta.env.VITE_NODEUS_MODE === "live";
+export const dataService: DataService = USE_LIVE_MODE
+  ? new LiveApiDataService()
+  : new MockDataService();

@@ -27,87 +27,136 @@ interface StatusLabelProps {
 const CONFIG = {
   up: {
     text: "Up",
-    classes: "text-emerald-700 bg-emerald-50 border-emerald-200",
-    dot: "bg-[#10b981]",
+    classes: "text-[#54514b]",
+    dot: "bg-[#059669]",
     Icon: CheckCircle2,
+    quietDot: true,
   },
   degraded: {
     text: "Degraded",
-    classes: "text-amber-700 bg-amber-50 border-amber-200",
-    dot: "bg-[#f59e0b]",
+    classes: "text-[#b45309] bg-amber-50 border border-amber-300/90",
+    dot: "bg-[#d97706]",
     Icon: AlertTriangle,
+    quietDot: false,
   },
   warning: {
     text: "Warning",
-    classes: "text-amber-700 bg-amber-50 border-amber-200",
-    dot: "bg-[#f59e0b]",
+    classes: "text-[#b45309] bg-amber-50 border border-amber-300/90",
+    dot: "bg-[#d97706]",
     Icon: AlertTriangle,
+    quietDot: false,
   },
   down: {
     text: "Down",
-    classes: "text-red-700 bg-red-50 border-red-200",
-    dot: "bg-[#ef4444]",
+    classes: "text-[#b91c1c] bg-red-50 border border-red-200",
+    dot: "bg-[#dc2626]",
     Icon: XCircle,
+    quietDot: false,
   },
   critical: {
     text: "Critical",
-    classes: "text-red-700 bg-red-50 border-red-200",
-    dot: "bg-[#ef4444]",
+    classes: "text-[#b91c1c] bg-red-50 border border-red-200",
+    dot: "bg-[#dc2626]",
     Icon: XCircle,
+    quietDot: false,
   },
   unreachable: {
     text: "Unreachable (Parent Down)",
-    classes: "text-slate-700 bg-slate-100 border-slate-300",
-    dot: "bg-slate-400",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: GitBranch,
+    quietDot: false,
   },
   maintenance: {
     text: "Maintenance",
-    classes: "text-slate-600 bg-slate-100 border-slate-200",
-    dot: "bg-[#64748b]",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: Wrench,
+    quietDot: false,
   },
   acknowledged: {
     text: "Ack'd",
-    classes: "text-slate-700 bg-slate-100 border-slate-300",
-    dot: "bg-slate-500",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: CheckCircle2,
+    quietDot: false,
   },
   ai: {
     text: "AI Correlation",
-    classes: "text-sky-700 bg-sky-50 border-sky-200",
-    dot: "bg-sky-500",
+    classes: "text-sky-800 bg-sky-50 border border-sky-200",
+    dot: "bg-[#0284c7]",
     Icon: Sparkles,
+    quietDot: false,
   },
   mock: {
-    text: "Mock Mode",
-    classes: "text-slate-700 bg-slate-100 border-slate-200",
-    dot: "bg-slate-500",
+    text: "Demo Mode",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: Sparkles,
+    quietDot: false,
   },
   disabled: {
     text: "Disabled",
-    classes: "text-slate-600 bg-slate-100 border-slate-200",
-    dot: "bg-[#64748b]",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: MinusCircle,
+    quietDot: false,
   },
   locked: {
     text: "Locked",
-    classes: "text-slate-600 bg-slate-100 border-slate-200",
-    dot: "bg-[#64748b]",
+    classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",
+    dot: "bg-[#6e6a62]",
     Icon: Lock,
+    quietDot: false,
   },
 } as const;
 
 export function StatusLabel({ status, label, compact = false }: StatusLabelProps) {
-  const { text, classes, Icon } = CONFIG[status];
+  const { text, classes, dot, Icon, quietDot } = CONFIG[status];
+
+  if (quietDot) {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 ${
+          compact ? "text-[11px]" : "text-xs"
+        } ${classes}`}
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full shrink-0 nodeus-status-up ${dot}`}
+          aria-hidden="true"
+        />
+        <span>{label ?? text}</span>
+      </span>
+    );
+  }
+
+  const isDown = status === "down" || status === "critical";
+  const isDeg = status === "degraded" || status === "warning";
+  const isMuted = status === "unreachable" || status === "maintenance";
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap shrink-0 ${
+      className={`inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap shrink-0 ${
         compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs"
       } ${classes}`}
     >
-      <Icon className={compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} aria-hidden="true" />
+      {isDown ? (
+        <span className="relative inline-flex h-2 w-2 items-center justify-center shrink-0" aria-hidden="true">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#dc2626] nodeus-status-down" />
+        </span>
+      ) : isDeg ? (
+        <Icon
+          className={`${compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} text-[#d97706] nodeus-status-muted`}
+          aria-hidden="true"
+        />
+      ) : (
+        <Icon
+          className={`${compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} ${
+            isMuted ? "nodeus-status-muted" : ""
+          }`}
+          aria-hidden="true"
+        />
+      )}
       <span>{label ?? text}</span>
     </span>
   );
@@ -136,27 +185,27 @@ export function DeviceStateBadges({
   return (
     <>
       {showState && stateType === "soft" && (
-        <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-800 whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
           Soft{retryCount ? ` · ${retryCount}` : ""}
         </span>
       )}
       {showState && stateType === "hard" && effectiveStatus === "down" && (
-        <span className="inline-flex items-center rounded border border-red-200 bg-red-50/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-red-700 whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b91c1c] whitespace-nowrap">
           Hard Down
         </span>
       )}
       {showState && stateType === "hard" && effectiveStatus === "degraded" && (
-        <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-800 whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
           Hard{retryCount ? ` · ${retryCount}` : ""}
         </span>
       )}
       {isFlapping && (
-        <span className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700 whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#b45309] whitespace-nowrap">
           Flapping
         </span>
       )}
       {acknowledged && (
-        <span className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700 whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-[#d7d7db] bg-[#e9e9eb] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#54514b] whitespace-nowrap">
           Ack&apos;d
         </span>
       )}

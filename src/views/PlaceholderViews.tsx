@@ -11,8 +11,22 @@ import {
 } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
 import { StatusLabel } from "../components/StatusLabel";
+import { apiFetch } from "../lib/auth-client";
 import type { AiGatewayConfig, AiIncident } from "../types/nodeus";
 import { formatClock } from "../utils/time";
+
+interface LiveDiagnosisResult {
+  status: "ok" | "fallback" | "busy";
+  diagnosis: string | null;
+  fallbackReason: string | null;
+  latencyMs: number;
+  model: string | null;
+  scrubSummary: {
+    secretsRedacted: number;
+    piiRedacted: number;
+    entitiesTokenized: number;
+  } | null;
+}
 
 interface PlaceholderViewProps {
   incidents: AiIncident[];
@@ -24,6 +38,8 @@ interface PlaceholderViewProps {
   onAcknowledgeIncident: (incidentId: string, owner: string, note: string) => Promise<void>;
   onClearIncidentAck: (incidentId: string) => Promise<void>;
   onSelectDevice: (deviceId: string) => void;
+  canRunAi?: boolean;
+  isOfflineOrPreview?: boolean;
 }
 
 export function PlaceholderView({
@@ -36,9 +52,13 @@ export function PlaceholderView({
   onAcknowledgeIncident,
   onClearIncidentAck,
   onSelectDevice,
+  canRunAi = false,
+  isOfflineOrPreview = false,
 }: PlaceholderViewProps) {
   const [ackTarget, setAckTarget] = useState<AiIncident | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [runningIncidentId, setRunningIncidentId] = useState<string | null>(null);
+  const [diagnoses, setDiagnoses] = useState<Record<string, LiveDiagnosisResult>>({});
 
   const aiOnline =
     aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
@@ -53,28 +73,112 @@ export function PlaceholderView({
     window.setTimeout(() => setCopiedCmd(null), 1500);
   };
 
+  const handleRunScrubbedDiagnosis = async (inc: AiIncident) => {
+    if (isOfflineOrPreview || !canRunAi) {
+      setDiagnoses((prev) => ({
+        ...prev,
+        [inc.id]: {
+          status: "fallback",
+          diagnosis: null,
+          fallbackReason: isOfflineOrPreview
+            ? "Sign in with an authenticated Operator or Admin account (with MFA) to run live scrubbed AI diagnosis."
+            : "Your role does not permit triggering AI diagnostics.",
+          latencyMs: 0,
+          model: null,
+          scrubSummary: null,
+        },
+      }));
+      return;
+    }
+
+    setRunningIncidentId(inc.id);
+    try {
+      const res = await apiFetch("/api/ai/diagnose", {
+        method: "POST",
+        body: JSON.stringify({
+          incidentTitle: inc.title,
+          deterministicSummary: inc.deterministicSummary,
+          interfaceErrors: inc.interfaceErrorsSummary,
+          hostname: inc.rootCauseHostname,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<LiveDiagnosisResult> & {
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setDiagnoses((prev) => ({
+          ...prev,
+          [inc.id]: {
+            status: res.status === 429 ? "busy" : "fallback",
+            diagnosis: null,
+            fallbackReason:
+              data.fallbackReason ||
+              data.message ||
+              data.error ||
+              "AI Gateway disabled / offline — deterministic analysis active.",
+            latencyMs: 0,
+            model: null,
+            scrubSummary: null,
+          },
+        }));
+        return;
+      }
+
+      setDiagnoses((prev) => ({
+        ...prev,
+        [inc.id]: {
+          status: data.status ?? "fallback",
+          diagnosis: data.diagnosis ?? null,
+          fallbackReason:
+            data.fallbackReason ??
+            (data.status === "ok"
+              ? null
+              : "AI Gateway disabled / offline — deterministic analysis active."),
+          latencyMs: data.latencyMs ?? 0,
+          model: data.model ?? null,
+          scrubSummary: data.scrubSummary ?? null,
+        },
+      }));
+    } catch {
+      setDiagnoses((prev) => ({
+        ...prev,
+        [inc.id]: {
+          status: "fallback",
+          diagnosis: null,
+          fallbackReason: "AI Gateway disabled / offline — deterministic analysis active.",
+          latencyMs: 0,
+          model: null,
+          scrubSummary: null,
+        },
+      }));
+    } finally {
+      setRunningIncidentId(null);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 nodeus-fade-up">
       {/* Header Summary Card */}
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-4">
+      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 max-w-2xl">
-          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 shrink-0">
+          <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md border border-[#c4c4ca] bg-[#e9e9eb] text-[#21201e] shrink-0">
             <Bot className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
-                Incidents &amp; Diagnostics Workbench
+              <h2 className="text-base font-semibold text-[#21201e]">
+                Diagnostics &amp; Incidents
               </h2>
               <StatusLabel
                 status={aiOnline ? "ai" : "disabled"}
-                label={aiOnline ? "AI Gateway Connected" : "Standalone Rule Telemetry"}
+                label={aiOnline ? "AI Gateway Online" : "Standalone Rules"}
                 compact
               />
             </div>
-            <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-              Deterministic ICMP reachability, parent–child alert suppression, and read-only SSH
-              interface error diagnostics run continuously even when optional AI inference is offline.
+            <p className="mt-1 text-xs text-[#54514b] leading-relaxed">
+              ICMP reachability, parent–child suppression, and read-only SSH counter diagnostics
+              run continuously whether AI inference is connected or offline.
             </p>
           </div>
         </div>
@@ -84,7 +188,7 @@ export function PlaceholderView({
             <button
               type="button"
               onClick={onConfigureAi}
-              className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 transition-colors whitespace-nowrap"
+              className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
             >
               Configure AI
             </button>
@@ -93,7 +197,7 @@ export function PlaceholderView({
             <button
               type="button"
               onClick={onClearContext}
-              className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap"
+              className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
             >
               Show all
             </button>
@@ -101,20 +205,20 @@ export function PlaceholderView({
           <button
             type="button"
             onClick={onBackToOverview}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to Overview</span>
+            <span>Overview</span>
           </button>
         </div>
       </section>
 
       {/* Incident Cards */}
       {incidents.length === 0 ? (
-        <section className="rounded-lg border border-slate-200 bg-white p-10 text-center space-y-2">
-          <p className="text-sm font-medium text-slate-900">No active incidents</p>
-          <p className="text-xs text-slate-500">
-            All campus switches are reachable or muted inside a scheduled maintenance window.
+        <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-10 text-center space-y-2">
+          <p className="text-sm font-medium text-[#21201e]">No active incidents</p>
+          <p className="text-xs text-[#6e6a62]">
+            All campus devices are reachable or muted inside a scheduled maintenance window.
           </p>
         </section>
       ) : (
@@ -126,15 +230,15 @@ export function PlaceholderView({
             return (
               <article
                 key={inc.id}
-                className={`rounded-lg border bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4 transition-opacity ${
+                className={`rounded-lg border bg-[#ffffff] p-5 space-y-4 transition-all ${
                   isFocused
-                    ? "border-slate-400"
-                    : "border-slate-200"
+                    ? "border-[#c4c4ca] ring-2 ring-[#fcbd1c]/25"
+                    : "border-[#d7d7db]"
                 } ${isAck ? "opacity-80" : ""}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e6a62]">
                       <span className="font-mono tabular-nums">{inc.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">{formatClock(inc.createdAt)}</span>
@@ -142,20 +246,20 @@ export function PlaceholderView({
                       <button
                         type="button"
                         onClick={() => onSelectDevice(inc.rootCauseDeviceId)}
-                        className="font-mono font-medium text-slate-800 hover:text-sky-700 underline underline-offset-2"
+                        className="font-mono font-semibold text-[#21201e] hover:text-[#b45309] underline decoration-[#c4c4ca] decoration-2 underline-offset-2"
                       >
                         {inc.rootCauseHostname}
                       </button>
                       {inc.confidence !== undefined && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono font-medium text-sky-700">
+                          <span className="font-mono font-semibold text-sky-700">
                             {inc.confidence}% AI confidence
                           </span>
                         </>
                       )}
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900">{inc.title}</h3>
+                    <h3 className="text-base font-semibold text-[#21201e]">{inc.title}</h3>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -175,16 +279,16 @@ export function PlaceholderView({
                       <button
                         type="button"
                         onClick={() => setAckTarget(inc)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
                         <span>Acknowledge</span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void onClearIncidentAck(inc.id)}
-                        className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+                        className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#21201e] transition-colors"
                       >
                         Clear Ack
                       </button>
@@ -193,127 +297,172 @@ export function PlaceholderView({
                 </div>
 
                 {inc.acknowledgement?.acknowledged && (
-                  <div className="rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2 text-xs text-[#21201e]">
                     <span className="font-semibold">Acknowledged by {inc.acknowledgement.owner}:</span>{" "}
                     {inc.acknowledgement.note}
                   </div>
                 )}
 
                 {inc.suppressedChildHostnames.length > 0 && (
-                  <div className="rounded-md border border-slate-200 bg-slate-50/75 px-3.5 py-2.5 space-y-1">
-                    <p className="text-xs font-medium text-slate-800 flex items-center gap-1.5">
-                      <GitBranch className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-                      Parent–Child Reachability: {inc.suppressedChildHostnames.length} downstream switches marked Unreachable (Parent Down) and suppressed
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 space-y-1">
+                    <p className="text-xs font-medium text-[#21201e] flex items-center gap-1.5">
+                      <GitBranch className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
+                      {inc.suppressedChildHostnames.length} downstream devices suppressed (Parent Down)
                     </p>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      Suppressed children: {inc.suppressedChildHostnames.join(", ")}
+                    <p className="font-mono text-[11px] text-[#6e6a62]">
+                      {inc.suppressedChildHostnames.join(", ")}
                     </p>
                   </div>
                 )}
 
-                {/* Always-on deterministic telemetry */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-[#d7d7db] pt-4">
                   <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-slate-700">
-                      Deterministic ICMP / SSH Summary
+                    <p className="text-xs font-semibold text-[#21201e]">
+                      ICMP / SSH Summary
                     </p>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-[#54514b] leading-relaxed">
                       {inc.deterministicSummary}
                     </p>
-                    <p className="font-mono text-[11px] text-slate-500 pt-1">
-                      Interface counters: {inc.interfaceErrorsSummary}
+                    <p className="font-mono text-[11px] text-[#6e6a62] pt-1">
+                      Counters: {inc.interfaceErrorsSummary}
                     </p>
                   </div>
 
-                  {/* Optional AI Hypothesis or Standalone Note */}
-                  {inc.aiHypothesis ? (
-                    <div className="space-y-2.5">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-sky-700">AI Root-Cause Hypothesis</p>
-                        <p className="text-xs text-slate-800 leading-relaxed">
-                          {inc.aiHypothesis}
-                        </p>
-                      </div>
-
-                      {inc.suggestedChecks && inc.suggestedChecks.length > 0 && (
-                        <div className="space-y-1.5">
-                          <p className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
-                            <Terminal className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                            Suggested read-only SSH checks
-                          </p>
-                          <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-slate-50">
-                            {inc.suggestedChecks.map((chk) => (
-                              <div
-                                key={chk.command}
-                                className="px-3 py-2 flex items-center justify-between gap-3"
-                              >
-                                <div className="min-w-0">
-                                  <p className="font-mono text-[11px] text-slate-900 truncate">
-                                    <span className="text-slate-400">{chk.targetHostname}# </span>
-                                    {chk.command}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {chk.purpose}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopy(chk.command)}
-                                  className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 hover:text-slate-900 shrink-0 inline-flex items-center gap-1"
-                                >
-                                  {copiedCmd === chk.command ? (
-                                    <>
-                                      <Check className="h-3 w-3 text-[#10b981]" aria-hidden="true" />
-                                      <span>Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="h-3 w-3" aria-hidden="true" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
+                  {(() => {
+                    const liveDiag = diagnoses[inc.id];
+                    const isRunning = runningIncidentId === inc.id;
+                    return (
+                      <div className="space-y-2.5">
+                        {liveDiag?.status === "ok" && liveDiag.diagnosis ? (
+                          <div className="rounded-md border border-sky-200 bg-sky-50/50 p-3.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-sky-800">
+                                Scrubbed AI Diagnosis
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                                {liveDiag.scrubSummary && (
+                                  <span className="rounded border border-sky-200 bg-white px-1.5 py-0.5 text-[#21201e]">
+                                    {liveDiag.scrubSummary.secretsRedacted} secrets redacted ·{" "}
+                                    {liveDiag.scrubSummary.entitiesTokenized} entities tokenized
+                                  </span>
+                                )}
+                                <span className="text-[#6e6a62]">{liveDiag.latencyMs}ms</span>
                               </div>
-                            ))}
+                            </div>
+                            <p className="text-xs text-[#21201e] leading-relaxed whitespace-pre-wrap">
+                              {liveDiag.diagnosis}
+                            </p>
                           </div>
+                        ) : inc.aiHypothesis ? (
+                          <div className="space-y-2.5">
+                            <div className="space-y-1">
+                              <p className="text-xs font-semibold text-sky-700">
+                                AI Root-Cause Hypothesis
+                              </p>
+                              <p className="text-xs text-[#21201e] leading-relaxed">
+                                {inc.aiHypothesis}
+                              </p>
+                            </div>
+
+                            {inc.suggestedChecks && inc.suggestedChecks.length > 0 && (
+                              <div className="space-y-1.5">
+                                <p className="text-xs font-medium text-[#54514b] flex items-center gap-1.5">
+                                  <Terminal className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+                                  Suggested read-only SSH checks
+                                </p>
+                                <div className="divide-y divide-[#d7d7db] rounded-md border border-[#d7d7db] bg-[#f0f0f1]">
+                                  {inc.suggestedChecks.map((chk) => (
+                                    <div
+                                      key={chk.command}
+                                      className="px-3 py-2 flex items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="font-mono text-[11px] text-[#21201e] truncate">
+                                          <span className="text-[#6e6a62]">{chk.targetHostname}# </span>
+                                          {chk.command}
+                                        </p>
+                                        <p className="text-[11px] text-[#6e6a62] truncate">
+                                          {chk.purpose}
+                                        </p>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopy(chk.command)}
+                                        className="rounded border border-[#d7d7db] bg-[#ffffff] px-2 py-1 text-[11px] text-[#54514b] hover:text-[#21201e] shrink-0 inline-flex items-center gap-1"
+                                      >
+                                        {copiedCmd === chk.command ? (
+                                          <>
+                                            <Check className="h-3 w-3 text-[#059669]" aria-hidden="true" />
+                                            <span>Copied</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy className="h-3 w-3" aria-hidden="true" />
+                                            <span>Copy</span>
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 flex flex-col justify-between gap-2">
+                            <p className="text-xs font-semibold text-[#21201e]">
+                              AI Triage (Optional)
+                            </p>
+                            <p className="text-xs text-[#6e6a62] leading-relaxed">
+                              {liveDiag?.fallbackReason ||
+                                "AI Gateway disabled / offline — deterministic analysis active."}
+                            </p>
+                          </div>
+                        )}
+
+                        {liveDiag && liveDiag.status !== "ok" && inc.aiHypothesis && (
+                          <p className="text-[11px] text-[#6e6a62]">
+                            {liveDiag.fallbackReason}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={isRunning}
+                            onClick={() => void handleRunScrubbedDiagnosis(inc)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 transition-colors"
+                          >
+                            <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {isRunning ? "Scrubbing & Analyzing..." : "Run Scrubbed AI Diagnosis"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onConfigureAi}
+                            className="text-xs font-medium text-[#54514b] underline decoration-[#c4c4ca] underline-offset-2 hover:text-[#21201e]"
+                          >
+                            Settings
+                          </button>
                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="rounded-md border border-slate-200 bg-slate-50/75 p-3.5 flex flex-col justify-between gap-2.5">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-slate-700">
-                          Optional AI Triage
-                        </p>
-                        <p className="text-xs text-slate-500 leading-relaxed">
-                          AI summary unavailable in standalone mode — core rule telemetry active
-                        </p>
                       </div>
-                      <div>
-                        <button
-                          type="button"
-                          onClick={onConfigureAi}
-                          className="text-xs font-medium text-slate-800 underline underline-offset-2 hover:text-slate-950"
-                        >
-                          Configure AI
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
-                {/* Locked Phase 3 Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
+                {/* Read-Only Remediation Preview Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
-                      <Lock className="h-3 w-3 text-slate-400 shrink-0" aria-hidden="true" />
-                      Phase 3 Remediation Placeholder (Write-back locked)
+                    <p className="text-[11px] font-medium text-[#54514b] flex items-center gap-1.5">
+                      <Lock className="h-3 w-3 text-[#6e6a62] shrink-0" aria-hidden="true" />
+                      Remediation Preview (Read-Only · Approval Required)
                     </p>
-                    <p className="font-mono text-[11px] text-slate-500 truncate mt-0.5">
-                      {inc.remediationPlaceholder.command} — {inc.remediationPlaceholder.description}
+                    <p className="font-mono text-[11px] text-[#6e6a62] truncate mt-0.5">
+                      {inc.remediationPreview.command} — {inc.remediationPreview.description}
                     </p>
                   </div>
-                  <StatusLabel status="locked" compact />
+                  <StatusLabel status="locked" label="Read-Only" compact />
                 </div>
               </article>
             );

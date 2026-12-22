@@ -1,0 +1,14 @@
+# Optional overlay: grants outbound network egress ONLY to nodeus-gateway.
+# Enable explicitly with: nodeus start --with-egress
+# Use only when connecting to a remote AI gateway, SMTP relay, or alert webhooks.
+
+services:
+  nodeus-gateway:
+    networks:
+      - nodeus_backend
+      - nodeus_gateway_egress
+
+networks:
+  nodeus_gateway_egress:
+    driver: bridge
+    internal: false

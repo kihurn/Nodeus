@@ -1,0 +1,103 @@
+# Nodeus hardened base Compose stack (two-network isolation, single-writer SQLite).
+# Primary production target: Linux Docker Engine or Podman.
+# Note: Docker Desktop may require a commercial license for larger organizations,
+# and WSL2/macOS container NAT limits Layer-2 ARP/CDP/ICMP discovery.
+
+services:
+  nodeus-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: gateway
+    image: ${NODEUS_GATEWAY_IMAGE:-nodeus-gateway:local}
+    # Pin sha256 digest at release build time
+    env_file:
+      - ${NODEUS_ENV_FILE:-./nodeus.env}
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NODEUS_DB_PATH: /app/data/nodeus.db
+      NODEUS_DATA_MODE: ${NODEUS_DATA_MODE:-live}
+      NODEUS_WORKER_URL: http://discovery-worker:3010
+      PRESIDIO_ANALYZER_URL: ${PRESIDIO_ANALYZER_URL:-}
+      PRESIDIO_ANONYMIZER_URL: ${PRESIDIO_ANONYMIZER_URL:-}
+    ports:
+      # Loopback-first binding by default; terminate TLS via deploy/Caddyfile.example for LAN access
+      - "127.0.0.1:${NODEUS_PORT:-3000}:3000"
+    volumes:
+      - nodeus_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 2.0
+    restart: unless-stopped
+    networks:
+      - nodeus_backend
+    depends_on:
+      discovery-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  discovery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    image: ${NODEUS_WORKER_IMAGE:-nodeus-worker:local}
+    # Pin sha256 digest at release build time
+    # Strictly isolated: zero host ports, zero /app/data SQLite mount, zero master key or auth secret
+    environment:
+      NODE_ENV: production
+      WORKER_PORT: "3010"
+      WORKER_HOST: "0.0.0.0"
+      NODEUS_WORKER_TOKEN: ${NODEUS_WORKER_TOKEN}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Enables unprivileged ICMP echo sockets without broad NET_RAW capability.
+    # Fallback: if a locked-down host kernel rejects this sysctl, remove it and rely on TCP/SSH probes
+    # or run the worker inside a dedicated Linux VM with approved ping_group_range configured on the host.
+    sysctls:
+      - net.ipv4.ping_group_range=0 2147483647
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    networks:
+      - nodeus_backend
+      - nodeus_mgmt_egress
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/internal/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  nodeus_data:
+
+networks:
+  # Air-gapped internal bridge: zero host routing, zero internet egress
+  nodeus_backend:
+    driver: bridge
+    internal: true
+  # Routed management egress bridge attached ONLY to discovery-worker for RFC1918 switch VLANs.
+  # Restrict egress on the Linux host firewall (iptables/nftables) to approved RFC1918 CIDRs only.
+  nodeus_mgmt_egress:
+    driver: bridge
+    internal: false

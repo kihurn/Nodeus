@@ -2,31 +2,43 @@
   "name": "nodeus",
   "version": "1.0.0",
   "type": "module",
+  "bin": {
+    "nodeus": "./dist-cli/nodeus.js"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
-    "start": "NODE_ENV=production node server.ts",
-    "lint": "tsc --noEmit"
+    "server:build": "tsc -p tsconfig.server.json",
+    "cli:build": "node scripts/build-cli.mjs",
+    "start": "NODE_ENV=production node dist-server/server.js",
+    "lint": "tsc --noEmit",
+    "test:security": "node --import tsx --test tests/security.test.ts",
+    "test:onboarding": "node --import tsx --test tests/onboarding.test.ts",
+    "test:packaging": "node --import tsx --test tests/cli-packaging.test.ts"
   },
   "dependencies": {
+    "@better-auth/passkey": "^1.7.31",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "better-auth": "^1.7.31",
+    "better-sqlite3": "^13.2.0",
     "express": "^5.3.0",
     "lucide-react": "^1.94.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
-  },
-  "devDependencies": {
-    "vite-plugin-pwa": "^2.0.0"
   }
 }

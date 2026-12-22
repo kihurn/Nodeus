@@ -1,0 +1,295 @@
+import net from "node:net";
+const IFACE_RE = /^[A-Za-z][A-Za-z0-9\-/\.]{0,31}$/;
+const DANGEROUS_CHAR_RE = /[;|&$`<>'"\\\r\n\0]/;
+const FORBIDDEN_KEYWORD_RE = /\b(?:conf(?:ig(?:ure)?)?|reload|reboot|write|erase|delete|copy|format|shutdown|no\s+shutdown|reset|system-view|save|commit)\b/i;
+export const READ_ONLY_ACTION_CATALOG = [
+    {
+        id: "show_version",
+        label: "System Version",
+        description: "Read OS version, uptime, and hardware chassis summary.",
+        params: [],
+        templates: {
+            cisco_iosxe: "show version",
+            huawei_vrp: "display version",
+            aruba_aoscx: "show version",
+        },
+    },
+    {
+        id: "show_interfaces_status",
+        label: "Interfaces Status",
+        description: "List link state, speed, duplex, and VLAN summary across all ports.",
+        params: [],
+        templates: {
+            cisco_iosxe: "show interfaces status",
+            huawei_vrp: "display interface brief",
+            aruba_aoscx: "show interface brief",
+        },
+    },
+    {
+        id: "show_interface_detail",
+        label: "Interface Detail",
+        description: "Inspect full operational state and optics/MTU for a single interface.",
+        params: [
+            {
+                name: "iface",
+                label: "Interface",
+                required: true,
+                placeholder: "Gi1/0/1",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show interfaces {iface}",
+            huawei_vrp: "display interface {iface}",
+            aruba_aoscx: "show interface {iface}",
+        },
+    },
+    {
+        id: "show_interface_counters",
+        label: "Interface Error Counters",
+        description: "Read CRC, input/output errors, drops, and runts on a port.",
+        params: [
+            {
+                name: "iface",
+                label: "Interface",
+                required: true,
+                placeholder: "Te1/1/4",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show interfaces {iface} counters errors",
+            huawei_vrp: "display interface {iface}",
+            aruba_aoscx: "show interface {iface} error-statistics",
+        },
+    },
+    {
+        id: "show_lldp_neighbors",
+        label: "LLDP Neighbors",
+        description: "Discover adjacent switches, routers, and access points.",
+        params: [],
+        templates: {
+            cisco_iosxe: "show lldp neighbors detail",
+            huawei_vrp: "display lldp neighbor",
+            aruba_aoscx: "show lldp neighbor-info",
+        },
+    },
+    {
+        id: "show_vlan_brief",
+        label: "VLAN Brief",
+        description: "Read VLAN IDs, names, and assigned ports.",
+        params: [
+            {
+                name: "vlanId",
+                label: "VLAN ID (optional)",
+                required: false,
+                placeholder: "100",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show vlan brief",
+            huawei_vrp: "display vlan summary",
+            aruba_aoscx: "show vlan",
+        },
+    },
+    {
+        id: "show_mac_table",
+        label: "MAC Address Table",
+        description: "Inspect learned MAC entries (optionally scoped to a VLAN).",
+        params: [
+            {
+                name: "vlanId",
+                label: "VLAN ID (optional)",
+                required: false,
+                placeholder: "20",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show mac address-table",
+            huawei_vrp: "display mac-address",
+            aruba_aoscx: "show mac-address-table",
+        },
+    },
+    {
+        id: "show_running_config",
+        label: "Running Config (Sanitized Before AI)",
+        description: "Retrieve active running configuration strictly in read-only mode.",
+        params: [],
+        templates: {
+            cisco_iosxe: "show running-config",
+            huawei_vrp: "display current-configuration",
+            aruba_aoscx: "show running-config",
+        },
+    },
+    {
+        id: "show_bgp_summary",
+        label: "BGP Neighbor Summary",
+        description: "Check BGP peer states and prefix counts (optionally for one peer IP).",
+        params: [
+            {
+                name: "ip",
+                label: "Peer IP (optional)",
+                required: false,
+                placeholder: "10.10.0.1",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show ip bgp summary",
+            huawei_vrp: "display bgp peer",
+            aruba_aoscx: "show bgp ipv4 unicast summary",
+        },
+    },
+    {
+        id: "show_recent_logs",
+        label: "Recent Device Logs",
+        description: "Read the most recent buffered syslog lines (10–200 lines).",
+        params: [
+            {
+                name: "lines",
+                label: "Line Count (10–200)",
+                required: false,
+                placeholder: "50",
+            },
+        ],
+        templates: {
+            cisco_iosxe: "show logging last {lines}",
+            huawei_vrp: "display logbuffer size {lines}",
+            aruba_aoscx: "show logging -n {lines}",
+        },
+    },
+];
+const ACTION_MAP = new Map(READ_ONLY_ACTION_CATALOG.map((spec) => [spec.id, spec]));
+const VENDORS = new Set(["cisco_iosxe", "huawei_vrp", "aruba_aoscx"]);
+export function validateIfaceParam(raw) {
+    if (typeof raw !== "string") {
+        return { ok: false, error: "Interface name must be a string." };
+    }
+    const value = raw.trim();
+    if (!value)
+        return { ok: false, error: "Interface name is required." };
+    if (DANGEROUS_CHAR_RE.test(value) || value.includes("..") || /\s/.test(value)) {
+        return { ok: false, error: "Interface contains disallowed characters." };
+    }
+    if (FORBIDDEN_KEYWORD_RE.test(value)) {
+        return { ok: false, error: "Interface contains a forbidden CLI keyword." };
+    }
+    if (!IFACE_RE.test(value)) {
+        return {
+            ok: false,
+            error: "Interface must match ^[A-Za-z][A-Za-z0-9-/\\.]{0,31}$ (e.g. Gi1/0/1 or Te1/1/4).",
+        };
+    }
+    return { ok: true, value };
+}
+export function validateVlanParam(raw) {
+    const n = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? "").trim(), 10);
+    if (!Number.isInteger(n) || String(n) !== String(raw ?? "").trim().replace(/^0+(?=\d)/, "")) {
+        if (!Number.isInteger(n)) {
+            return { ok: false, error: "VLAN ID must be an integer between 1 and 4094." };
+        }
+    }
+    if (n < 1 || n > 4094) {
+        return { ok: false, error: "VLAN ID must be between 1 and 4094." };
+    }
+    return { ok: true, value: n };
+}
+export function validateLinesParam(raw) {
+    const n = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? "").trim(), 10);
+    if (!Number.isInteger(n) || n < 10 || n > 200) {
+        return { ok: false, error: "Line count must be an integer between 10 and 200." };
+    }
+    return { ok: true, value: n };
+}
+export function validateIpParam(raw) {
+    if (typeof raw !== "string") {
+        return { ok: false, error: "IP address must be a string." };
+    }
+    const value = raw.trim();
+    if (DANGEROUS_CHAR_RE.test(value) || /\s/.test(value)) {
+        return { ok: false, error: "IP address contains disallowed characters." };
+    }
+    if (net.isIP(value) === 0) {
+        return { ok: false, error: "IP address must be a valid IPv4 or IPv6 literal." };
+    }
+    return { ok: true, value };
+}
+export function buildReadOnlyCommand(vendor, action, params = {}) {
+    if (!VENDORS.has(vendor)) {
+        return { ok: false, error: "Unsupported switch vendor." };
+    }
+    const spec = ACTION_MAP.get(action);
+    if (!spec) {
+        return { ok: false, error: "Unknown or disallowed diagnostic action." };
+    }
+    // Reject any unexpected keys that might attempt injection
+    const allowedParamNames = new Set(spec.params.map((p) => p.name));
+    for (const k of Object.keys(params)) {
+        if (!allowedParamNames.has(k)) {
+            return { ok: false, error: `Unexpected parameter "${k}".` };
+        }
+    }
+    const v = vendor;
+    let command = spec.templates[v];
+    // Action-specific vetted parameter handling
+    if (action === "show_interface_detail" || action === "show_interface_counters") {
+        const check = validateIfaceParam(params.iface);
+        if (!check.ok)
+            return { ok: false, error: check.error };
+        command = command.replace("{iface}", check.value);
+    }
+    else if (action === "show_vlan_brief") {
+        if (params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
+            const check = validateVlanParam(params.vlanId);
+            if (!check.ok)
+                return { ok: false, error: check.error };
+            command =
+                v === "cisco_iosxe"
+                    ? `show vlan id ${check.value}`
+                    : v === "huawei_vrp"
+                        ? `display vlan ${check.value}`
+                        : `show vlan ${check.value}`;
+        }
+    }
+    else if (action === "show_mac_table") {
+        if (params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
+            const check = validateVlanParam(params.vlanId);
+            if (!check.ok)
+                return { ok: false, error: check.error };
+            command =
+                v === "cisco_iosxe"
+                    ? `show mac address-table vlan ${check.value}`
+                    : v === "huawei_vrp"
+                        ? `display mac-address vlan ${check.value}`
+                        : `show mac-address-table vlan ${check.value}`;
+        }
+    }
+    else if (action === "show_bgp_summary") {
+        if (params.ip !== undefined && String(params.ip).trim() !== "") {
+            const check = validateIpParam(params.ip);
+            if (!check.ok)
+                return { ok: false, error: check.error };
+            command =
+                v === "cisco_iosxe"
+                    ? `show ip bgp neighbors ${check.value}`
+                    : v === "huawei_vrp"
+                        ? `display bgp peer ${check.value} verbose`
+                        : `show bgp ipv4 unicast neighbors ${check.value}`;
+        }
+    }
+    else if (action === "show_recent_logs") {
+        const rawLines = params.lines !== undefined && String(params.lines).trim() !== "" ? params.lines : 50;
+        const check = validateLinesParam(rawLines);
+        if (!check.ok)
+            return { ok: false, error: check.error };
+        command = command.replace("{lines}", String(check.value));
+    }
+    // Final defense-in-depth verification on the assembled command string
+    if (DANGEROUS_CHAR_RE.test(command) || FORBIDDEN_KEYWORD_RE.test(command)) {
+        return { ok: false, error: "Generated command failed safety validation." };
+    }
+    return {
+        ok: true,
+        command,
+        readOnly: true,
+        vendor: v,
+        action: spec.id,
+    };
+}

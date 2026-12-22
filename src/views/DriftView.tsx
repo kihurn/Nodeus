@@ -19,11 +19,11 @@ interface DriftViewProps {
 }
 
 const CATEGORY_LABELS: Record<DriftCategory, string> = {
-  os_version: "OS Version Drift",
-  lldp_undocumented: "Undocumented LLDP Link",
-  vlan_mismatch: "Untagged VLAN Mismatch",
-  duplex_policy: "Duplex / Loop-Guard Policy",
-  stp_root: "STP Root Mismatch",
+  os_version: "OS Version",
+  lldp_undocumented: "Undocumented LLDP",
+  vlan_mismatch: "VLAN Mismatch",
+  duplex_policy: "Duplex / Loop-Guard",
+  stp_root: "STP Root",
 };
 
 export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
@@ -44,50 +44,80 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
     });
   }, [findings, severityFilter, searchQuery]);
 
+  const categoryBreakdown = useMemo(() => {
+    const map = new Map<DriftCategory, number>();
+    findings.forEach((f) => map.set(f.category, (map.get(f.category) ?? 0) + 1));
+    return (Object.keys(CATEGORY_LABELS) as DriftCategory[])
+      .map((cat) => ({ category: cat, label: CATEGORY_LABELS[cat], count: map.get(cat) ?? 0 }))
+      .filter((row) => row.count > 0)
+      .sort((a, b) => b.count - a.count);
+  }, [findings]);
+
+  const maxCatCount = Math.max(1, ...categoryBreakdown.map((c) => c.count));
   const criticalCount = findings.filter((f) => f.severity === "critical").length;
   const warningCount = findings.filter((f) => f.severity === "warning").length;
   const infoCount = findings.filter((f) => f.severity === "info").length;
   const nowMs = Date.now();
 
   return (
-    <div className="space-y-5">
-      {/* KPI Summary */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <p className="text-xs font-medium text-slate-500">Total Drift Findings</p>
-          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900">
-            {findings.length}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">Detected via Read-Only SSH inventory</p>
+    <div className="space-y-5 nodeus-fade-up">
+      {/* KPI Summary + Compact Category Bars */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4">
+            <p className="text-[11px] font-medium text-[#6e6a62]">Total Findings</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
+              {findings.length}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4">
+            <p className="text-[11px] font-medium text-[#6e6a62]">Critical</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#dc2626]">
+              {criticalCount}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4 border-b-2 border-b-[#d97706]">
+            <p className="text-[11px] font-medium text-[#6e6a62]">Warning</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#d97706]">
+              {warningCount}
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4">
+            <p className="text-[11px] font-medium text-[#6e6a62]">Advisory</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#54514b]">
+              {infoCount}
+            </p>
+          </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <p className="text-xs font-medium text-slate-500">Critical Mismatches</p>
-          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-red-600">
-            {criticalCount}
+        <div className="xl:col-span-5 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+            By Category
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Port error-disabled / access VLAN risk</p>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <p className="text-xs font-medium text-slate-500">Warning Drift</p>
-          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-600">
-            {warningCount}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">Undocumented LLDP / OS minor delta</p>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <p className="text-xs font-medium text-slate-500">Advisory Hygiene</p>
-          <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-700">
-            {infoCount}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">Trunk pruning &amp; hygiene checks</p>
+          <div className="space-y-1.5">
+            {categoryBreakdown.map((row, idx) => (
+              <div key={row.category} className="flex items-center gap-2.5 text-[11px]">
+                <span className="w-32 shrink-0 text-[#54514b] truncate">{row.label}</span>
+                <span className="flex-1 h-2 rounded-full bg-[#e9e9eb] overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-[#21201e] nodeus-bar-slide"
+                    style={{
+                      width: `${Math.max(12, (row.count / maxCatCount) * 100)}%`,
+                      animationDelay: `${idx * 45}ms`,
+                    }}
+                  />
+                </span>
+                <span className="w-6 text-right font-mono font-semibold text-[#21201e] tabular-nums">
+                  {row.count}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Filter Toolbar */}
-      <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(["all", "critical", "warning", "info"] as const).map((sev) => (
             <button
@@ -96,8 +126,8 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
               onClick={() => setSeverityFilter(sev)}
               className={`rounded-md border px-2.5 py-1.5 text-xs font-medium capitalize transition-colors whitespace-nowrap ${
                 severityFilter === sev
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
+                  ? "border-[#21201e] bg-[#21201e] text-white font-semibold"
+                  : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#21201e]"
               }`}
             >
               {sev}
@@ -107,7 +137,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
 
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6e6a62]"
             aria-hidden="true"
           />
           <input
@@ -116,7 +146,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter hostname, VLAN, LLDP, OS..."
             aria-label="Filter drift findings"
-            className="w-full rounded-md border border-slate-200 bg-slate-50/75 pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+            className="w-full rounded-md border border-[#d7d7db] bg-[#f0f0f1] pl-8 pr-3 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
           />
         </div>
       </section>
@@ -124,14 +154,14 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
       {/* Drift Cards */}
       <div className="space-y-4">
         {filtered.length === 0 ? (
-          <div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">
+          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 text-xs text-[#6e6a62]">
             No configuration drift findings match the active filter.
           </div>
         ) : (
           filtered.map((item) => (
             <article
               key={item.id}
-              className="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4"
+              className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
@@ -147,19 +177,19 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                       label={item.severity}
                       compact
                     />
-                    <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                      <FileDiff className="h-3 w-3 text-slate-500" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded border border-[#d7d7db] bg-[#e9e9eb] px-2 py-0.5 text-[11px] font-medium text-[#54514b]">
+                      <FileDiff className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
                       {CATEGORY_LABELS[item.category]}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-slate-900">
+                    <span className="font-mono text-xs font-semibold text-[#21201e]">
                       {item.hostname}
                     </span>
-                    <span className="font-mono text-xs text-slate-500">{item.ip}</span>
+                    <span className="font-mono text-xs text-[#6e6a62]">{item.ip}</span>
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
-                  <p className="text-xs text-slate-500">
-                    {item.building} · Level {item.floor} · Detected{" "}
-                    <span className="font-mono text-slate-700">
+                  <h3 className="text-sm font-semibold text-[#21201e]">{item.title}</h3>
+                  <p className="text-xs text-[#6e6a62]">
+                    {item.building} · Level {item.floor} ·{" "}
+                    <span className="font-mono text-[#54514b]">
                       {formatRelativeTime(item.detectedAt, nowMs)}
                     </span>
                   </p>
@@ -170,54 +200,54 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                     <button
                       type="button"
                       onClick={() => onSelectDevice(item.deviceId)}
-                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
                     >
-                      Inspect Switch
+                      Inspect
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setActiveProposal(item)}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
                   >
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Propose Config Change (Phase 3 Locked)</span>
+                    <span>Preview Change</span>
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Info className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    Expected Campus Baseline
+                <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6a62] flex items-center gap-1.5">
+                    <Info className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
+                    Expected Baseline
                   </p>
-                  <p className="font-mono text-xs text-slate-800 leading-relaxed">
+                  <p className="font-mono text-xs text-[#21201e] leading-relaxed break-words">
                     {item.expectedBaseline}
                   </p>
                 </div>
 
-                <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#b45309] flex items-center gap-1.5">
                     {item.severity === "critical" ? (
-                      <ShieldAlert className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                      <ShieldAlert className="h-3.5 w-3.5 text-[#dc2626]" aria-hidden="true" />
                     ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
                     )}
-                    Observed via Read-Only SSH
+                    Observed via SSH
                   </p>
-                  <p className="font-mono text-xs text-slate-900 leading-relaxed">
+                  <p className="font-mono text-xs text-[#21201e] leading-relaxed break-words">
                     {item.observedSsh}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 border-t border-slate-100 pt-2.5">
-                <span className="inline-flex items-center gap-1.5">
-                  <Terminal className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                  Source command: <span className="text-slate-700">{item.sourceCommand}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#6e6a62] border-t border-[#d7d7db] pt-2.5">
+                <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full overflow-x-auto">
+                  <Terminal className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
+                  <span className="text-[#54514b] break-all sm:break-normal">{item.sourceCommand}</span>
                 </span>
-                <span>Phase 1 read-only verification</span>
+                <span>Read-Only · Approval Required</span>
               </div>
             </article>
           ))

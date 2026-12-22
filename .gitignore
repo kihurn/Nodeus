@@ -13,3 +13,4 @@ __pycache__/
 
 lab/ai-agent/devices.yaml
 lab/ai-agent/.env
+data/

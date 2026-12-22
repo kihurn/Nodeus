@@ -9,22 +9,35 @@ import {
   Download,
   FileJson,
   FlaskConical,
+  KeyRound,
   Laptop,
+  Radar,
   Radio,
   RotateCcw,
+  Server,
   ShieldCheck,
   Terminal,
   X,
 } from "lucide-react";
-import { PWAInstallButton } from "../components/PWAInstallButton";
+import { AiGatewaySettingsSection } from "../components/AiGatewaySettingsSection";
+import {
+  SecuritySettingsSection,
+  type AuthSecurityStatus,
+} from "../components/SecuritySettingsSection";
+import { SshAllowlistSection } from "../components/SshAllowlistSection";
+import { SshHostKeysSection } from "../components/SshHostKeysSection";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
-import type { SimulationState } from "../services/dataService";
+import type {
+  CollectorConnectionInfo,
+  SimulationState,
+} from "../services/dataTypes";
 import type {
   AiGatewayConfig,
   AiGatewayTarget,
   NotificationSettings,
   SwitchDevice,
 } from "../types/nodeus";
+import { ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
 interface ReportsSettingsViewProps {
@@ -33,6 +46,7 @@ interface ReportsSettingsViewProps {
   aiGateway: AiGatewayConfig;
   notificationSettings: NotificationSettings;
   simulationState: SimulationState;
+  connectionInfo: CollectorConnectionInfo | null;
   onToggleGlobalSnmp: (enabled: boolean) => Promise<void>;
   onToggleDeviceSnmp: (deviceId: string, enabled: boolean) => Promise<void>;
   onSelectDevice: (deviceId: string) => void;
@@ -41,6 +55,11 @@ interface ReportsSettingsViewProps {
   onSimulateCoreDrop: () => Promise<void>;
   onAdvanceSimulationToHard: () => Promise<void>;
   onResetSimulation: () => Promise<void>;
+  onNavigateDiscovery?: () => void;
+  securityStatus?: AuthSecurityStatus | null;
+  onRefreshSecurityStatus?: () => Promise<void>;
+  isDevPreview?: boolean;
+  isSandbox?: boolean;
 }
 
 function triggerDownload(filename: string, content: string, mimeType: string) {
@@ -64,19 +83,19 @@ const AI_MODES: Array<{
   {
     id: "mac-studio",
     title: "Mac Studio (M5 Max · C0RE)",
-    subtitle: "Optional local MLX inference gateway on campus MGMT VLAN",
+    subtitle: "Optional local MLX inference gateway on MGMT VLAN",
     defaultEndpoint: "http://10.10.99.20:8080/v1",
   },
   {
     id: "desktop-pc",
     title: "Desktop PC (Local LLM)",
-    subtitle: "Workstation Ollama / OpenAI-compatible local triage endpoint",
+    subtitle: "Workstation Ollama / OpenAI-compatible triage endpoint",
     defaultEndpoint: "http://10.10.99.45:11434/v1",
   },
   {
     id: "none",
     title: "Offline / Standalone Mode",
-    subtitle: "Healthy default: pure deterministic ICMP, SSH & Nagios-parity rules",
+    subtitle: "Healthy default: pure deterministic ICMP & SSH rules",
     defaultEndpoint: "",
   },
 ];
@@ -87,6 +106,7 @@ export function ReportsSettingsView({
   aiGateway,
   notificationSettings,
   simulationState,
+  connectionInfo,
   onToggleGlobalSnmp,
   onToggleDeviceSnmp,
   onSelectDevice,
@@ -95,6 +115,11 @@ export function ReportsSettingsView({
   onSimulateCoreDrop,
   onAdvanceSimulationToHard,
   onResetSimulation,
+  onNavigateDiscovery,
+  securityStatus = null,
+  onRefreshSecurityStatus,
+  isDevPreview = false,
+  isSandbox = false,
 }: ReportsSettingsViewProps) {
   const [updatingGlobal, setUpdatingGlobal] = useState(false);
   const [updatingAi, setUpdatingAi] = useState(false);
@@ -107,6 +132,7 @@ export function ReportsSettingsView({
   const snmpCount = devices.filter((d) => d.capabilities.snmpEnabled).length;
   const unreachableCount = devices.filter((d) => d.effectiveStatus === "unreachable").length;
   const nowMs = Date.now();
+  const isLive = connectionInfo?.mode === "live";
 
   const handleGlobalToggle = async () => {
     setUpdatingGlobal(true);
@@ -153,9 +179,9 @@ export function ReportsSettingsView({
   };
 
   const handleSendTestAlert = async () => {
-    const title = "Nodeus NOC Alert · nub-l4-acc-01";
+    const title = "Nodeus NOC Alert · nub-level_4-mdf_01";
     const body =
-      "Hard Down (3/3 ICMP misses) — Upstream XGigabitEthernet0/0/2 PHY DOWN. Core rule telemetry active.";
+      "Hard Down (3/3 ICMP misses) — Upstream XGigabitEthernet0/0/2 PHY DOWN. Rule telemetry active.";
 
     let sentNative = false;
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -165,42 +191,27 @@ export function ReportsSettingsView({
           perm = await Notification.requestPermission();
         }
         if (perm === "granted") {
-          if ("serviceWorker" in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration();
-            if (reg && "showNotification" in reg) {
-              await reg.showNotification(title, {
-                body,
-                icon: "/pwa-192x192.png",
-                tag: "nodeus-test-alert",
-              });
-              sentNative = true;
-            }
-          }
-          if (!sentNative) {
-            new Notification(title, { body, icon: "/pwa-192x192.png" });
-            sentNative = true;
-          }
+          new Notification(title, { body });
+          sentNative = true;
         }
       } catch {
         sentNative = false;
       }
     }
 
-    if (sentNative) {
-      setTestToast({
-        kind: "native",
-        message: "Native browser notification dispatched (plus in-app confirmation).",
-      });
-    } else {
-      setTestToast({
-        kind: "fallback",
-        message: `${title}: ${body} (Preview iframe or blocked permission — showing in-app fallback toast.)`,
-      });
-    }
+    setTestToast(
+      sentNative
+        ? {
+            kind: "native",
+            message: "Browser notification dispatched.",
+          }
+        : {
+            kind: "fallback",
+            message: `${title}: ${body} (Preview iframe or blocked permission — in-app fallback shown.)`,
+          },
+    );
 
-    window.setTimeout(() => {
-      setTestToast(null);
-    }, 6500);
+    window.setTimeout(() => setTestToast(null), 6500);
   };
 
   const handleExportCsv = () => {
@@ -209,6 +220,7 @@ export function ReportsSettingsView({
       "ip",
       "building",
       "floor",
+      "room",
       "role",
       "effective_status",
       "state_type",
@@ -227,6 +239,7 @@ export function ReportsSettingsView({
         d.ip,
         `"${d.location.building}"`,
         d.location.floor,
+        `"${d.location.room}"`,
         d.role,
         d.effectiveStatus,
         d.stateType,
@@ -253,8 +266,9 @@ export function ReportsSettingsView({
       JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
+          mode: connectionInfo?.mode ?? "demo",
           aiGateway,
-          telemetryMode: globalSnmpEnabled ? "phase1_plus_snmpv3" : "phase1_icmp_ssh_only",
+          telemetryMode: globalSnmpEnabled ? "icmp_ssh_snmpv3" : "icmp_ssh_only",
           deviceCount: devices.length,
           devices,
         },
@@ -269,32 +283,168 @@ export function ReportsSettingsView({
     aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 nodeus-fade-up">
+      {/* Row -1: Authentication, MFA, RBAC & Security Audit Log */}
+      <SecuritySettingsSection
+        securityStatus={securityStatus}
+        onRefreshSecurityStatus={onRefreshSecurityStatus ?? (async () => {})}
+        isDevPreview={isDevPreview}
+      />
+
+      {/* Row -0.5: Hardened AI Gateway, 3-Layer Privacy Airlock & Scrubber Lab */}
+      <AiGatewaySettingsSection
+        isAdmin={securityStatus?.role === "admin"}
+        isOfflineOrPreview={isDevPreview || !securityStatus}
+      />
+
+      {/* Row -0.25: Strict Read-Only SSH Command Guardrail */}
+      <SshAllowlistSection
+        canInspect={
+          isDevPreview ||
+          !securityStatus ||
+          securityStatus.role === "admin" ||
+          securityStatus.role === "operator"
+        }
+        isOfflineOrPreview={isDevPreview || !securityStatus}
+      />
+
+      {/* Row -0.1: SSH Host-Key Pinning (TOFU) */}
+      <SshHostKeysSection
+        isAdmin={securityStatus?.role === "admin"}
+        isOfflineOrPreview={isDevPreview || !securityStatus}
+        isSandbox={isSandbox}
+      />
+
+      {/* Row 0: Live Collector Connection Card (Plug-and-Play Readiness) */}
+      <section
+        aria-label="Live collector connection"
+        className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <Server className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#21201e]">
+                Live Collector Setup
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                  isLive
+                    ? "border-emerald-200 bg-emerald-50 text-[#059669]"
+                    : "border-[#c4c4ca] bg-[#e9e9eb] text-[#21201e]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-[#059669]" : "bg-[#d97706]"}`}
+                />
+                {isLive ? "LIVE MODE" : "DEMO DATASET"}
+              </span>
+            </div>
+            <p className="text-xs text-[#54514b] leading-relaxed">
+              Credentials stay strictly on the server via environment variables — never stored in
+              the browser. Set <span className="font-mono text-[#21201e]">NODEUS_DATA_MODE=live</span>{" "}
+              and <span className="font-mono text-[#21201e]">VITE_NODEUS_MODE=live</span> in{" "}
+              <span className="font-mono text-[#21201e]">.env</span> with a read-only SSH key to
+              connect directly to your campus network.
+            </p>
+          </div>
+
+          {onNavigateDiscovery && (
+            <button
+              type="button"
+              onClick={onNavigateDiscovery}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+            >
+              <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open Auto-Discovery</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+              Seed Subnets (CIDR)
+            </p>
+            <p className="font-mono text-xs text-[#21201e] truncate">
+              {connectionInfo?.seedCidrs.length
+                ? connectionInfo.seedCidrs.join(", ")
+                : "10.10.0.0/21, 10.20.0.0/16"}
+            </p>
+          </div>
+
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+              Seed Core Routers
+            </p>
+            <p className="font-mono text-xs text-[#21201e] truncate">
+              {connectionInfo?.seedRouters.length
+                ? connectionInfo.seedRouters.join(", ")
+                : "Not configured"}
+            </p>
+          </div>
+
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62] flex items-center gap-1">
+              <KeyRound className="h-3 w-3" aria-hidden="true" />
+              Read-Only SSH
+            </p>
+            <p className="font-mono text-xs text-[#21201e]">
+              {connectionInfo?.sshUser ?? "nodeus_ro"}:{connectionInfo?.sshPort ?? 22} ·{" "}
+              <span
+                className={
+                  connectionInfo?.sshKeyConfigured ? "text-[#059669] font-semibold" : "text-[#6e6a62]"
+                }
+              >
+                {connectionInfo?.sshKeyConfigured ? "Key ready" : "No key mounted"}
+              </span>
+            </p>
+          </div>
+
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+              Optional Integrations
+            </p>
+            <p className="font-mono text-xs text-[#21201e]">
+              SNMPv3: {connectionInfo?.snmpConfigured ? "Configured" : "Off"} · AI:{" "}
+              {connectionInfo?.aiGatewayConfigured ? "Env URL" : "Local toggle"}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 font-mono text-[11px] text-[#54514b] overflow-x-auto whitespace-pre">
+          {`# .env (server-side only — restart Nodeus after editing)
+NODEUS_DATA_MODE=live
+VITE_NODEUS_MODE=live
+NODEUS_SEED_CIDRS=10.10.0.0/21,10.20.0.0/16
+NODEUS_SSH_USER=nodeus_ro
+NODEUS_SSH_KEY_PATH=/etc/nodeus/id_ed25519_ro`}
+        </div>
+      </section>
+
       {/* Row 1: AI Assistant (Optional) + Outage Simulation */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* AI Assistant (Optional) Card */}
         <section
           aria-label="Optional AI assistant gateway"
-          className="lg:col-span-7 rounded-lg border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4 flex flex-col justify-between"
+          className="lg:col-span-7 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 space-y-4 flex flex-col justify-between"
         >
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-slate-700 shrink-0" aria-hidden="true" />
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <Bot className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-[#21201e]">
                     AI Assistant (Optional)
                   </h2>
                   <StatusLabel
                     status={aiOnline ? "ai" : "disabled"}
-                    label={aiOnline ? "Gateway Online" : "Standalone Mode"}
+                    label={aiOnline ? "Connected" : "Standalone"}
                     compact
                   />
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Nodeus operates standalone-first on deterministic ICMP probes, read-only SSH
-                  counters, and parent–child reachability rules. Connect an optional local LLM
-                  gateway for root-cause hypotheses when available.
+                <p className="text-xs text-[#54514b] leading-relaxed">
+                  Nodeus operates standalone-first on ICMP probes, read-only SSH counters, and
+                  parent–child reachability rules. Optionally connect a local LLM gateway.
                 </p>
               </div>
             </div>
@@ -316,27 +466,27 @@ export function ReportsSettingsView({
                     onClick={() => void handleSelectAiTarget(mode.id, mode.defaultEndpoint)}
                     className={`text-left rounded-md border p-3 transition-colors space-y-1 ${
                       selected
-                        ? "border-slate-900 bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                        ? "border-[#c4c4ca] bg-[#f0f0f1]"
+                        : "border-[#d7d7db] bg-[#f0f0f1] hover:border-[#c4c4ca]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          selected ? "text-slate-900" : "text-slate-400"
+                          selected ? "text-[#21201e]" : "text-[#6e6a62]"
                         }`}
                         aria-hidden="true"
                       />
                       {selected && (
-                        <span className="font-mono text-[10px] font-semibold text-slate-900">
+                        <span className="font-mono text-[10px] font-bold text-[#21201e]">
                           Active
                         </span>
                       )}
                     </div>
-                    <p className="text-xs font-semibold text-slate-900 leading-snug">
+                    <p className="text-xs font-semibold text-[#21201e] leading-snug">
                       {mode.title}
                     </p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-[11px] text-[#6e6a62] leading-relaxed">
                       {mode.subtitle}
                     </p>
                   </button>
@@ -346,8 +496,8 @@ export function ReportsSettingsView({
           </div>
 
           {aiGateway.target !== "none" ? (
-            <div className="border-t border-slate-100 pt-3.5 flex flex-wrap items-center gap-2">
-              <label htmlFor="ai-endpoint-input" className="text-xs font-medium text-slate-600">
+            <div className="border-t border-[#d7d7db] pt-3.5 flex flex-wrap items-center gap-2">
+              <label htmlFor="ai-endpoint-input" className="text-xs font-medium text-[#54514b]">
                 Endpoint URL
               </label>
               <input
@@ -355,36 +505,34 @@ export function ReportsSettingsView({
                 type="url"
                 value={endpointDraft}
                 onChange={(e) => setEndpointDraft(e.target.value)}
-                className="flex-1 min-w-[200px] rounded-md border border-slate-200 bg-slate-50/75 px-3 py-1.5 font-mono text-xs text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
+                className="flex-1 min-w-[200px] rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 font-mono text-xs text-[#21201e] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
               />
               <button
                 type="button"
                 disabled={updatingAi}
                 onClick={() => void handleSaveEndpoint()}
-                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 transition-colors"
+                className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors"
               >
                 Update
               </button>
             </div>
           ) : (
-            <div className="border-t border-slate-100 pt-3 text-xs text-slate-500">
-              Standalone mode active — zero external inference calls, full Nagios-parity alerting intact.
+            <div className="border-t border-[#d7d7db] pt-3 text-xs text-[#6e6a62]">
+              Standalone mode active — zero external inference calls, full rule alerting intact.
             </div>
           )}
         </section>
 
         {/* Outage & Reachability Simulation Control */}
         <section
-          aria-label="Live outage simulation"
-          className="lg:col-span-5 rounded-lg border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4 flex flex-col justify-between"
+          aria-label="Outage simulation"
+          className="lg:col-span-5 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 space-y-4 flex flex-col justify-between"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 text-slate-700 shrink-0" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-slate-900">
-                  Live Outage Simulation
-                </h2>
+                <FlaskConical className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-[#21201e]">Outage Simulation</h2>
               </div>
               <StatusLabel
                 status={
@@ -404,30 +552,30 @@ export function ReportsSettingsView({
                 compact
               />
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Test parent–child suppression (<span className="font-mono">Unreachable (Parent Down)</span>),{" "}
-              <span className="font-mono">Soft 2/3 → Hard Down</span> retry transitions, and
-              standalone-vs-AI incident triage directly in the preview.
+            <p className="text-xs text-[#54514b] leading-relaxed">
+              Test parent–child suppression, <span className="font-mono">Soft 2/3 → Hard Down</span>{" "}
+              escalation, and incident triage on the live canvas.
             </p>
 
             {simulationState.active && (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 space-y-1">
-                <p className="font-medium text-slate-900">
-                  nb-lg-core-01 is simulated Down ({simulationState.stage === "soft" ? "Soft 2/3" : "Hard 3/3"})
+              <div className="rounded-md border border-[#c4c4ca] bg-[#f0f0f1] px-3 py-2.5 text-xs text-[#21201e] space-y-1">
+                <p className="font-semibold">
+                  nb-level_lg-mdf_01 simulated Down (
+                  {simulationState.stage === "soft" ? "Soft 2/3" : "Hard 3/3"})
                 </p>
-                <p className="font-mono text-[11px] text-slate-500">
-                  {unreachableCount} downstream switches automatically marked Unreachable (Parent Down) &amp; suppressed.
+                <p className="font-mono text-[11px] text-[#54514b]">
+                  {unreachableCount} downstream devices marked Unreachable &amp; suppressed.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3.5">
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-[#d7d7db] pt-3.5">
             {!simulationState.active ? (
               <button
                 type="button"
                 onClick={() => void onSimulateCoreDrop()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
               >
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Simulate Core Drop</span>
@@ -438,7 +586,7 @@ export function ReportsSettingsView({
                   <button
                     type="button"
                     onClick={() => void onAdvanceSimulationToHard()}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
                   >
                     <span>Escalate to Hard Down</span>
                   </button>
@@ -446,10 +594,10 @@ export function ReportsSettingsView({
                 <button
                   type="button"
                   onClick={() => void onResetSimulation()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2 text-xs font-semibold text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset Simulation</span>
+                  <span>Reset</span>
                 </button>
               </>
             )}
@@ -457,46 +605,45 @@ export function ReportsSettingsView({
         </section>
       </div>
 
-      {/* Row 2: Notifications & Alert Rules (PWA Push) */}
+      {/* Row 2: Browser Notifications & Alert Rules */}
       <section
         aria-label="Notifications and alert rules"
-        className="rounded-lg border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5"
+        className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-slate-700 shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <Bell className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#21201e]">
                 Notifications &amp; Alert Rules
               </h2>
               <StatusLabel
                 status={notificationSettings.pushEnabled ? "up" : "disabled"}
-                label={notificationSettings.pushEnabled ? "Push Enabled" : "Push Off"}
+                label={notificationSettings.pushEnabled ? "Active" : "Muted"}
                 compact
               />
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Install Nodeus to your phone&apos;s Home Screen (PWA) to receive mobile push alerts.
+            <p className="text-xs text-[#54514b] leading-relaxed">
+              Send native desktop browser alerts on Hard Down, link degradation, and flapping
+              transitions.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <PWAInstallButton />
-
-            <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2">
-              <span className="text-xs font-semibold text-slate-900 whitespace-nowrap">
-                Web Push / Mobile Alerts
+            <div className="flex items-center gap-2.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2">
+              <span className="text-xs font-semibold text-[#21201e] whitespace-nowrap">
+                Browser Alerts
               </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={notificationSettings.pushEnabled}
-                aria-label="Toggle Web Push and Mobile Web App Alerts"
+                aria-label="Toggle browser notifications"
                 onClick={() => void handleTogglePush()}
                 className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                   notificationSettings.pushEnabled
-                    ? "border-emerald-500 bg-[#10b981]"
-                    : "border-slate-300 bg-slate-200"
+                    ? "border-[#059669] bg-[#059669]"
+                    : "border-[#c4c4ca] bg-[#d7d7db]"
                 }`}
               >
                 <span
@@ -510,7 +657,7 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={() => void handleSendTestAlert()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
             >
               <Bell className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Send Test Alert</span>
@@ -524,42 +671,39 @@ export function ReportsSettingsView({
             className={`rounded-md border px-4 py-3 flex items-start justify-between gap-3 text-xs ${
               testToast.kind === "native"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-sky-200 bg-sky-50 text-slate-800"
+                : "border-[#c4c4ca] bg-[#f0f0f1] text-[#21201e]"
             }`}
           >
             <div className="space-y-0.5">
               <p className="font-semibold">
-                {testToast.kind === "native"
-                  ? "Test Alert Dispatched"
-                  : "In-App Alert Fallback Toast"}
+                {testToast.kind === "native" ? "Alert Dispatched" : "In-App Alert Preview"}
               </p>
-              <p className="text-slate-700 leading-relaxed">{testToast.message}</p>
+              <p className="text-[#54514b] leading-relaxed">{testToast.message}</p>
             </div>
             <button
               type="button"
               onClick={() => setTestToast(null)}
               aria-label="Dismiss test alert"
-              className="rounded p-1 text-slate-500 hover:bg-white/70 hover:text-slate-900"
+              className="rounded p-1 text-[#6e6a62] hover:bg-white/70 hover:text-[#21201e]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
 
-        {/* Read-only Threshold Rules */}
-        <div className="border-t border-slate-200 pt-4 space-y-2.5">
-          <p className="text-xs font-medium text-slate-700">
-            Deterministic Threshold &amp; Suppression Rules (Read-Only)
+        <div className="border-t border-[#d7d7db] pt-4 space-y-2.5">
+          <p className="text-xs font-medium text-[#54514b]">
+            Threshold &amp; Suppression Rules (Read-Only)
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             {notificationSettings.rules.map((rule) => (
               <div
                 key={rule.id}
-                className="rounded-md border border-slate-200 bg-slate-50/60 p-3 space-y-1"
+                className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1"
               >
-                <p className="text-xs font-semibold text-slate-900">{rule.label}</p>
-                <p className="font-mono text-[11px] text-slate-700">{rule.condition}</p>
-                <p className="text-[11px] text-slate-500">→ {rule.action}</p>
+                <p className="text-xs font-semibold text-[#21201e]">{rule.label}</p>
+                <p className="font-mono text-[11px] text-[#54514b]">{rule.condition}</p>
+                <p className="text-[11px] text-[#6e6a62]">→ {rule.action}</p>
               </div>
             ))}
           </div>
@@ -569,39 +713,35 @@ export function ReportsSettingsView({
       {/* Row 3: Telemetry Mode & Global SNMPv3 Toggle */}
       <section
         aria-label="Telemetry mode and polling tiers"
-        className="rounded-lg border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5"
+        className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-6 space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-semibold text-slate-900">
-                Telemetry Mode &amp; Polling Tiers
+              <h2 className="text-base font-semibold text-[#21201e]">
+                Telemetry &amp; Polling Tiers
               </h2>
               <StatusLabel
                 status={globalSnmpEnabled ? "up" : "disabled"}
-                label={globalSnmpEnabled ? "SNMPv3 Active" : "Phase 1 Only"}
+                label={globalSnmpEnabled ? "SNMPv3 Active" : "ICMP + SSH"}
                 compact
               />
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Phase 1 runs zero-touch ICMP reachability probes paired with staggered read-only SSH{" "}
-              <span className="font-mono text-slate-800">show</span> /{" "}
-              <span className="font-mono text-slate-800">display</span> sessions—requiring zero
-              configuration changes on campus switches. Enable SNMPv3 below when you want
-              high-resolution interface throughput, hardware sensors, and optical DOM power
-              telemetry.
+            <p className="text-xs text-[#54514b] leading-relaxed">
+              Zero-touch ICMP reachability probes paired with staggered read-only SSH sessions.
+              Toggle SNMPv3 to unlock throughput graphs, chassis sensors, and SFP+ DOM optics.
             </p>
           </div>
 
-          <div className="flex items-center gap-3.5 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 shrink-0">
+          <div className="flex items-center gap-3.5 rounded-lg border border-[#d7d7db] bg-[#e9e9eb] px-4 py-3 shrink-0">
             <div className="text-right">
-              <p className="text-xs font-semibold text-slate-900">Global SNMPv3 Telemetry</p>
-              <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+              <p className="text-xs font-semibold text-[#21201e]">Global SNMPv3</p>
+              <p className="font-mono text-[11px] text-[#6e6a62] tabular-nums">
                 {globalSnmpEnabled
-                  ? `Enabled across all ${devices.length} switches`
+                  ? `Enabled (${devices.length}/${devices.length})`
                   : snmpCount > 0
-                    ? `Custom (${snmpCount}/${devices.length} switches active)`
-                    : "Off · Phase 1 (ICMP + SSH only)"}
+                    ? `Custom (${snmpCount}/${devices.length})`
+                    : "Off · ICMP + SSH only"}
               </p>
             </div>
             <button
@@ -611,10 +751,10 @@ export function ReportsSettingsView({
               aria-label="Global SNMPv3 Telemetry toggle"
               disabled={updatingGlobal}
               onClick={() => void handleGlobalToggle()}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 ${
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                 globalSnmpEnabled
-                  ? "border-emerald-500 bg-[#10b981]"
-                  : "border-slate-300 bg-slate-200"
+                  ? "border-[#059669] bg-[#059669]"
+                  : "border-[#c4c4ca] bg-[#d7d7db]"
               }`}
             >
               <span
@@ -626,48 +766,47 @@ export function ReportsSettingsView({
           </div>
         </div>
 
-        {/* 4 Polling Tiers breakdown */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 border-t border-slate-200 pt-5">
-          <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3.5 space-y-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 border-t border-[#d7d7db] pt-5">
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                <Activity className="h-3.5 w-3.5 text-[#10b981] shrink-0" aria-hidden="true" />
-                Tier 1 · ICMP Ping
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+                <Activity className="h-3.5 w-3.5 text-[#059669] shrink-0" aria-hidden="true" />
+                ICMP Ping
               </span>
-              <span className="font-mono text-[11px] text-emerald-700 font-medium tabular-nums">
+              <span className="font-mono text-[11px] text-[#059669] font-semibold tabular-nums">
                 30–60s
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Continuous RTT, jitter, and packet-loss probes across all {devices.length} campus switches.
+            <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+              RTT, jitter, and packet-loss probes across {devices.length} devices.
             </p>
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3.5 space-y-1.5">
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                <Terminal className="h-3.5 w-3.5 text-sky-600 shrink-0" aria-hidden="true" />
-                Tier 2 · SSH Routine
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+                <Terminal className="h-3.5 w-3.5 text-[#d97706] shrink-0" aria-hidden="true" />
+                SSH Routine
               </span>
-              <span className="font-mono text-[11px] text-sky-700 font-medium tabular-nums">
+              <span className="font-mono text-[11px] text-[#b45309] font-semibold tabular-nums">
                 10–15m
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Staggered read-only CLI batches for CPU, memory, interface errors, and log buffers (plus event-triggered checks on ping fail).
+            <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+              CPU, memory, interface errors, and log buffers (event-triggered on ping fail).
             </p>
           </div>
 
-          <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3.5 space-y-1.5">
+          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                <Clock className="h-3.5 w-3.5 text-slate-600 shrink-0" aria-hidden="true" />
-                Tier 3 · SSH Inventory
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+                <Clock className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
+                SSH Inventory
               </span>
-              <span className="font-mono text-[11px] text-slate-700 tabular-nums">1–6h</span>
+              <span className="font-mono text-[11px] text-[#54514b] tabular-nums">1–6h</span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Low-frequency collection of LLDP neighbor tables, VLAN memberships, and running config summaries.
+            <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+              LLDP neighbors, VLAN tables, and running config snapshots.
             </p>
           </div>
 
@@ -675,42 +814,42 @@ export function ReportsSettingsView({
             className={`rounded-md border p-3.5 space-y-1.5 transition-colors ${
               snmpCount > 0
                 ? "border-emerald-200 bg-emerald-50/50"
-                : "border-slate-200 bg-slate-50/60"
+                : "border-[#d7d7db] bg-[#f0f0f1]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
                 <Radio
                   className={`h-3.5 w-3.5 shrink-0 ${
-                    snmpCount > 0 ? "text-[#10b981]" : "text-slate-400"
+                    snmpCount > 0 ? "text-[#059669]" : "text-[#6e6a62]"
                   }`}
                   aria-hidden="true"
                 />
-                Optional · SNMPv3
+                SNMPv3
               </span>
-              <span className="font-mono text-[11px] text-slate-700 tabular-nums">
+              <span className="font-mono text-[11px] text-[#54514b] tabular-nums">
                 {snmpCount}/{devices.length} on
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Unlocks interface Mbps throughput curves, PSU/fan/temp sensors, and SFP+ optical dBm tables.
+            <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+              Optional Mbps curves, PSU/fan/temp sensors, and SFP+ optics.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Row 4: Fleet Telemetry & Export Report */}
+      {/* Row 4: Fleet Polling Audit & Export Report */}
       <section
         aria-label="Campus telemetry audit and export"
-        className="rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
+        className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Fleet Polling Audit &amp; Shift Handover Export
+            <h2 className="text-sm font-semibold text-[#21201e]">
+              Fleet Polling Audit &amp; Export
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Per-device SNMPv3 capability overrides and deterministic CSV / JSON snapshots
+            <p className="text-xs text-[#6e6a62] mt-0.5">
+              Per-device SNMPv3 overrides and CSV / JSON handover snapshots
             </p>
           </div>
 
@@ -718,17 +857,17 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+              <Download className="h-3.5 w-3.5 text-[#54514b]" aria-hidden="true" />
               <span>Export CSV</span>
             </button>
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
             >
-              <FileJson className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+              <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export JSON</span>
             </button>
           </div>
@@ -737,32 +876,36 @@ export function ReportsSettingsView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500 bg-slate-50/80">
+              <tr className="border-b border-[#d7d7db] text-[11px] font-medium text-[#6e6a62] bg-[#e9e9eb]/70">
                 <th className="py-2.5 px-4">Device</th>
+                <th className="py-2.5 px-3">Role</th>
                 <th className="py-2.5 px-3">Location</th>
                 <th className="py-2.5 px-3">Status</th>
                 <th className="py-2.5 px-3">Last Ping</th>
-                <th className="py-2.5 px-3">Last SSH Routine</th>
-                <th className="py-2.5 px-3">Last Inventory</th>
+                <th className="py-2.5 px-3">Last SSH</th>
+                <th className="py-2.5 px-3">Inventory</th>
                 <th className="py-2.5 px-4 text-right">SNMPv3</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-[#d7d7db]/60 text-xs">
               {devices.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50/90 transition-colors">
+                <tr key={d.id} className="hover:bg-[#e9e9eb]/50 transition-colors">
                   <td className="py-2.5 px-4 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onSelectDevice(d.id)}
                       className="text-left group"
                     >
-                      <span className="font-mono font-semibold text-slate-900 group-hover:text-sky-700 transition-colors">
+                      <span className="font-mono font-semibold text-[#21201e] group-hover:text-[#b45309] transition-colors">
                         {d.hostname}
                       </span>
-                      <span className="ml-2 font-mono text-[11px] text-slate-500">{d.ip}</span>
+                      <span className="ml-2 font-mono text-[11px] text-[#6e6a62]">{d.ip}</span>
                     </button>
                   </td>
-                  <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-[#54514b] whitespace-nowrap">
+                    {ROLE_LABELS[d.role]}
+                  </td>
+                  <td className="py-2.5 px-3 text-[#54514b] whitespace-nowrap">
                     {d.location.building} · L{d.location.floor}
                   </td>
                   <td className="py-2.5 px-3 whitespace-nowrap">
@@ -777,14 +920,14 @@ export function ReportsSettingsView({
                       />
                     </div>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-emerald-700 font-medium tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#059669] font-medium tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ping.lastPolledAt, nowMs)}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#21201e] tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
-                    <span className="ml-1.5 text-slate-400">({d.ssh.lastTriggerType})</span>
+                    <span className="ml-1.5 text-[#6e6a62]">({d.ssh.lastTriggerType})</span>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#6e6a62] tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ssh.lastInventoryPollAt, nowMs)}
                   </td>
                   <td className="py-2.5 px-4 text-right whitespace-nowrap">
@@ -796,14 +939,14 @@ export function ReportsSettingsView({
                       onClick={() => void onToggleDeviceSnmp(d.id, !d.capabilities.snmpEnabled)}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
                         d.capabilities.snmpEnabled
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
-                          : "border-slate-200 bg-slate-100 text-slate-600 hover:text-slate-900"
+                          ? "border-emerald-200 bg-emerald-50 text-[#059669] font-medium"
+                          : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#21201e]"
                       }`}
                     >
                       {d.capabilities.snmpEnabled ? (
                         <>
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          <span>SNMPv3 On</span>
+                          <span>On</span>
                         </>
                       ) : (
                         <>

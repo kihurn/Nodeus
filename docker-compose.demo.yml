@@ -1,0 +1,17 @@
+# Ephemeral demo overlay: runs Nodeus in isolated read-only Sample Sandbox / demo mode.
+# Uses tmpfs for /app/data so zero writes touch any live SQLite volume.
+# Launch with: nodeus demo (binds strictly to 127.0.0.1:${NODEUS_DEMO_PORT:-3001})
+
+services:
+  nodeus-gateway:
+    environment:
+      NODEUS_DATA_MODE: demo
+      NODEUS_DB_PATH: /app/data/demo.db
+      BETTER_AUTH_URL: http://localhost:${NODEUS_DEMO_PORT:-3001}
+      PASSKEY_RP_ID: localhost
+    ports: !override
+      - "127.0.0.1:${NODEUS_DEMO_PORT:-3001}:3000"
+    volumes: !override []
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+      - /app/data:rw,noexec,nosuid,nodev,size=128m,uid=10001,gid=10001

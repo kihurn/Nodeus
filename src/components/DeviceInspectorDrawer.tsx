@@ -9,16 +9,20 @@ import {
   FileDiff,
   GitBranch,
   Lock,
-  MinusCircle,
   Play,
   Radio,
+  ScrollText,
   Server,
   Terminal,
   Thermometer,
   Wrench,
   X,
 } from "lucide-react";
-import { dataService } from "../services/dataService";
+import {
+  getRuntimeAiGateway,
+  getRuntimeConfigSnapshots,
+  getRuntimeDriftFindings,
+} from "../services/runtimeDataProvider";
 import type {
   AiGatewayConfig,
   DriftFinding,
@@ -26,12 +30,18 @@ import type {
   SwitchConfigSnapshot,
   SwitchDevice,
 } from "../types/nodeus";
+import { ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 import { AcknowledgeModal } from "./AcknowledgeModal";
 import { ConfigDiffViewer } from "./ConfigDiffViewer";
+import { NetworkDeviceIcon } from "./NetworkDeviceIcon";
 import { ProposeConfigModal } from "./ProposeConfigModal";
 import { DeviceStateBadges, StatusLabel } from "./StatusLabel";
-import { PingRttDetailChart, SnmpBandwidthChart } from "./TelemetryCharts";
+import {
+  CrcErrorBars,
+  PingRttDetailChart,
+  SnmpBandwidthChart,
+} from "./TelemetryCharts";
 import { UnreachableTracePanel } from "./UnreachableTracePanel";
 
 type DrawerTab = "telemetry" | "ssh" | "config-drift" | "passive";
@@ -55,19 +65,19 @@ interface DeviceInspectorDrawerProps {
 const TRIGGER_LABELS: Record<SshTriggerType, { label: string; tone: string }> = {
   routine: {
     label: "routine",
-    tone: "text-slate-600 border-slate-200 bg-slate-100",
+    tone: "text-[#54514b] border-[#d7d7db] bg-[#e9e9eb]",
   },
   inventory: {
     label: "inventory",
-    tone: "text-slate-600 border-slate-200 bg-slate-100",
+    tone: "text-[#54514b] border-[#d7d7db] bg-[#e9e9eb]",
   },
   event_ping_fail: {
     label: "event_ping_fail",
-    tone: "text-amber-700 border-amber-200 bg-amber-50",
+    tone: "text-amber-800 border-amber-200 bg-amber-50",
   },
   manual_diagnostic: {
     label: "manual_diagnostic",
-    tone: "text-sky-700 border-sky-200 bg-sky-50",
+    tone: "text-[#21201e] border-[#c4c4ca] bg-[#e9e9eb]",
   },
 };
 
@@ -87,11 +97,12 @@ export function DeviceInspectorDrawer({
   const [togglingMaint, setTogglingMaint] = useState(false);
   const [maintDuration, setMaintDuration] = useState("2h remaining");
   const [maintReason, setMaintReason] = useState("firmware upgrade");
+  const [showMaintPopover, setShowMaintPopover] = useState(false);
   const [showAckModal, setShowAckModal] = useState(false);
   const [showTracePanel, setShowTracePanel] = useState(false);
   const [snapshot, setSnapshot] = useState<SwitchConfigSnapshot | null>(null);
   const [deviceDrifts, setDeviceDrifts] = useState<DriftFinding[]>([]);
-  const [aiGateway, setAiGateway] = useState<AiGatewayConfig>(() => dataService.getAiGateway());
+  const [aiGateway, setAiGateway] = useState<AiGatewayConfig>(() => getRuntimeAiGateway());
   const [proposeModalData, setProposeModalData] = useState<{
     title: string;
     summary: string;
@@ -105,13 +116,14 @@ export function DeviceInspectorDrawer({
     setSelectedCliIndex(0);
     setCopiedCmd(null);
     setShowAckModal(false);
+    setShowMaintPopover(false);
     setProposeModalData(null);
     setShowTracePanel(
       device?.effectiveStatus === "down" ||
         device?.effectiveStatus === "unreachable" ||
         device?.effectiveStatus === "degraded",
     );
-    setAiGateway(dataService.getAiGateway());
+    setAiGateway(getRuntimeAiGateway());
     if (device?.maintenance) {
       setMaintDuration(device.maintenance.durationLabel);
       setMaintReason(device.maintenance.reason);
@@ -126,8 +138,8 @@ export function DeviceInspectorDrawer({
     }
     let cancelled = false;
     void Promise.all([
-      dataService.getConfigSnapshots(),
-      dataService.getDriftFindings(),
+      getRuntimeConfigSnapshots(),
+      getRuntimeDriftFindings(),
     ]).then(([snaps, drifts]) => {
       if (cancelled) return;
       setSnapshot(snaps.find((s) => s.deviceId === device.id) ?? null);
@@ -185,6 +197,7 @@ export function DeviceInspectorDrawer({
     setTogglingMaint(true);
     try {
       await onToggleDeviceMaintenance(device.id, !isMaint, maintDuration, maintReason);
+      setShowMaintPopover(false);
     } finally {
       setTogglingMaint(false);
     }
@@ -204,76 +217,80 @@ export function DeviceInspectorDrawer({
       aria-label={`Inspect ${device.hostname}`}
     >
       <div
-        className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-[#21201e]/30 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-3xl h-full bg-[#f8fafc] border-l border-slate-200 flex flex-col shadow-2xl">
+      <div className="relative z-10 w-full max-w-3xl h-full bg-[#f0f0f1] border-l border-[#c4c4ca] flex flex-col shadow-2xl nodeus-fade-up">
         {/* Drawer Header */}
-        <div className="border-b border-slate-200 px-6 py-4 space-y-3.5 bg-white">
+        <div className="border-b border-[#d7d7db] px-6 py-4 space-y-3.5 bg-[#ffffff]">
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-mono text-base font-semibold text-slate-900">
-                  {device.hostname}
-                </h2>
-                <StatusLabel status={device.effectiveStatus} />
-                <DeviceStateBadges
-                  effectiveStatus={device.effectiveStatus}
-                  stateType={device.stateType}
-                  retryCount={device.retryCount}
-                  isFlapping={device.isFlapping}
-                  acknowledged={isAck}
-                />
-                <span className="font-mono text-xs text-slate-600">{device.ip}</span>
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d7d7db] bg-[#e9e9eb]">
+                <NetworkDeviceIcon kind={device.role} status={device.effectiveStatus} size={22} />
               </div>
-              <p className="text-xs text-slate-500">
-                {device.location.building} · Level {device.location.floor} · {device.location.room} ·{" "}
-                <span className="font-mono text-slate-700">{device.location.mapNodeId}</span> ·{" "}
-                <span className="capitalize text-slate-700">{device.role}</span>
-                {parentHostname ? (
-                  <>
-                    {" "}
-                    · Uplink <span className="font-mono text-slate-700">{parentHostname}</span>
-                  </>
-                ) : null}{" "}
-                · {device.vendor} {device.model} ({device.osVersion})
-              </p>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-mono text-base font-semibold text-[#21201e]">
+                    {device.hostname}
+                  </h2>
+                  <StatusLabel status={device.effectiveStatus} />
+                  <DeviceStateBadges
+                    effectiveStatus={device.effectiveStatus}
+                    stateType={device.stateType}
+                    retryCount={device.retryCount}
+                    isFlapping={device.isFlapping}
+                    acknowledged={isAck}
+                  />
+                  <span className="font-mono text-xs text-[#54514b]">{device.ip}</span>
+                </div>
+                <p className="text-xs text-[#6e6a62]">
+                  {device.location.building} · Level {device.location.floor} · {device.location.room} ·{" "}
+                  <span className="font-medium text-[#54514b]">{ROLE_LABELS[device.role]}</span>
+                  {parentHostname ? (
+                    <>
+                      {" "}
+                      · Uplink <span className="font-mono text-[#21201e]">{parentHostname}</span>
+                    </>
+                  ) : null}{" "}
+                  · {device.vendor} {device.model} ({device.osVersion})
+                </p>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={onClose}
               aria-label="Close device inspector"
-              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-colors shrink-0"
+              className="rounded-md border border-[#d7d7db] bg-[#ffffff] p-1.5 text-[#6e6a62] hover:text-[#21201e] hover:border-[#c4c4ca] transition-colors shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          {/* Operational Context Banners (Reachability Suppression / Maintenance / Ack) */}
+          {/* Operational Context Banners */}
           {device.unreachableParentHostname && (
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 flex items-center gap-2">
-              <GitBranch className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+            <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-2 text-xs text-[#21201e] flex items-center gap-2">
+              <GitBranch className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
               <span>
-                Reachability suppressed: parent switch{" "}
+                Suppressed: upstream parent{" "}
                 <span className="font-mono font-semibold">{device.unreachableParentHostname}</span>{" "}
-                is Down. Duplicate Critical alerts are muted.
+                is Down. Duplicate critical alerts are muted.
               </span>
             </div>
           )}
 
           {device.acknowledgement?.acknowledged && (
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs flex items-center justify-between gap-2">
-              <span className="text-slate-700">
+            <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-2 text-xs flex items-center justify-between gap-2">
+              <span className="text-[#21201e]">
                 <span className="font-semibold">Ack&apos;d by {device.acknowledgement.owner}:</span>{" "}
                 {device.acknowledgement.note}
               </span>
               <button
                 type="button"
                 onClick={() => void onClearDeviceAck(device.id)}
-                className="text-[11px] font-medium text-slate-500 hover:text-slate-900 shrink-0"
+                className="text-[11px] font-medium text-[#54514b] hover:text-[#21201e] shrink-0"
               >
                 Clear Ack
               </button>
@@ -284,27 +301,25 @@ export function DeviceInspectorDrawer({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <div>
-                <span className="text-slate-500">Last Ping: </span>
-                <span className="font-mono font-medium text-emerald-700 tabular-nums">
+                <span className="text-[#6e6a62]">Last Ping: </span>
+                <span className="font-mono font-medium text-[#059669] tabular-nums">
                   {formatRelativeTime(device.ping.lastPolledAt, nowMs)}
                 </span>
               </div>
-              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">|</span>
+              <span className="text-[#c4c4ca] hidden sm:inline" aria-hidden="true">|</span>
               <div className="flex items-center gap-1.5">
-                <span className="text-slate-500">Last SSH (Routine): </span>
-                <span className="font-mono font-medium text-slate-800 tabular-nums">
+                <span className="text-[#6e6a62]">Last SSH: </span>
+                <span className="font-mono font-medium text-[#21201e] tabular-nums">
                   {formatRelativeTime(device.ssh.lastRoutinePollAt, nowMs)}
                 </span>
-                <span
-                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${triggerMeta.tone}`}
-                >
+                <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${triggerMeta.tone}`}>
                   {triggerMeta.label}
                 </span>
               </div>
-              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">|</span>
+              <span className="text-[#c4c4ca] hidden sm:inline" aria-hidden="true">|</span>
               <div>
-                <span className="text-slate-500">Last Inventory: </span>
-                <span className="font-mono text-slate-700 tabular-nums">
+                <span className="text-[#6e6a62]">Inventory: </span>
+                <span className="font-mono text-[#54514b] tabular-nums">
                   {formatRelativeTime(device.ssh.lastInventoryPollAt, nowMs)}
                 </span>
               </div>
@@ -316,31 +331,36 @@ export function DeviceInspectorDrawer({
                   <button
                     type="button"
                     onClick={() => setShowAckModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#54514b]" aria-hidden="true" />
                     <span>Acknowledge</span>
                   </button>
                 )}
 
-              {/* Quick Maintenance toggle */}
               <button
                 type="button"
                 disabled={togglingMaint}
-                onClick={() => void handleMaintToggle()}
+                aria-expanded={showMaintPopover}
+                onClick={() => {
+                  if (isMaint) {
+                    void handleMaintToggle();
+                  } else {
+                    setShowMaintPopover((prev) => !prev);
+                  }
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  isMaint
-                    ? "border-slate-300 bg-slate-200/80 text-slate-900"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  isMaint || showMaintPopover
+                    ? "border-[#21201e] bg-[#e9e9eb] text-[#21201e]"
+                    : "border-[#d7d7db] bg-[#ffffff] text-[#54514b] hover:text-[#21201e] hover:bg-[#e9e9eb]"
                 }`}
               >
-                <Wrench className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                <span>{isMaint ? "Exit Maintenance" : "Maintenance"}</span>
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isMaint ? "Exit Maintenance" : "Schedule Maintenance"}</span>
               </button>
 
-              {/* Per-device SNMPv3 toggle */}
-              <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                <span className="text-[11px] font-medium text-slate-700 whitespace-nowrap">
+              <div className="flex items-center gap-2 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-1.5">
+                <span className="text-[11px] font-medium text-[#21201e] whitespace-nowrap">
                   SNMPv3
                 </span>
                 <button
@@ -352,8 +372,8 @@ export function DeviceInspectorDrawer({
                   onClick={() => void handleSnmpToggle(!device.capabilities.snmpEnabled)}
                   className={`relative inline-flex h-4.5 w-8.5 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                     device.capabilities.snmpEnabled
-                      ? "border-emerald-500 bg-[#10b981]"
-                      : "border-slate-300 bg-slate-200"
+                      ? "border-[#059669] bg-[#059669]"
+                      : "border-[#c4c4ca] bg-[#d7d7db]"
                   }`}
                 >
                   <span
@@ -369,19 +389,19 @@ export function DeviceInspectorDrawer({
                 onClick={() => setShowTracePanel((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   showTracePanel
-                    ? "border-slate-900 bg-slate-100 text-slate-900"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-[#21201e] bg-[#e9e9eb] text-[#21201e]"
+                    : "border-[#d7d7db] bg-[#ffffff] text-[#54514b] hover:text-[#21201e] hover:bg-[#e9e9eb]"
                 }`}
               >
-                <GitBranch className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                <span>{showTracePanel ? "Hide Trace" : "Trace / Diagnose"}</span>
+                <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{showTracePanel ? "Hide Trace" : "Trace"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleRunDiagnostic()}
                 disabled={runningDiag}
-                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] border border-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 <Play className={`h-3 w-3 ${runningDiag ? "animate-spin" : ""}`} aria-hidden="true" />
                 <span>{runningDiag ? "Running SSH..." : "Run Diagnostic"}</span>
@@ -389,86 +409,130 @@ export function DeviceInspectorDrawer({
             </div>
           </div>
 
-          {/* Maintenance detail bar when active or editing */}
           {isMaint && device.maintenance && (
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-slate-700">
-                <span className="h-2 w-2 rounded-full bg-[#64748b] shrink-0" aria-hidden="true" />
-                <span className="font-medium">Maintenance window active:</span>
-                <span className="font-mono text-slate-600">
+            <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#21201e]">
+                <span className="h-2 w-2 rounded-full bg-[#6e6a62] shrink-0" aria-hidden="true" />
+                <span className="font-medium">Maintenance active:</span>
+                <span className="font-mono text-[#54514b]">
                   {device.maintenance.durationLabel} — {device.maintenance.reason}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-500">Alerts suppressed</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-[#6e6a62]">Alerts muted</span>
+                <button
+                  type="button"
+                  onClick={() => setShowMaintPopover((prev) => !prev)}
+                  className="text-[11px] font-medium text-[#21201e] underline underline-offset-2 hover:text-[#54514b]"
+                >
+                  {showMaintPopover ? "Hide" : "Edit"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showMaintPopover && (
+            <div className="nodeus-pop-in rounded-lg border border-[#c4c4ca] bg-[#f0f0f1] p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-semibold text-[#21201e]">Maintenance Window</h3>
+                  <p className="text-[11px] text-[#6e6a62]">
+                    Mute alerts during planned hardware or firmware work.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMaintPopover(false)}
+                  aria-label="Close maintenance form"
+                  className="rounded p-0.5 text-[#6e6a62] hover:text-[#21201e]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#54514b] mb-1">
+                    Duration
+                  </label>
+                  <input
+                    type="text"
+                    value={maintDuration}
+                    onChange={(e) => setMaintDuration(e.target.value)}
+                    placeholder="2h remaining"
+                    className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 font-mono text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#54514b] mb-1">
+                    Reason
+                  </label>
+                  <input
+                    type="text"
+                    value={maintReason}
+                    onChange={(e) => setMaintReason(e.target.value)}
+                    placeholder="firmware upgrade"
+                    className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMaintPopover(false)}
+                  className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#21201e]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={togglingMaint}
+                  onClick={() => void handleMaintToggle()}
+                  className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 transition-colors"
+                >
+                  {isMaint ? "Disable Maintenance" : "Enable Maintenance"}
+                </button>
+              </div>
             </div>
           )}
 
           {/* Drawer Tabs */}
           <div className="flex flex-wrap items-center gap-1 pt-1" role="tablist" aria-label="Device inspector sections">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "telemetry"}
-              onClick={() => setActiveTab("telemetry")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeTab === "telemetry"
-                  ? "bg-slate-100 text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900 border border-transparent"
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5 text-[#10b981]" aria-hidden="true" />
-              <span>Ping &amp; Telemetry</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "ssh"}
-              onClick={() => setActiveTab("ssh")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeTab === "ssh"
-                  ? "bg-slate-100 text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900 border border-transparent"
-              }`}
-            >
-              <Terminal className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-              <span>Read-Only SSH</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "config-drift"}
-              onClick={() => setActiveTab("config-drift")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeTab === "config-drift"
-                  ? "bg-slate-100 text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900 border border-transparent"
-              }`}
-            >
-              <FileDiff className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-              <span>Config &amp; Drift</span>
-              {deviceDrifts.length > 0 && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
-                  {deviceDrifts.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "passive"}
-              onClick={() => setActiveTab("passive")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeTab === "passive"
-                  ? "bg-slate-100 text-slate-900 border border-slate-200"
-                  : "text-slate-500 hover:text-slate-900 border border-transparent"
-              }`}
-            >
-              <MinusCircle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              <span>Passive Logs / Traps (Phase 2)</span>
-            </button>
+            {(
+              [
+                { id: "telemetry", label: "Ping & Telemetry", Icon: Activity },
+                { id: "ssh", label: "Read-Only SSH", Icon: Terminal },
+                { id: "config-drift", label: "Config & Drift", Icon: FileDiff, count: deviceDrifts.length },
+                { id: "passive", label: "Syslog & Traps", Icon: ScrollText },
+              ] as const
+            ).map(({ id, label, Icon, ...rest }) => {
+              const active = activeTab === id;
+              const count = "count" in rest ? rest.count : 0;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? "bg-[#e9e9eb] text-[#21201e] border-[#c4c4ca]"
+                      : "text-[#54514b] hover:text-[#21201e] hover:bg-[#e9e9eb]/70 border-transparent"
+                  }`}
+                >
+                  <Icon
+                    className={`h-3.5 w-3.5 ${active ? "text-[#21201e]" : "text-[#6e6a62]"}`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                  {count > 0 && (
+                    <span className="rounded border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#b45309]">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -481,97 +545,45 @@ export function DeviceInspectorDrawer({
               compact
             />
           )}
+
           {activeTab === "telemetry" && (
             <>
-              {/* Scheduled Maintenance Configuration */}
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Scheduled Maintenance / Downtime Mute
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Suppress alerts and show a muted slate status dot during planned switch work
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={togglingMaint}
-                    onClick={() => void handleMaintToggle()}
-                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      isMaint
-                        ? "border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200"
-                        : "border-slate-900 bg-slate-900 text-white hover:bg-slate-800"
-                    }`}
-                  >
-                    {isMaint ? "Disable Maintenance" : "Enable Maintenance"}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                      Duration Label
-                    </label>
-                    <input
-                      type="text"
-                      value={maintDuration}
-                      onChange={(e) => setMaintDuration(e.target.value)}
-                      placeholder="2h remaining"
-                      className="w-full rounded-md border border-slate-200 bg-slate-50/75 px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                      Reason
-                    </label>
-                    <input
-                      type="text"
-                      value={maintReason}
-                      onChange={(e) => setMaintReason(e.target.value)}
-                      placeholder="firmware upgrade"
-                      className="w-full rounded-md border border-slate-200 bg-slate-50/75 px-2.5 py-1.5 text-xs text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </section>
-
               {/* ICMP 30-60s RTT & Loss Card */}
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-[#21201e]">
                       ICMP Reachability &amp; RTT History
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      {device.ping.intervalSeconds}s probe interval · Last polled{" "}
-                      <span className="font-mono text-slate-700">
+                    <p className="text-xs text-[#6e6a62]">
+                      {device.ping.intervalSeconds}s interval ·{" "}
+                      <span className="font-mono text-[#54514b]">
                         {formatRelativeTime(device.ping.lastPolledAt, nowMs)}
                       </span>
                     </p>
                   </div>
                   <div className="flex items-center gap-4 font-mono text-xs tabular-nums">
                     <div>
-                      <span className="text-slate-500">Current: </span>
-                      <span className="text-slate-900 font-semibold">
+                      <span className="text-[#6e6a62]">Now: </span>
+                      <span className="text-[#21201e] font-semibold">
                         {device.ping.latencyMs !== null ? `${device.ping.latencyMs} ms` : "timeout"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500">Avg: </span>
-                      <span className="text-slate-700">{avgRtt ? `${avgRtt} ms` : "—"}</span>
+                      <span className="text-[#6e6a62]">Avg: </span>
+                      <span className="text-[#54514b]">{avgRtt ? `${avgRtt} ms` : "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500">Peak: </span>
-                      <span className="text-slate-700">{maxRtt ? `${maxRtt} ms` : "—"}</span>
+                      <span className="text-[#6e6a62]">Peak: </span>
+                      <span className="text-[#54514b]">{maxRtt ? `${maxRtt} ms` : "—"}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500">Loss: </span>
+                      <span className="text-[#6e6a62]">Loss: </span>
                       <span
                         className={
                           device.ping.packetLossPct > 0
-                            ? "text-red-600 font-semibold"
-                            : "text-emerald-700 font-medium"
+                            ? "text-[#dc2626] font-semibold"
+                            : "text-[#059669] font-medium"
                         }
                       >
                         {device.ping.packetLossPct}%
@@ -580,29 +592,29 @@ export function DeviceInspectorDrawer({
                   </div>
                 </div>
 
-                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3">
+                <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
                   <PingRttDetailChart points={device.ping.history24} status={device.ping.status} />
                 </div>
               </section>
 
               {/* Extended Telemetry (SNMPv3) */}
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-[#21201e]">
                         Extended Telemetry (SNMPv3)
                       </h3>
                       <StatusLabel
                         status={device.capabilities.snmpEnabled ? "up" : "disabled"}
-                        label={device.capabilities.snmpEnabled ? "SNMPv3 Active" : "Disabled"}
+                        label={device.capabilities.snmpEnabled ? "Active" : "Optional"}
                         compact
                       />
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-[#6e6a62] mt-0.5">
                       {device.capabilities.snmpEnabled
-                        ? "High-resolution IF-MIB bandwidth, chassis sensors, and SFP+ DOM optics"
-                        : "Phase 1 default uses ICMP + Read-Only SSH only (zero switch config required)"}
+                        ? "IF-MIB throughput, chassis sensors, and SFP+ DOM optics."
+                        : "ICMP + Read-Only SSH active. Enable SNMPv3 for interface bandwidth and optics."}
                     </p>
                   </div>
 
@@ -611,58 +623,54 @@ export function DeviceInspectorDrawer({
                       type="button"
                       disabled={togglingSnmp}
                       onClick={() => void handleSnmpToggle(true)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#e9e9eb] px-3 py-1.5 text-xs font-semibold text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
                     >
-                      <Radio className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                      <span>Enable SNMPv3 to unlock</span>
+                      <Radio className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
+                      <span>Enable SNMPv3</span>
                     </button>
                   )}
                 </div>
 
                 {!device.capabilities.snmpEnabled || !device.snmp ? (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/70 p-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-slate-700">
-                        <span className="text-xs font-medium">Bandwidth / Traffic</span>
-                        <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    {[
+                      {
+                        title: "Bandwidth / Traffic",
+                        desc: "Ingress & egress Mbps counter curves.",
+                      },
+                      {
+                        title: "Chassis Sensors",
+                        desc: "Temperature, fan RPM, and PSU health.",
+                      },
+                      {
+                        title: "Optical DOM (dBm)",
+                        desc: "Per-port SFP+ Rx/Tx optical power levels.",
+                      },
+                    ].map((card) => (
+                      <div
+                        key={card.title}
+                        className="rounded-md border border-dashed border-[#c4c4ca] bg-[#f0f0f1] p-3.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[#21201e]">
+                          <span className="text-xs font-medium">{card.title}</span>
+                          <Lock className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+                        </div>
+                        <p className="text-[11px] text-[#6e6a62] leading-relaxed">{card.desc}</p>
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        Ingress &amp; egress Mbps counter curves locked. Enable SNMPv3 to unlock.
-                      </p>
-                    </div>
-
-                    <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/70 p-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-slate-700">
-                        <span className="text-xs font-medium">PSU / Fan / Temp Sensors</span>
-                        <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        Chassis thermal, fan RPM, and redundant PSU health locked. Enable SNMPv3 to unlock.
-                      </p>
-                    </div>
-
-                    <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/70 p-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-slate-700">
-                        <span className="text-xs font-medium">Optical DOM (dBm)</span>
-                        <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        Per-port SFP+ Rx/Tx optical power thresholds locked. Enable SNMPv3 to unlock.
-                      </p>
-                    </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
+                    <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-slate-800">
-                          Aggregate Switch Throughput (Mbps)
+                        <span className="font-medium text-[#21201e]">
+                          Aggregate Throughput (Mbps)
                         </span>
                         <div className="flex items-center gap-4 font-mono text-[11px] tabular-nums">
-                          <span className="text-sky-700 font-medium">
+                          <span className="text-[#b45309] font-semibold">
                             In: {device.snmp.bandwidthInMbps[device.snmp.bandwidthInMbps.length - 1]} Mbps
                           </span>
-                          <span className="text-emerald-700 font-medium">
+                          <span className="text-[#059669] font-semibold">
                             Out: {device.snmp.bandwidthOutMbps[device.snmp.bandwidthOutMbps.length - 1]} Mbps
                           </span>
                         </div>
@@ -674,61 +682,61 @@ export function DeviceInspectorDrawer({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3">
-                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <Thermometer className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                          Chassis Temperature
+                      <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                        <p className="text-[11px] text-[#6e6a62] flex items-center gap-1.5">
+                          <Thermometer className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
+                          Temperature
                         </p>
                         <p
                           className={`mt-1.5 font-mono text-lg font-semibold tabular-nums ${
-                            device.snmp.sensors.tempC >= 50 ? "text-amber-600" : "text-slate-900"
+                            device.snmp.sensors.tempC >= 50 ? "text-[#d97706]" : "text-[#21201e]"
                           }`}
                         >
                           {device.snmp.sensors.tempC}°C
                         </p>
                       </div>
 
-                      <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3">
-                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <Fan className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                      <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                        <p className="text-[11px] text-[#6e6a62] flex items-center gap-1.5">
+                          <Fan className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
                           Fan Speed
                         </p>
-                        <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                        <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#21201e]">
                           {device.snmp.sensors.fanRpm.toLocaleString()} RPM
                         </p>
                       </div>
 
-                      <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3">
-                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <Server className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                          Power Supply Unit
+                      <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                        <p className="text-[11px] text-[#6e6a62] flex items-center gap-1.5">
+                          <Server className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
+                          Power Supply
                         </p>
                         <div className="mt-1.5">
                           <StatusLabel
                             status={device.snmp.sensors.psuStatus === "ok" ? "up" : "degraded"}
-                            label={device.snmp.sensors.psuStatus === "ok" ? "PSU Nominal" : "PSU Degraded"}
+                            label={device.snmp.sensors.psuStatus === "ok" ? "Nominal" : "Degraded"}
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-                      <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2 flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-800">Optical DOM Readings</span>
-                        <span className="font-mono text-[11px] text-slate-500">
+                    <div className="rounded-md border border-[#d7d7db] bg-[#ffffff] overflow-hidden">
+                      <div className="border-b border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2 flex items-center justify-between text-xs">
+                        <span className="font-medium text-[#21201e]">Optical DOM Readings</span>
+                        <span className="font-mono text-[11px] text-[#6e6a62]">
                           {device.snmp.optics.length} transceivers
                         </span>
                       </div>
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-slate-200 text-[11px] text-slate-500 bg-slate-50/50">
+                          <tr className="border-b border-[#d7d7db] text-[11px] text-[#6e6a62] bg-[#f0f0f1]">
                             <th className="py-2 px-3.5">Port</th>
                             <th className="py-2 px-3 text-right">Rx Power</th>
                             <th className="py-2 px-3 text-right">Tx Power</th>
                             <th className="py-2 px-3.5 text-right">Signal</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                        <tbody className="divide-y divide-[#d7d7db]/70 font-mono text-[11px] tabular-nums">
                           {device.snmp.optics.map((opt) => {
                             const signalStatus =
                               opt.rxDbm <= -30
@@ -738,19 +746,19 @@ export function DeviceInspectorDrawer({
                                   : "up";
                             return (
                               <tr key={opt.port}>
-                                <td className="py-2 px-3.5 text-slate-900 font-medium">{opt.port}</td>
+                                <td className="py-2 px-3.5 text-[#21201e] font-medium">{opt.port}</td>
                                 <td
                                   className={`py-2 px-3 text-right ${
                                     signalStatus === "down"
-                                      ? "text-red-600 font-semibold"
+                                      ? "text-[#dc2626] font-semibold"
                                       : signalStatus === "degraded"
-                                        ? "text-amber-600 font-semibold"
-                                        : "text-slate-800"
+                                        ? "text-[#d97706] font-semibold"
+                                        : "text-[#21201e]"
                                   }`}
                                 >
                                   {opt.rxDbm.toFixed(1)} dBm
                                 </td>
-                                <td className="py-2 px-3 text-right text-slate-600">
+                                <td className="py-2 px-3 text-right text-[#54514b]">
                                   {opt.txDbm.toFixed(1)} dBm
                                 </td>
                                 <td className="py-2 px-3.5 text-right">
@@ -780,19 +788,19 @@ export function DeviceInspectorDrawer({
 
           {activeTab === "ssh" && (
             <>
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-[#21201e]">
                       Routine Read-Only SSH Session (10–15m staggered)
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-[#6e6a62] mt-0.5">
                       Last collected{" "}
-                      <span className="font-mono text-slate-800">
+                      <span className="font-mono text-[#21201e]">
                         {formatRelativeTime(device.ssh.lastRoutinePollAt, nowMs)}
                       </span>{" "}
                       · Trigger:{" "}
-                      <span className="font-mono text-slate-700">{device.ssh.lastTriggerType}</span>
+                      <span className="font-mono text-[#54514b]">{device.ssh.lastTriggerType}</span>
                     </p>
                   </div>
                   <StatusLabel
@@ -803,51 +811,60 @@ export function DeviceInspectorDrawer({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                      <Cpu className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                    <p className="text-[11px] text-[#6e6a62] flex items-center gap-1.5">
+                      <Cpu className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
                       Control-Plane CPU
                     </p>
                     <p
                       className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
                         device.ssh.cpuPct !== null && device.ssh.cpuPct >= 70
-                          ? "text-amber-600"
-                          : "text-slate-900"
+                          ? "text-[#d97706]"
+                          : "text-[#21201e]"
                       }`}
                     >
                       {device.ssh.cpuPct !== null ? `${device.ssh.cpuPct}%` : "Unavailable"}
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">Memory Utilization</p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                    <p className="text-[11px] text-[#6e6a62]">Memory Utilization</p>
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#21201e]">
                       {device.ssh.memoryPct !== null ? `${device.ssh.memoryPct}%` : "Unavailable"}
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">System Uptime</p>
-                    <p className="mt-1 font-mono text-sm font-medium text-slate-800 truncate">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
+                    <p className="text-[11px] text-[#6e6a62]">System Uptime</p>
+                    <p className="mt-1 font-mono text-sm font-medium text-[#21201e] truncate">
                       {device.ssh.uptime}
                     </p>
                   </div>
                 </div>
               </section>
 
-              <section className="rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
-                <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-900">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] overflow-hidden">
+                <div className="border-b border-[#d7d7db] px-4 py-3 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[#21201e]">
                     Interfaces &amp; Error Counters
                   </h3>
-                  <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                    {device.ssh.interfaces.length} monitored ports
+                  <span className="font-mono text-[11px] text-[#6e6a62] tabular-nums">
+                    {device.ssh.interfaces.length} ports
                   </span>
                 </div>
+
+                {/* Compact CRC Error Bars */}
+                <div className="border-b border-[#d7d7db] bg-[#f0f0f1]/80 px-4 py-3 space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+                    CRC &amp; Input Error Distribution
+                  </p>
+                  <CrcErrorBars interfaces={device.ssh.interfaces} />
+                </div>
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-[11px] text-slate-500 bg-slate-50/80">
+                      <tr className="border-b border-[#d7d7db] text-[11px] text-[#6e6a62] bg-[#e9e9eb]/70">
                         <th className="py-2 px-4">Interface</th>
                         <th className="py-2 px-3">Status</th>
                         <th className="py-2 px-3">Speed</th>
@@ -856,10 +873,10 @@ export function DeviceInspectorDrawer({
                         <th className="py-2 px-4">Description</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#d7d7db]/60">
                       {device.ssh.interfaces.map((iface) => (
-                        <tr key={iface.name} className="hover:bg-slate-50/80">
-                          <td className="py-2 px-4 font-mono font-medium text-slate-900 whitespace-nowrap">
+                        <tr key={iface.name} className="hover:bg-[#e9e9eb]/50">
+                          <td className="py-2 px-4 font-mono font-medium text-[#21201e] whitespace-nowrap">
                             {iface.name}
                           </td>
                           <td className="py-2 px-3 whitespace-nowrap">
@@ -875,24 +892,24 @@ export function DeviceInspectorDrawer({
                               compact
                             />
                           </td>
-                          <td className="py-2 px-3 font-mono text-[11px] text-slate-700 tabular-nums">
+                          <td className="py-2 px-3 font-mono text-[11px] text-[#54514b] tabular-nums">
                             {iface.speed}
                           </td>
                           <td
                             className={`py-2 px-3 font-mono text-[11px] text-right tabular-nums ${
-                              iface.crcErrors > 0 ? "text-amber-600 font-semibold" : "text-slate-500"
+                              iface.crcErrors > 0 ? "text-[#d97706] font-semibold" : "text-[#6e6a62]"
                             }`}
                           >
                             {iface.crcErrors.toLocaleString()}
                           </td>
                           <td
                             className={`py-2 px-3 font-mono text-[11px] text-right tabular-nums ${
-                              iface.inputErrors > 0 ? "text-amber-600 font-semibold" : "text-slate-500"
+                              iface.inputErrors > 0 ? "text-[#d97706] font-semibold" : "text-[#6e6a62]"
                             }`}
                           >
                             {iface.inputErrors.toLocaleString()}
                           </td>
-                          <td className="py-2 px-4 text-slate-500 truncate max-w-[200px]">
+                          <td className="py-2 px-4 text-[#6e6a62] truncate max-w-[200px]">
                             {iface.description || "—"}
                           </td>
                         </tr>
@@ -902,20 +919,20 @@ export function DeviceInspectorDrawer({
                 </div>
               </section>
 
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Batched Read-Only CLI Outputs
+                  <h3 className="text-sm font-semibold text-[#21201e]">
+                    Read-Only CLI Outputs
                   </h3>
                   {activeCli && (
                     <button
                       type="button"
                       onClick={() => handleCopy(activeCli.output)}
-                      className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-1 text-[11px] text-[#21201e] hover:bg-[#d7d7db] transition-colors"
                     >
                       {copiedCmd === activeCli.output ? (
                         <>
-                          <Check className="h-3 w-3 text-[#10b981]" aria-hidden="true" />
+                          <Check className="h-3 w-3 text-[#059669]" aria-hidden="true" />
                           <span>Copied</span>
                         </>
                       ) : (
@@ -936,8 +953,8 @@ export function DeviceInspectorDrawer({
                       onClick={() => setSelectedCliIndex(idx)}
                       className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap ${
                         idx === selectedCliIndex
-                          ? "border-slate-900 bg-slate-900 text-white"
-                          : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
+                          ? "border-[#21201e] bg-[#21201e] text-white font-semibold"
+                          : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#21201e]"
                       }`}
                     >
                       {item.command}
@@ -946,29 +963,29 @@ export function DeviceInspectorDrawer({
                 </div>
 
                 {activeCli && (
-                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5 overflow-x-auto">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 mb-2">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 overflow-x-auto">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#6e6a62] mb-2">
                       <span>
                         {device.hostname}# {activeCli.command}
                       </span>
-                      <span>collected {formatRelativeTime(activeCli.collectedAt, nowMs)}</span>
+                      <span>{formatRelativeTime(activeCli.collectedAt, nowMs)}</span>
                     </div>
-                    <pre className="font-mono text-xs text-slate-800 leading-relaxed whitespace-pre">
+                    <pre className="font-mono text-xs text-[#21201e] leading-relaxed whitespace-pre">
                       {activeCli.output}
                     </pre>
                   </div>
                 )}
 
-                <div className="border-t border-slate-100 pt-3 space-y-2">
-                  <p className="text-xs font-medium text-slate-700">Recent SSH Buffer Logs</p>
-                  <div className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-slate-50/50">
+                <div className="border-t border-[#d7d7db] pt-3 space-y-2">
+                  <p className="text-xs font-medium text-[#54514b]">Recent SSH Buffer Logs</p>
+                  <div className="divide-y divide-[#d7d7db]/70 rounded-md border border-[#d7d7db] bg-[#f0f0f1]">
                     {device.ssh.recentLogs.map((log, idx) => (
                       <div key={idx} className="px-3 py-2 flex items-start justify-between gap-3 text-xs">
                         <div className="min-w-0 space-y-0.5">
-                          <span className="font-mono text-[11px] text-slate-500">
+                          <span className="font-mono text-[11px] text-[#6e6a62]">
                             {log.timestamp} · {log.facility}
                           </span>
-                          <p className="text-slate-800 leading-relaxed">{log.message}</p>
+                          <p className="text-[#21201e] leading-relaxed">{log.message}</p>
                         </div>
                         <StatusLabel
                           status={
@@ -987,48 +1004,46 @@ export function DeviceInspectorDrawer({
                 </div>
               </section>
 
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-[#21201e]">
                       Inventory (1–6h interval)
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      LLDP neighbor topology, VLAN membership, and config summary · Collected{" "}
-                      <span className="font-mono text-slate-700">
+                    <p className="text-xs text-[#6e6a62] mt-0.5">
+                      LLDP neighbors &amp; VLAN table ·{" "}
+                      <span className="font-mono text-[#54514b]">
                         {formatRelativeTime(device.ssh.lastInventoryPollAt, nowMs)}
                       </span>
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="font-mono text-[11px] text-[#6e6a62]">
                     {device.ssh.configSummary}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-md border border-slate-200 bg-slate-50/50 overflow-hidden">
-                    <div className="border-b border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 bg-white">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] overflow-hidden">
+                    <div className="border-b border-[#d7d7db] px-3 py-2 text-xs font-medium text-[#21201e] bg-[#ffffff]">
                       LLDP Neighbors ({device.ssh.lldpNeighbors.length})
                     </div>
                     {device.ssh.lldpNeighbors.length === 0 ? (
-                      <p className="p-3 text-xs text-slate-500">
-                        No active LLDP neighbors recorded in latest inventory poll.
-                      </p>
+                      <p className="p-3 text-xs text-[#6e6a62]">No LLDP neighbors recorded.</p>
                     ) : (
                       <table className="w-full text-left border-collapse text-[11px] font-mono">
                         <thead>
-                          <tr className="border-b border-slate-200 text-slate-500">
+                          <tr className="border-b border-[#d7d7db] text-[#6e6a62]">
                             <th className="py-1.5 px-3">Local</th>
                             <th className="py-1.5 px-2">Neighbor</th>
                             <th className="py-1.5 px-3">Remote</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-[#d7d7db]/60">
                           {device.ssh.lldpNeighbors.map((n) => (
                             <tr key={`${n.localPort}-${n.neighborName}`}>
-                              <td className="py-1.5 px-3 text-slate-700">{n.localPort}</td>
-                              <td className="py-1.5 px-2 text-sky-700 font-medium">{n.neighborName}</td>
-                              <td className="py-1.5 px-3 text-slate-500">{n.remotePort}</td>
+                              <td className="py-1.5 px-3 text-[#54514b]">{n.localPort}</td>
+                              <td className="py-1.5 px-2 text-[#21201e] font-medium">{n.neighborName}</td>
+                              <td className="py-1.5 px-3 text-[#6e6a62]">{n.remotePort}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1036,24 +1051,24 @@ export function DeviceInspectorDrawer({
                     )}
                   </div>
 
-                  <div className="rounded-md border border-slate-200 bg-slate-50/50 overflow-hidden">
-                    <div className="border-b border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 bg-white">
+                  <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] overflow-hidden">
+                    <div className="border-b border-[#d7d7db] px-3 py-2 text-xs font-medium text-[#21201e] bg-[#ffffff]">
                       VLAN Summary ({device.ssh.vlanSummary.length})
                     </div>
                     <table className="w-full text-left border-collapse text-[11px] font-mono tabular-nums">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
+                        <tr className="border-b border-[#d7d7db] text-[#6e6a62]">
                           <th className="py-1.5 px-3">VLAN</th>
                           <th className="py-1.5 px-2">Name</th>
                           <th className="py-1.5 px-3 text-right">Ports</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-[#d7d7db]/60">
                         {device.ssh.vlanSummary.map((v) => (
                           <tr key={v.vlanId}>
-                            <td className="py-1.5 px-3 text-slate-900 font-medium">{v.vlanId}</td>
-                            <td className="py-1.5 px-2 text-slate-700">{v.name}</td>
-                            <td className="py-1.5 px-3 text-right text-slate-500">{v.portCount}</td>
+                            <td className="py-1.5 px-3 text-[#21201e] font-medium">{v.vlanId}</td>
+                            <td className="py-1.5 px-2 text-[#54514b]">{v.name}</td>
+                            <td className="py-1.5 px-3 text-right text-[#6e6a62]">{v.portCount}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1066,26 +1081,25 @@ export function DeviceInspectorDrawer({
 
           {activeTab === "config-drift" && (
             <div className="space-y-5">
-              {/* Baseline Drift Findings for this device */}
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Baseline Drift Checks (Read-Only SSH)
+                    <h3 className="text-sm font-semibold text-[#21201e]">
+                      Baseline Drift Checks
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      Expected campus baseline compared against latest 1–6h SSH inventory snapshot
+                    <p className="text-xs text-[#6e6a62]">
+                      Intended baseline compared against latest read-only SSH snapshot.
                     </p>
                   </div>
                   <StatusLabel
                     status={deviceDrifts.length > 0 ? "warning" : "up"}
-                    label={deviceDrifts.length > 0 ? `${deviceDrifts.length} Drift Item(s)` : "In Baseline"}
+                    label={deviceDrifts.length > 0 ? `${deviceDrifts.length} Drift` : "In Baseline"}
                     compact
                   />
                 </div>
 
                 {deviceDrifts.length === 0 ? (
-                  <p className="rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-600">
+                  <p className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 text-xs text-[#54514b]">
                     No configuration or OS drift detected on {device.hostname}.
                   </p>
                 ) : (
@@ -1093,7 +1107,7 @@ export function DeviceInspectorDrawer({
                     {deviceDrifts.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-md border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5"
+                        className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -1108,7 +1122,7 @@ export function DeviceInspectorDrawer({
                               label={item.severity}
                               compact
                             />
-                            <span className="text-xs font-semibold text-slate-900">{item.title}</span>
+                            <span className="text-xs font-semibold text-[#21201e]">{item.title}</span>
                           </div>
                           <button
                             type="button"
@@ -1120,21 +1134,21 @@ export function DeviceInspectorDrawer({
                                 rollbackPreview: [`! Revert candidate fix via ${item.sourceCommand}`],
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#21201e] bg-[#21201e] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#36332f] transition-colors"
                           >
-                            <Lock className="h-3 w-3 text-slate-500" aria-hidden="true" />
-                            <span>Propose Config Change (Phase 3 Locked)</span>
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            <span>Preview Change</span>
                           </button>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                          <div className="rounded border border-slate-200 bg-white p-2 text-slate-700">
-                            <span className="block text-[10px] font-sans font-semibold uppercase text-slate-400 mb-0.5">
+                          <div className="rounded border border-[#d7d7db] bg-[#ffffff] p-2 text-[#54514b]">
+                            <span className="block text-[10px] font-sans font-semibold uppercase text-[#6e6a62] mb-0.5">
                               Expected
                             </span>
                             {item.expectedBaseline}
                           </div>
-                          <div className="rounded border border-amber-200 bg-amber-50/60 p-2 text-slate-900">
-                            <span className="block text-[10px] font-sans font-semibold uppercase text-amber-700 mb-0.5">
+                          <div className="rounded border border-amber-200 bg-amber-50/70 p-2 text-[#21201e]">
+                            <span className="block text-[10px] font-sans font-semibold uppercase text-[#b45309] mb-0.5">
                               Observed
                             </span>
                             {item.observedSsh}
@@ -1146,10 +1160,9 @@ export function DeviceInspectorDrawer({
                 )}
               </section>
 
-              {/* Running Config Snapshot + Diff */}
-              <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Latest Read-Only SSH Config Snapshot &amp; Diff
+              <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-[#21201e]">
+                  Latest Config Snapshot &amp; Diff
                 </h3>
                 {snapshot ? (
                   <ConfigDiffViewer
@@ -1169,38 +1182,55 @@ export function DeviceInspectorDrawer({
                     }
                   />
                 ) : (
-                  <p className="text-xs text-slate-500">Loading config snapshot...</p>
+                  <p className="text-xs text-[#6e6a62]">Loading config snapshot...</p>
                 )}
               </section>
             </div>
           )}
 
           {activeTab === "passive" && (
-            <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Passive Syslog &amp; SNMP Trap Stream (Phase 2)
+                    <h3 className="text-sm font-semibold text-[#21201e]">
+                      Syslog &amp; SNMP Traps
                     </h3>
-                    <StatusLabel status="disabled" label="Disabled / Placeholder" compact />
+                    <StatusLabel status="disabled" label="Not Configured" compact />
                   </div>
-                  <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-                    Phase 2 passive syslog and trap ingestion is currently disabled. Nodeus Phase 1 monitors{" "}
-                    <span className="font-mono text-slate-800">{device.hostname}</span> exclusively via 30s ICMP probes and read-only SSH buffer snapshots without requiring switch syslog destination changes.
+                  <p className="text-xs text-[#54514b] max-w-xl leading-relaxed">
+                    Passive receivers are optional.{" "}
+                    <span className="font-mono text-[#21201e]">{device.hostname}</span> is currently
+                    monitored via active ICMP probes and read-only SSH buffer snapshots with no
+                    switch forwarding rules required.
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/70 p-4 space-y-2">
-                <p className="text-xs font-medium text-slate-800">
-                  Planned Phase 2 Passive Collector Bindings
+              <div className="rounded-md border border-dashed border-[#c4c4ca] bg-[#f0f0f1] p-4 space-y-2">
+                <p className="text-xs font-medium text-[#21201e]">
+                  Optional Collector Endpoints
                 </p>
-                <ul className="text-xs text-slate-600 space-y-1 list-disc list-inside">
-                  <li>Real-time UDP/TCP 514 &amp; TLS 6514 syslog forwarding from campus switches</li>
-                  <li>SNMPv3 trap receiver for immediate linkUp / linkDown &amp; PSU fail events</li>
-                  <li>Optional correlation into C0RE AI Gateway incident timelines</li>
-                </ul>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-[11px] text-[#54514b]">
+                  <div className="rounded border border-[#d7d7db] bg-[#ffffff] p-2.5">
+                    <span className="block font-sans text-[10px] font-semibold uppercase text-[#6e6a62]">
+                      Syslog
+                    </span>
+                    UDP/TCP 514 · TLS 6514
+                  </div>
+                  <div className="rounded border border-[#d7d7db] bg-[#ffffff] p-2.5">
+                    <span className="block font-sans text-[10px] font-semibold uppercase text-[#6e6a62]">
+                      SNMPv3 Traps
+                    </span>
+                    UDP 162 (linkUp / PSU)
+                  </div>
+                  <div className="rounded border border-[#d7d7db] bg-[#ffffff] p-2.5">
+                    <span className="block font-sans text-[10px] font-semibold uppercase text-[#6e6a62]">
+                      Active Source
+                    </span>
+                    SSH Buffer ({device.ssh.recentLogs.length} lines)
+                  </div>
+                </div>
               </div>
             </section>
           )}

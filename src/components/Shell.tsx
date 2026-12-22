@@ -1,40 +1,35 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Activity,
   Bot,
-  ChevronDown,
-  ChevronUp,
-  Cpu,
   FileBarChart2,
   FileDiff,
   GitBranch,
   History,
   LayoutDashboard,
+  LogOut,
   Map as MapIcon,
   Menu,
+  Radar,
   RefreshCw,
   ScrollText,
   Search,
   Server,
+  ShieldAlert,
   Terminal,
   X,
 } from "lucide-react";
-import { dataService } from "../services/dataService";
-import type {
-  AiGatewayConfig,
-  CollectorComponent,
-  NavTab,
-  SearchHit,
-} from "../types/nodeus";
-import { OfflineIndicator, PWAInstallButton } from "./PWAInstallButton";
+import { runRuntimeSearch } from "../services/runtimeDataProvider";
+import { ROLE_DISPLAY_LABELS, type NodeusRole } from "../shared/auth-roles";
+import type { AiGatewayConfig, NavTab, SearchHit } from "../types/nodeus";
+import { NodeusLogo } from "./NodeusLogo";
 import { StatusLabel } from "./StatusLabel";
 
 interface ShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   activeAlertsCount: number;
+  pendingDiscoveryCount?: number;
   driftCount?: number;
-  collectors: CollectorComponent[];
   isMockMode: boolean;
   pollIntervalSeconds: number;
   secondsToNextPoll: number;
@@ -45,6 +40,15 @@ interface ShellProps {
   aiGateway: AiGatewayConfig;
   onManualPoll: () => void;
   onSelectSearchHit: (hit: SearchHit) => void;
+  authUser?: { name: string; email: string } | null;
+  authRole?: NodeusRole | null;
+  mfaRequired?: boolean;
+  mfaEnrolled?: boolean;
+  onSignOut?: () => void;
+  authOfflineBanner?: boolean;
+  siteName?: string;
+  isSandbox?: boolean;
+  onExitSandbox?: () => void;
   children: ReactNode;
 }
 
@@ -61,7 +65,8 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "campus-map", label: "Campus Map", Icon: MapIcon },
       { id: "devices", label: "Devices", Icon: Server },
       { id: "topology", label: "Topology", Icon: GitBranch },
-      { id: "ai-diagnostics", label: "AI Diagnostics", Icon: Bot },
+      { id: "discovery", label: "Discovery", Icon: Radar },
+      { id: "ai-diagnostics", label: "Diagnostics", Icon: Bot },
     ],
   },
   {
@@ -70,53 +75,27 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "drift", label: "Drift", Icon: FileDiff },
       { id: "config-backups", label: "Config Backups", Icon: History },
       { id: "logs", label: "Logs", Icon: ScrollText },
-      { id: "reports", label: "Reports & Settings", Icon: FileBarChart2 },
+      { id: "reports", label: "Settings", Icon: FileBarChart2 },
     ],
   },
 ];
 
 const TAB_TITLES: Record<NavTab, string> = {
-  overview: "Campus NOC Overview",
+  overview: "Overview",
   "campus-map": "Campus Map",
-  devices: "Devices & Read-Only SSH",
-  topology: "Topology & Unreachable Diagnosis",
-  "ai-diagnostics": "AI Diagnostics & Incidents",
-  drift: "Configuration & Baseline Drift",
-  "config-backups": "Config Backups & Control",
-  logs: "Campus Event & SSH Logs",
-  reports: "Reports & Telemetry Settings",
+  devices: "Devices",
+  topology: "Topology",
+  discovery: "Discovery",
+  "ai-diagnostics": "Diagnostics",
+  drift: "Drift",
+  "config-backups": "Config Backups",
+  logs: "Logs",
+  reports: "Settings",
 };
 
-function NodeusMark() {
-  return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] shrink-0">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 16 16"
-        fill="none"
-        aria-hidden="true"
-        className="text-slate-900"
-      >
-        <path
-          d="M3.5 12.5V3.5L12.5 12.5V3.5"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="3.5" cy="3.5" r="1.5" fill="#0f172a" />
-        <circle cx="3.5" cy="12.5" r="1.5" fill="#10b981" />
-        <circle cx="12.5" cy="3.5" r="1.5" fill="#0f172a" />
-        <circle cx="12.5" cy="12.5" r="1.5" fill="#0f172a" />
-      </svg>
-    </span>
-  );
-}
-
-function getAiLabel(aiGateway: AiGatewayConfig): string {
+function getAiShortLabel(aiGateway: AiGatewayConfig): string {
   if (!aiGateway.enabled || aiGateway.status !== "online" || aiGateway.target === "none") {
-    return "AI: Offline (Standalone)";
+    return "Standalone";
   }
   if (aiGateway.target === "mac-studio") {
     return "AI: Mac Studio";
@@ -128,8 +107,8 @@ export function Shell({
   activeTab,
   onSelectTab,
   activeAlertsCount,
+  pendingDiscoveryCount = 0,
   driftCount = 0,
-  collectors,
   isMockMode,
   pollIntervalSeconds,
   secondsToNextPoll,
@@ -140,10 +119,18 @@ export function Shell({
   aiGateway,
   onManualPoll,
   onSelectSearchHit,
+  authUser = null,
+  authRole = null,
+  mfaRequired = false,
+  mfaEnrolled = false,
+  onSignOut,
+  authOfflineBanner = false,
+  siteName = "Primary Site",
+  isSandbox = false,
+  onExitSandbox,
   children,
 }: ShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [collectorOpen, setCollectorOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -156,7 +143,7 @@ export function Shell({
       setHits([]);
       return;
     }
-    void dataService.search(query).then((res) => {
+    void runRuntimeSearch(query).then((res) => {
       if (!cancelled) setHits(res);
     });
     return () => {
@@ -169,7 +156,8 @@ export function Shell({
       if (
         (e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey))) &&
         document.activeElement?.tagName !== "INPUT" &&
-        document.activeElement?.tagName !== "SELECT"
+        document.activeElement?.tagName !== "SELECT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
       ) {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -196,37 +184,41 @@ export function Shell({
     setMobileNavOpen(false);
   };
 
-  const aiLabel = getAiLabel(aiGateway);
+  const aiLabel = getAiShortLabel(aiGateway);
   const aiOnline = aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
+  const pollElapsedPct =
+    pollIntervalSeconds > 0
+      ? Math.min(
+          100,
+          Math.max(0, ((pollIntervalSeconds - secondsToNextPoll) / pollIntervalSeconds) * 100),
+        )
+      : 0;
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#f8fafc]/95 border-r border-slate-200 px-3 py-4 overflow-y-auto">
-      <div className="space-y-5">
-        <div className="flex items-center justify-between px-2">
+    <div className="flex h-full flex-col justify-between bg-[#21201e] border-r border-[#383530] px-3 py-4 overflow-y-auto text-[#f5f4f0]">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between gap-2 px-1.5">
           <button
             type="button"
             onClick={() => handleSelectNav("overview")}
-            className="flex items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-slate-900 rounded"
+            className="text-left rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21201e]"
           >
-            <NodeusMark />
-            <span className="text-[15px] font-semibold tracking-tight text-slate-900 whitespace-nowrap">
-              Nodeus
-            </span>
+            <NodeusLogo tone="dark" />
           </button>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden rounded-md p-1.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-900"
+            className="lg:hidden rounded-md p-1.5 text-[#b0aca5] hover:bg-[#2b2926] hover:text-[#f5f4f0] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <nav aria-label="Primary navigation" className="space-y-4">
+        <nav aria-label="Primary navigation" className="space-y-5">
           {NAV_GROUPS.map((group) => (
-            <div key={group.heading} className="space-y-1">
-              <p className="px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <div key={group.heading} className="space-y-0.5">
+              <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#6e6a62]">
                 {group.heading}
               </p>
               {group.items.map(({ id, label, Icon }) => {
@@ -237,32 +229,47 @@ export function Shell({
                     type="button"
                     onClick={() => handleSelectNav(id)}
                     aria-current={active ? "page" : undefined}
-                    className={`w-full flex items-center justify-between gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`relative w-full flex items-center justify-between gap-2 rounded-md pl-3 pr-2 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 ${
                       active
-                        ? "bg-white text-slate-900 border border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-                        : "text-slate-600 border border-transparent hover:bg-slate-200/50 hover:text-slate-900"
+                        ? "bg-[#34322e] text-[#f5f4f0] font-medium"
+                        : "text-[#b0aca5] hover:bg-[#2b2926] hover:text-[#f5f4f0]"
                     }`}
                   >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[#fcbd1c]"
+                      />
+                    )}
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${active ? "text-slate-900" : "text-slate-400"}`}
+                        className={`h-4 w-4 shrink-0 ${active ? "text-[#f5f4f0]" : "text-[#6e6a62]"}`}
                         aria-hidden="true"
                       />
                       <span className="truncate">{label}</span>
                     </span>
+                    {id === "discovery" && pendingDiscoveryCount > 0 && (
+                      <span className="font-mono text-[10px] font-medium tabular-nums text-[#fde68a] bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+                        {pendingDiscoveryCount}
+                      </span>
+                    )}
                     {id === "ai-diagnostics" && activeAlertsCount > 0 && (
-                      <span className="font-mono text-[11px] tabular-nums text-slate-700 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">
+                      <span className="font-mono text-[10px] font-medium tabular-nums text-red-300 bg-red-500/15 border border-red-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {activeAlertsCount}
                       </span>
                     )}
                     {id === "drift" && driftCount > 0 && (
-                      <span className="font-mono text-[11px] tabular-nums text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+                      <span className="font-mono text-[10px] font-medium tabular-nums text-amber-300 bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {driftCount}
                       </span>
                     )}
                     {id === "reports" && (globalSnmpEnabled || snmpEnabledDeviceCount > 0) && (
-                      <span className="font-mono text-[10px] tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
-                        v3 {snmpEnabledDeviceCount}/{totalDevices}
+                      <span
+                        title={`SNMPv3 enabled on ${snmpEnabledDeviceCount} of ${totalDevices} devices`}
+                        className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        v3
                       </span>
                     )}
                   </button>
@@ -273,116 +280,116 @@ export function Shell({
         </nav>
       </div>
 
-      {/* Compact / Collapsible Collector Pipeline Card */}
-      <div className="border-t border-slate-200 pt-3 px-0.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <button
-            type="button"
-            onClick={() => handleSelectNav("reports")}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors truncate ${
-              aiOnline
-                ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100/70"
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-            }`}
-          >
-            <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{aiLabel}</span>
-          </button>
-        </div>
-
-        <div className="rounded-md border border-slate-200 bg-white">
-          <button
-            type="button"
-            onClick={() => setCollectorOpen((prev) => !prev)}
-            aria-expanded={collectorOpen}
-            className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 transition-colors rounded-md"
-          >
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-800 truncate">Collector pipeline</p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-500 truncate">
-                {aiOnline ? "Phase 1 · AI Gateway Online" : "Phase 1 · Standalone Active"}
-              </p>
+      <div className="border-t border-[#383530] pt-3 space-y-2.5 px-1.5">
+        {authUser && authRole && (
+          <div className="rounded-md border border-[#383530] bg-[#171614] px-2.5 py-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-[#f5f4f0] truncate">
+                  {authUser.name}
+                </p>
+                <p className="font-mono text-[10px] text-[#8a867e] truncate">
+                  {authUser.email}
+                </p>
+              </div>
+              <span className="shrink-0 rounded border border-[#383530] bg-[#2b2926] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-[#fcbd1c]">
+                {ROLE_DISPLAY_LABELS[authRole]}
+              </span>
             </div>
-            {collectorOpen ? (
-              <ChevronUp className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded border border-[#383530] bg-[#21201e] px-2 py-1 text-[11px] font-medium text-[#d4d1c9] hover:bg-[#2b2926] hover:text-white transition-colors"
+              >
+                <LogOut className="h-3 w-3" aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
             )}
-          </button>
+          </div>
+        )}
 
-          {collectorOpen && (
-            <div className="border-t border-slate-200/80 divide-y divide-slate-100">
-              {collectors.map((col) => {
-                const dotClass =
-                  col.state === "active"
-                    ? "bg-[#10b981]"
-                    : col.state === "mock"
-                      ? "bg-sky-500"
-                      : "bg-[#64748b]";
-                return (
-                  <div key={col.id} className="px-3 py-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-800 truncate">
-                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
-                      <span className="truncate">{col.name}</span>
-                    </div>
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-500 truncate pl-3">
-                      {col.hardwareOrMode}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-[#b0aca5]">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  aiOnline ? "bg-[#0284c7] nodeus-status-up" : "bg-[#059669] nodeus-status-up"
+                }`}
+                aria-hidden="true"
+              />
+              {aiLabel}
+            </span>
+            <span className="font-mono text-[10px] text-[#6e6a62]">
+              {isMockMode ? "Demo" : "Live"}
+            </span>
+          </div>
+          <p className="font-mono text-[10px] text-[#6e6a62] whitespace-nowrap">
+            / Search · Esc Close
+          </p>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-light-grid text-slate-900 flex">
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+    <div className="min-h-screen bg-[#f0f0f1] text-[#21201e] flex">
+      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
-      {/* Mobile slide-over sidebar */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#21201e]/40 backdrop-blur-[1px]"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</div>
+          <div className="relative w-64 max-w-[85vw] h-full z-10 nodeus-drawer-in">
+            {sidebarContent}
+          </div>
         </div>
       )}
 
-      {/* Main workspace column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 border-b border-slate-200 bg-white/90 backdrop-blur-sm px-4 lg:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 border-b border-[#d7d7db] bg-[#ffffff]/95 backdrop-blur-sm px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden rounded-md border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
+              className="lg:hidden rounded-md border border-[#d7d7db] bg-white p-1.5 text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 hidden xl:inline whitespace-nowrap">Sunway Campus</span>
-              <span className="text-slate-300 hidden xl:inline" aria-hidden="true">/</span>
-              <h1 className="font-semibold text-slate-900 truncate whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => handleSelectNav("overview")}
+              className="lg:hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 shrink-0"
+              aria-label="Nodeus Home"
+            >
+              <NodeusLogo compact tone="light" />
+            </button>
+            <div className="hidden lg:flex items-center gap-2 text-[13px] min-w-0">
+              <span className="text-[#6e6a62] hidden xl:inline whitespace-nowrap">
+                {isSandbox ? "Sample Campus" : siteName}
+              </span>
+              <span className="text-[#c4c4ca] hidden xl:inline" aria-hidden="true">
+                /
+              </span>
+              <h1 className="font-semibold text-[#21201e] whitespace-nowrap tracking-tight">
                 {TAB_TITLES[activeTab]}
               </h1>
             </div>
           </div>
 
-          {/* Global search */}
-          <div ref={searchBoxRef} className="relative flex-1 max-w-sm">
+          <div
+            ref={searchBoxRef}
+            className="relative flex-1 min-w-[110px] sm:min-w-[200px] max-w-md mx-auto"
+          >
             <div className="relative flex items-center">
               <Search
-                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400"
+                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6e6a62]"
                 aria-hidden="true"
               />
               <input
@@ -394,23 +401,23 @@ export function Shell({
                   setQuery(e.target.value);
                   setSearchFocused(true);
                 }}
-                placeholder="Search hostname, IP, building, or incident..."
+                placeholder="Search hostname, IP, building..."
                 aria-label="Global search"
-                className="w-full rounded-md border border-slate-200 bg-slate-50/75 pl-8 pr-10 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                className="w-full rounded-full border border-[#d7d7db] bg-[#f5f5f6] pl-8.5 pr-3 sm:pr-9 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70 transition-colors"
               />
-              <span className="pointer-events-none absolute right-2.5 hidden sm:inline font-mono text-[10px] text-slate-400 border border-slate-200 bg-white rounded px-1 py-0.5">
+              <span className="pointer-events-none absolute right-2.5 hidden sm:inline font-mono text-[10px] text-[#6e6a62] border border-[#d7d7db] bg-white rounded px-1.5 py-0.5 leading-none">
                 /
               </span>
             </div>
 
             {searchFocused && query.trim().length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 rounded-md border border-slate-200 bg-white shadow-lg overflow-hidden z-40">
+              <div className="nodeus-pop-in absolute left-0 right-0 mt-1.5 rounded-lg border border-[#d7d7db] bg-white shadow-lg overflow-hidden z-40">
                 {hits.length === 0 ? (
-                  <p className="px-3 py-3 text-xs text-slate-500">
-                    No switches, buildings, or incidents match &ldquo;{query}&rdquo;.
+                  <p className="px-3 py-3 text-xs text-[#6e6a62]">
+                    No matches for &ldquo;{query}&rdquo;.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                  <ul className="divide-y divide-[#d7d7db] max-h-80 overflow-y-auto">
                     {hits.map((hit) => (
                       <li key={`${hit.kind}-${hit.id}`}>
                         <button
@@ -420,17 +427,23 @@ export function Shell({
                             setSearchFocused(false);
                             setQuery("");
                           }}
-                          className="w-full px-3 py-2 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3"
+                          className="w-full px-3 py-2 text-left hover:bg-[#f0f0f1] transition-colors flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="font-mono text-xs font-medium text-slate-900 truncate">
+                            <p className="font-mono text-xs font-medium text-[#21201e] truncate">
                               {hit.label}
                             </p>
-                            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            <p className="text-[11px] text-[#6e6a62] truncate mt-0.5">
                               {hit.sublabel}
                             </p>
                           </div>
-                          {hit.status && <StatusLabel status={hit.status} compact />}
+                          {hit.kind === "discovery" ? (
+                            <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-medium text-[#b45309] shrink-0">
+                              New
+                            </span>
+                          ) : hit.status ? (
+                            <StatusLabel status={hit.status} compact />
+                          ) : null}
                         </button>
                       </li>
                     ))}
@@ -440,60 +453,135 @@ export function Shell({
             )}
           </div>
 
-          {/* Right polling tier controls, AI Gateway indicator, PWA install & mock indicator */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onManualPoll}
-              title="Trigger immediate ICMP reachability poll cycle"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Activity className="h-3.5 w-3.5 text-[#10b981] shrink-0" aria-hidden="true" />
-              <span className="font-mono tabular-nums">ICMP: {pollIntervalSeconds}s</span>
-              <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-slate-500">{secondsToNextPoll}s</span>
-              <RefreshCw className="h-3 w-3 text-slate-400" aria-hidden="true" />
-            </button>
+            <div className="hidden sm:inline-flex items-stretch rounded-full border border-[#d7d7db] bg-white overflow-hidden divide-x divide-[#d7d7db]">
+              <button
+                type="button"
+                onClick={onManualPoll}
+                title={`Run ICMP poll now (${secondsToNextPoll}s)`}
+                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span
+                  className="nodeus-status-up h-1.5 w-1.5 rounded-full bg-[#059669] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-mono text-[11px] tabular-nums">
+                  ICMP {pollIntervalSeconds}s
+                </span>
+                <RefreshCw className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 right-0 bottom-0 h-[1.5px] bg-transparent"
+                >
+                  <span
+                    className="block h-full bg-[#059669]/50 transition-[width] duration-700 ease-linear"
+                    style={{ width: `${pollElapsedPct}%` }}
+                  />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTab("reports")}
+                title="Read-only SSH routine poll interval"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#21201e] transition-colors whitespace-nowrap shrink-0"
+              >
+                <Terminal className="h-3 w-3 text-[#6e6a62] shrink-0" aria-hidden="true" />
+                <span className="font-mono text-[11px] tabular-nums">
+                  SSH {sshRoutineIntervalLabel}
+                </span>
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={() => onSelectTab("reports")}
-              title="Read-only SSH routine poll tier (batched show/display CLI). Click to inspect polling tier settings."
-              className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Terminal className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-              <span className="font-mono tabular-nums">SSH: {sshRoutineIntervalLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab("reports")}
-              title="Optional AI Assistant target status (click to configure)"
-              className={`hidden xl:inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              title="Optional AI Gateway status"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                 aiOnline
                   ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100/70"
-                  : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
+                  : "border-[#d7d7db] bg-[#f5f5f6] text-[#54514b] hover:bg-[#e9e9eb]"
               }`}
             >
-              <Bot className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{aiLabel}</span>
+              <span
+                className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  aiOnline ? "bg-[#0284c7]" : "bg-[#6e6a62]"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">{aiLabel}</span>
             </button>
-
-            <PWAInstallButton compact />
-
-            {isMockMode && (
-              <span className="hidden 2xl:inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 whitespace-nowrap shrink-0">
-                Mock Data Mode
-              </span>
-            )}
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-7 max-w-[1440px] w-full mx-auto">
-          {children}
+        {isSandbox && (
+          <div
+            role="status"
+            data-testid="sample-sandbox-ribbon"
+            className="border-b border-[#fcbd1c]/60 bg-[#fffbeb] px-4 lg:px-7 py-2 text-xs text-[#78350f] flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <span className="h-2 w-2 rounded-full bg-[#d97706] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[11px] font-semibold tracking-wide">
+                SAMPLE SANDBOX
+              </span>
+              <span>
+                &mdash; Read-only preview &middot; Not connected to your network
+              </span>
+            </span>
+            {onExitSandbox && (
+              <button
+                type="button"
+                onClick={onExitSandbox}
+                className="rounded border border-[#d97706]/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0e0e10] hover:bg-amber-100/70 transition-colors whitespace-nowrap"
+              >
+                Exit to Live Setup
+              </button>
+            )}
+          </div>
+        )}
+
+        {authOfflineBanner && (
+          <div
+            role="status"
+            className="border-b border-amber-200 bg-amber-50 px-4 lg:px-7 py-2 text-xs text-[#92400e] flex items-center gap-2"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Backend auth server offline &mdash; start <span className="font-mono">server.ts</span>{" "}
+              to enforce live auth.
+            </span>
+          </div>
+        )}
+
+        {authUser && mfaRequired && !mfaEnrolled && (
+          <div
+            role="alert"
+            className="border-b border-amber-200 bg-amber-50/90 px-4 lg:px-7 py-2 text-xs text-[#92400e] flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                MFA required for operator actions &mdash; enroll an authenticator app or passkey in
+                Settings.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSelectNav("reports")}
+              className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#21201e] hover:bg-amber-100/60 transition-colors whitespace-nowrap"
+            >
+              Set up in Settings
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 px-4 py-5 lg:px-7 lg:py-6 max-w-[1440px] w-full mx-auto">
+          <div key={activeTab} className="nodeus-view-enter">
+            {children}
+          </div>
         </main>
       </div>
-      <OfflineIndicator />
     </div>
   );
 }

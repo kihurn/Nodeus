@@ -3,13 +3,23 @@ export type NavTab =
   | "campus-map"
   | "devices"
   | "topology"
+  | "discovery"
   | "ai-diagnostics"
   | "drift"
   | "config-backups"
   | "logs"
   | "reports";
 
-export type DeviceRole = "core" | "distribution" | "access" | "ap";
+export type DeviceRole =
+  | "router"
+  | "firewall"
+  | "load_balancer"
+  | "core"
+  | "distribution"
+  | "access"
+  | "wlc"
+  | "ap";
+
 export type DeviceStatus = "up" | "degraded" | "down";
 export type EffectiveDeviceStatus =
   | "up"
@@ -182,9 +192,20 @@ export interface SwitchDevice {
   ping: PingTelemetry;
   ssh: SshTelemetry;
   snmp?: SnmpTelemetry;
+  managedClients?: number;
 }
 
 export type Device = SwitchDevice;
+
+export interface FleetRoleSummary {
+  role: DeviceRole;
+  label: string;
+  count: number;
+  upCount: number;
+  degradedCount: number;
+  downCount: number;
+  scaleCount: number;
+}
 
 export interface SuggestedSshCheck {
   command: string;
@@ -192,11 +213,11 @@ export interface SuggestedSshCheck {
   targetHostname: string;
 }
 
-export interface RemediationPlaceholder {
+export interface RemediationPreview {
   command: string;
   undoCommand: string;
   description: string;
-  phase3Locked: true;
+  readOnlyLocked: true;
 }
 
 export interface AiIncident {
@@ -215,11 +236,10 @@ export interface AiIncident {
   deterministicSummary: string;
   interfaceErrorsSummary: string;
   acknowledgement?: AcknowledgementInfo;
-  // Optional AI Gateway enrichment (absent in standalone/offline mode)
   aiHypothesis?: string;
   confidence?: number;
   suggestedChecks?: SuggestedSshCheck[];
-  remediationPlaceholder: RemediationPlaceholder;
+  remediationPreview: RemediationPreview;
 }
 
 export interface StateChangeEvent {
@@ -244,7 +264,7 @@ export interface CollectorComponent {
   id: string;
   name: string;
   hardwareOrMode: string;
-  phase: "gateway" | "phase1" | "phase2" | "phase3";
+  kind: "gateway" | "polling" | "syslog" | "change_control";
   state: "active" | "mock" | "disabled" | "locked";
   intervalLabel?: string;
   detail: string;
@@ -274,6 +294,14 @@ export interface BuildingHealthSummary {
   floors: FloorHealthSummary[];
 }
 
+export interface CampusLatencyPoint {
+  ts: string;
+  label: string;
+  avgRttMs: number;
+  p95RttMs: number;
+  lossPct: number;
+}
+
 export interface OverviewSummary {
   totalDevices: number;
   upCount: number;
@@ -285,6 +313,7 @@ export interface OverviewSummary {
   acknowledgedCount: number;
   avgRttMs: number;
   activeAlertsCount: number;
+  pendingDiscoveryCount: number;
   lastPollIso: string;
   pollIntervalSeconds: number;
   sshRoutineIntervalLabel: string;
@@ -294,13 +323,15 @@ export interface OverviewSummary {
   aiGateway: AiGatewayConfig;
   simulationActive: boolean;
   buildings: BuildingHealthSummary[];
+  roleSummaries: FleetRoleSummary[];
+  latencySeries24h: CampusLatencyPoint[];
   recentStateChanges: StateChangeEvent[];
   topIncident: AiIncident | null;
   collectors: CollectorComponent[];
 }
 
 export interface SearchHit {
-  kind: "device" | "incident" | "building";
+  kind: "device" | "incident" | "building" | "discovery";
   id: string;
   label: string;
   sublabel: string;
@@ -373,7 +404,7 @@ export interface CampusLogEntry {
   floor: CampusFloor;
   severity: "info" | "warning" | "critical";
   facility: string;
-  source: "ssh_buffer" | "icmp_probe" | "ssh_inventory";
+  source: "ssh_buffer" | "icmp_probe" | "ssh_inventory" | "discovery";
   message: string;
 }
 
@@ -399,3 +430,38 @@ export interface UnreachableTraceResult {
   aiConfidence?: number;
 }
 
+export type DiscoverySource = "lldp" | "icmp_sweep" | "dhcp_lease";
+export type ParseConfidence = "exact" | "partial" | "manual";
+
+export interface DiscoveryCandidate {
+  id: string;
+  detectedAt: string;
+  source: DiscoverySource;
+  rawHostname: string;
+  ip: string;
+  mac: string;
+  vendor: string;
+  model: string;
+  osVersion: string;
+  observedUplinkDeviceId?: string;
+  observedUplinkPort?: string;
+  suggestedRole: DeviceRole;
+  parsedLocation: Partial<CampusLocation>;
+  parseConfidence: ParseConfidence;
+  parseReason: string;
+  status: "pending" | "approved" | "dismissed";
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export interface ScaleClusterMember {
+  hostname: string;
+  ip: string;
+  role: DeviceRole;
+  buildingCode: BuildingCode;
+  floor: CampusFloor;
+  room: string;
+  status: DeviceStatus;
+  latencyMs: number | null;
+  clients?: number;
+}

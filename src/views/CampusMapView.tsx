@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
+import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, RefreshCw } from "lucide-react";
 
 type MapViewerMode = "campus" | "college-floors";
 
@@ -14,16 +14,28 @@ interface MapLoadFailure {
   reason: string;
 }
 
-export function CampusMapView() {
+export interface CampusMapViewProps {
+  allowSunwayMap?: boolean;
+  isSandbox?: boolean;
+  onOpenTopology?: () => void;
+}
+
+export function CampusMapView({
+  allowSunwayMap = false,
+  isSandbox = false,
+  onOpenTopology,
+}: CampusMapViewProps) {
   const [mode, setMode] = useState<MapViewerMode>("campus");
   const [failure, setFailure] = useState<MapLoadFailure | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const frameReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const activeUrl = VIEWER_URLS[mode];
+  const baseUrl = VIEWER_URLS[mode];
+  const activeUrl = isSandbox ? `${baseUrl}?sandbox=1` : baseUrl;
 
   useEffect(() => {
+    if (!allowSunwayMap) return;
     let cancelled = false;
     setFailure(null);
     frameReadyRef.current = false;
@@ -59,7 +71,7 @@ export function CampusMapView() {
     return () => {
       cancelled = true;
     };
-  }, [activeUrl, reloadNonce]);
+  }, [activeUrl, reloadNonce, allowSunwayMap]);
 
   // Listen for nodeus:ready from campus/index.html and detect stalled/blocked renders
   useEffect(() => {
@@ -71,6 +83,37 @@ export function CampusMapView() {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+
+  if (!allowSunwayMap) {
+    return (
+      <div className="rounded-lg border border-[#e8e8ec] bg-white px-6 py-16 text-center space-y-4">
+        <div className="mx-auto h-11 w-11 rounded-lg border border-[#e8e8ec] bg-[#fafafa] flex items-center justify-center">
+          <MapIcon className="h-5 w-5 text-[#52525b]" aria-hidden="true" />
+        </div>
+        <div className="max-w-md mx-auto space-y-1.5">
+          <h2 className="text-sm font-semibold text-[#0e0e10]">
+            No 3D site map configured for this workspace
+          </h2>
+          <p className="text-xs text-[#52525b] leading-relaxed">
+            Site map packs are opt-in per installation. Use logical Topology to inspect core-to-edge
+            LLDP/CDP links across your approved devices.
+          </p>
+        </div>
+        {onOpenTopology && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onOpenTopology}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] transition-colors whitespace-nowrap"
+            >
+              <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open Topology</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const handleIframeLoad = () => {
     const frame = iframeRef.current;
@@ -137,7 +180,7 @@ export function CampusMapView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#d7d7db] bg-[#e9e9eb] p-1"
             role="tablist"
             aria-label="Campus 3D viewer mode"
           >
@@ -148,8 +191,8 @@ export function CampusMapView() {
               onClick={() => setMode("campus")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "campus"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#21201e] text-white font-semibold"
+                  : "text-[#54514b] hover:text-[#21201e]"
               }`}
             >
               Campus
@@ -161,8 +204,8 @@ export function CampusMapView() {
               onClick={() => setMode("college-floors")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "college-floors"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#21201e] text-white font-semibold"
+                  : "text-[#54514b] hover:text-[#21201e]"
               }`}
             >
               College floors
@@ -173,14 +216,14 @@ export function CampusMapView() {
             href={activeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-300 hover:text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
           >
             <span>Open 3D Map in New Tab</span>
-            <ExternalLink className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            <ExternalLink className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
           </a>
         </div>
 
-        <span className="font-mono text-[11px] text-slate-500 hidden sm:inline truncate">
+        <span className="font-mono text-[11px] text-[#6e6a62] hidden sm:inline truncate">
           {activeUrl}
         </span>
       </div>
@@ -207,7 +250,7 @@ export function CampusMapView() {
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Retry</span>
@@ -216,7 +259,7 @@ export function CampusMapView() {
               href={activeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors"
             >
               <span>Open 3D Map in New Tab</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -238,7 +281,7 @@ export function CampusMapView() {
             reason: "Iframe failed to load",
           })
         }
-        className="w-full h-[calc(100vh-140px)] min-h-[600px] border border-slate-200 rounded-lg bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+        className="w-full h-[calc(100vh-140px)] min-h-[600px] border border-[#c4c4ca] rounded-lg bg-[#ffffff]"
       />
     </div>
   );
