@@ -23,8 +23,13 @@ import {
 import { isVaultPersistent } from "./server/crypto-vault.js";
 import { db } from "./server/db.js";
 import { registerDiscoveryRoutes } from "./server/discovery/routes.js";
-import { WorkerProxyScanTransport } from "./server/worker/worker-transport.js";
-import { createRateLimiter, noStoreApiHeaders } from "./server/hardening.js";
+import { WorkerClient } from "./server/worker/worker-transport.js";
+import { Collector } from "./server/collector.js";
+import { netboxConfigured, syncNetbox } from "./server/netbox.js";
+import { registerDeviceRoutes } from "./server/device-routes.js";
+import { readDiscoverySecret } from "./server/discovery/db.js";
+import { getSshHostKeyByIp } from "./server/discovery/tofu.js";
+import { createRateLimiter, noStoreApiHeaders, UpstreamError } from "./server/hardening.js";
 import { scrubForAi } from "./server/scrubber/pipeline.js";
 import { checkPresidioHealth, ScrubberError } from "./server/scrubber/presidio-client.js";
 import { listAuditEvents, recordAuditEvent } from "./server/security-audit.js";
@@ -333,18 +338,47 @@ async function startServer() {
 
   const workerUrl = (process.env.NODEUS_WORKER_URL || "").trim();
   const workerToken = (process.env.NODEUS_WORKER_TOKEN || "").trim();
-  const liveTransport =
+  const worker =
     workerUrl && workerToken
-      ? new WorkerProxyScanTransport({ baseUrl: workerUrl, token: workerToken })
+      ? new WorkerClient({
+          baseUrl: workerUrl,
+          token: workerToken,
+          getLogin: () => {
+            const username = readDiscoverySecret("sshUser");
+            return username
+              ? {
+                  username,
+                  password: readDiscoverySecret("sshPassword"),
+                  privateKey: readDiscoverySecret("sshKey"),
+                }
+              : null;
+          },
+          getFingerprint: (ip) => getSshHostKeyByIp(ip)?.fingerprint_sha256 ?? null,
+        })
       : undefined;
+  const collector = worker
+    ? new Collector(
+        worker,
+        Number(process.env.NODEUS_PING_SECONDS) || 30,
+        Number(process.env.NODEUS_SSH_SECONDS) || 300,
+      )
+    : undefined;
 
   registerDiscoveryRoutes(app, {
     requireAuth,
     requireRole,
     requireMfaForMutations,
     getClientIp,
-    liveTransport,
+    liveTransport: worker,
+    onDevicesChanged: () => {
+      void (async () => {
+        await collector?.pingAll();
+        await collector?.pollAll();
+        if (netboxConfigured) await syncNetbox();
+      })();
+    },
   });
+  registerDeviceRoutes(app, { requireAuth, requireRole, requireMfaForMutations, getClientIp, collector });
 
   app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (err && typeof err === "object" && "type" in err && err.type === "entity.parse.failed") {
@@ -936,6 +970,13 @@ async function startServer() {
     res.status(404).json({ error: "not found" });
   });
 
+  app.use("/api", (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (!(err instanceof UpstreamError)) console.error("[api]", err);
+    res.status(err instanceof UpstreamError ? 502 : 500).json({
+      error: err instanceof UpstreamError ? err.message : "Something went wrong. See the server log.",
+    });
+  });
+
   const isProd = process.env.NODE_ENV === "production";
   if (!isProd) {
     const { createServer } = await import("vite");
@@ -949,6 +990,12 @@ async function startServer() {
     app.get("/{*splat}", (_req, res) => {
       res.sendFile(path.join(DIST_CLIENT, "index.html"));
     });
+  }
+
+  collector?.start();
+  if (netboxConfigured) {
+    void syncNetbox();
+    setInterval(() => void syncNetbox(), 15 * 60_000).unref();
   }
 
   app.listen(PORT, HOST, () => {

@@ -41,6 +41,8 @@ export interface TransportNeighborRecord {
 export interface TransportSshVerifyResult {
   verified: boolean;
   authRejected?: boolean;
+  /** The SSH key differs from the pinned one; the login was not sent. */
+  hostKeyChanged?: boolean;
   hostname?: string;
   chassisSerial?: string | null;
   vendor?: string;
@@ -332,6 +334,13 @@ export async function preflightSeedHost(input: {
   }
 
   if (!verify.verified) {
+    if (verify.hostKeyChanged && verify.hostKeyFingerprintSha256) {
+      verifyOrPinSshHostKey({
+        hostIp: input.seedIp,
+        fingerprintSha256: verify.hostKeyFingerprintSha256,
+        actor: input.actor,
+      });
+    }
     const diagnostic: ZeroResultDiagnosticCode = verify.authRejected
       ? "ssh_auth_rejected"
       : "no_route";
@@ -543,11 +552,13 @@ export async function executeDiscoveryScan(input: {
   seedIps: string[];
   transport: ScanTransport;
   existingJobId?: string;
+  /** Id for a new job, so the caller can answer before the scan ends. */
+  newJobId?: string;
   rateLimit?: RateLimitPolicy;
   actor: { userId?: string | null; email?: string | null; ipAddress?: string | null };
 }): Promise<{ job: ScanJobRow; candidates: DiscoveryCandidateRow[]; progress: ScanProgressState; diagnostics: ScanDiagnosticsState }> {
   const now = new Date().toISOString();
-  const jobId = input.existingJobId ?? crypto.randomUUID();
+  const jobId = input.existingJobId ?? input.newJobId ?? crypto.randomUUID();
   const rateLimit = input.rateLimit ?? DEFAULT_RATE_LIMIT;
   const profile = getSiteProfile();
 
@@ -720,7 +731,7 @@ export async function executeDiscoveryScan(input: {
       authRejectedCount += 1;
     }
     let tofuBlocked = false;
-    if (ssh.verified && ssh.hostKeyFingerprintSha256) {
+    if ((ssh.verified || ssh.hostKeyChanged) && ssh.hostKeyFingerprintSha256) {
       const tofu = verifyOrPinSshHostKey({
         hostIp: neighbor.mgmtIp,
         hostname: ssh.hostname ?? neighbor.hostname,

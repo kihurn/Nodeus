@@ -3,7 +3,7 @@ import { ScrollText, Search } from "lucide-react";
 import { StatusLabel } from "../components/StatusLabel";
 import { EventVolumeBars } from "../components/TelemetryCharts";
 import type { BuildingCode, CampusLogEntry } from "../types/nodeus";
-import { BUILDING_DIRECTORY, floorShort } from "../utils/hostnameParser";
+import { floorShort } from "../utils/hostnameParser";
 import { formatClock, formatRelativeTime } from "../utils/time";
 
 interface LogsViewProps {
@@ -11,20 +11,13 @@ interface LogsViewProps {
   onSelectDevice: (deviceId: string) => void;
 }
 
-const BUILDING_OPTIONS: Array<{ code: BuildingCode | "all"; label: string }> = [
-  { code: "all", label: "All Buildings" },
-  ...(Object.entries(BUILDING_DIRECTORY) as Array<[BuildingCode, string]>).map(
-    ([code, label]) => ({ code, label }),
-  ),
-];
-
 type SourceFilter = "all" | CampusLogEntry["source"];
 
 const SOURCE_LABELS: Record<CampusLogEntry["source"], string> = {
-  icmp_probe: "ICMP 30s",
-  ssh_buffer: "SSH Buffer",
-  ssh_inventory: "SSH Inventory",
-  discovery: "Discovery",
+  icmp_probe: "Ping and ports",
+  ssh_buffer: "Switch log",
+  ssh_inventory: "SSH inventory",
+  discovery: "Nodeus activity",
 };
 
 export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
@@ -34,6 +27,11 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [buildingFilter, setBuildingFilter] = useState<BuildingCode | "all">("all");
   const [query, setQuery] = useState("");
+
+  const buildingOptions = useMemo(
+    () => [...new Map(logs.map((l) => [l.buildingCode, l.building]))],
+    [logs],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -65,7 +63,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             </span>
           </div>
           <p className="text-xs text-[#6e6a62]">
-            Unified ICMP transitions, read-only SSH log buffers, and auto-discovery events.
+            Status changes, switch logs, and who did what in Nodeus.
           </p>
         </div>
 
@@ -127,9 +125,10 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             aria-label="Filter by building"
             className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
           >
-            {BUILDING_OPTIONS.map((b) => (
-              <option key={b.code} value={b.code}>
-                {b.label}
+            <option value="all">All buildings</option>
+            {buildingOptions.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
               </option>
             ))}
           </select>

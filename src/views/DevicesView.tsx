@@ -13,7 +13,7 @@ import type {
   EffectiveDeviceStatus,
   SwitchDevice,
 } from "../types/nodeus";
-import { BUILDING_DIRECTORY, floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
+import { floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
 interface DevicesViewProps {
@@ -37,11 +37,6 @@ interface DevicesViewProps {
   ) => Promise<void>;
 }
 
-const BUILDINGS: Array<{ code: BuildingCode; label: string }> = (
-  Object.entries(BUILDING_DIRECTORY) as Array<[BuildingCode, string]>
-).map(([code, label]) => ({ code, label }));
-
-const FLOORS: CampusFloor[] = ["LG", "G", "1", "2", "3", "4", "5"];
 const ROLES: DeviceRole[] = [
   "router",
   "firewall",
@@ -90,6 +85,11 @@ export function DevicesView({
   const [statusFilter, setStatusFilter] = useState<FilterStatus>(selectedStatusFilter);
   const [ackTarget, setAckTarget] = useState<SwitchDevice | null>(null);
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
+  const buildings = useMemo(
+    () => [...new Map(devices.map((d) => [d.location.buildingCode, d.location.building]))],
+    [devices],
+  );
+  const floors = useMemo(() => [...new Set(devices.map((d) => d.location.floor))].sort(), [devices]);
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
@@ -285,9 +285,9 @@ export function DevicesView({
             className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All buildings</option>
-            {BUILDINGS.map((b) => (
-              <option key={b.code} value={b.code}>
-                {b.label} ({b.code.toUpperCase()})
+            {buildings.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
               </option>
             ))}
           </select>
@@ -302,7 +302,7 @@ export function DevicesView({
             className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All floors</option>
-            {FLOORS.map((fl) => (
+            {floors.map((fl) => (
               <option key={fl} value={fl}>
                 {floorLabel(fl)}
               </option>

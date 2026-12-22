@@ -32,6 +32,20 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   });
 }
 
+/** Calls the API and returns its JSON; a failure becomes an Error with a readable message. */
+export async function apiJson<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const res = await apiFetch(path, {
+    method: init.method,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  if (!res.ok) throw new Error(data.message ?? data.error ?? `Request failed (HTTP ${res.status}).`);
+  return data;
+}
+
 export async function recordClientAuditEvent(
   action: string,
   target?: string,

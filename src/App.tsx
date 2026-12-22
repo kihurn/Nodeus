@@ -11,16 +11,19 @@ import type {
   SimulationState,
 } from "./services/dataTypes";
 import {
-  buildEmptyLiveOverview,
-  fetchLiveAuditLogs,
-  fetchLiveManagedDevices,
+  buildLiveIncidents,
+  buildLiveOverview,
+  fetchLiveDevices,
+  fetchLiveLogs,
   fetchLiveOnboardingStatus,
   getDefaultNotificationSettings,
   getIdleSimulationState,
-  mapAuditLogsToCampusLogs,
+  toStateChanges,
+  toSwitchDevice,
 } from "./services/liveDataAdapter";
 import {
   loadDemoDataService,
+  setLiveDevices,
   setSandboxModeActive,
 } from "./services/runtimeDataProvider";
 import type {
@@ -44,6 +47,8 @@ import { CampusMapView } from "./views/CampusMapView";
 import { ConfigBackupsView } from "./views/ConfigBackupsView";
 import { DevicesView } from "./views/DevicesView";
 import { DriftView } from "./views/DriftView";
+import { LiveConfigsView } from "./views/LiveConfigsView";
+import { LiveRecordsView } from "./views/LiveRecordsView";
 import { LogsView } from "./views/LogsView";
 import { OverviewView } from "./views/OverviewView";
 import { PlaceholderView } from "./views/PlaceholderViews";
@@ -99,6 +104,8 @@ export function App() {
 
   const isDemoActive = isSandbox || onboardingStatus?.dataMode === "demo";
 
+  const polling = isDemoActive || Boolean(onboardingStatus?.liveTransportAttached);
+
   // Simulated jitter applies ONLY inside explicit Sandbox/demo mode — never on live data
   const simulated = useSimulatedLiveStream(
     isDemoActive ? overview : null,
@@ -145,8 +152,6 @@ export function App() {
   const loadLiveWorkspace = useCallback(async () => {
     setSandboxModeActive(false);
     setDemoServiceRef(null);
-    setLiveError(null);
-
     const showEmpty = () => {
       setDevices([]);
       setIncidents([]);
@@ -154,7 +159,7 @@ export function App() {
       setDriftFindings([]);
       setCampusLogs([]);
       setDiscoveryCandidates([]);
-      setOverview(buildEmptyLiveOverview([]));
+      setOverview(buildLiveOverview([]));
     };
 
     if (authGate.mode !== "authenticated" && authGate.mode !== "dev-preview") {
@@ -166,42 +171,52 @@ export function App() {
     }
 
     try {
-      const [status, liveDevices, auditEvents] = await Promise.all([
+      const [status, live, logs] = await Promise.all([
         fetchLiveOnboardingStatus(apiFetch),
-        fetchLiveManagedDevices(apiFetch),
-        fetchLiveAuditLogs(apiFetch),
+        fetchLiveDevices(apiFetch),
+        fetchLiveLogs(apiFetch),
       ]);
 
       setOnboardingStatus(status);
 
       if (status.dataMode === "demo") {
-        // Explicit server-side NODEUS_DATA_MODE=demo
         await loadDemoWorkspace();
         return;
       }
 
+      const liveDevices = live.devices.map(toSwitchDevice);
+      const since = new Map(live.devices.map((d) => [d.id, d.health?.since ?? ""]));
+      const liveIncidents = buildLiveIncidents(liveDevices, since);
       setDevices(liveDevices);
-      setIncidents([]);
+      setLiveDevices(liveDevices);
+      setIncidents(liveIncidents);
       setConfigSnapshots([]);
       setDriftFindings([]);
       setDiscoveryCandidates([]);
-      setCampusLogs(mapAuditLogsToCampusLogs(auditEvents));
-      setConnectionInfo(
-        {
-          mode: "live",
-          collectorReady: status.liveTransportAttached,
-          seedCidrs: status.profile.declaredCidrs,
-          seedRouters: status.profile.seedIps,
-          sshKeyConfigured: status.credentials.sshConfigured,
-          snmpConfigured: status.credentials.snmpv3Configured,
-        },
-      );
+      setCampusLogs(logs);
+      setConnectionInfo({
+        mode: "live",
+        collectorReady: status.liveTransportAttached,
+        seedCidrs: status.profile.declaredCidrs,
+        seedRouters: status.profile.seedIps,
+        sshKeyConfigured: status.credentials.sshConfigured,
+        snmpConfigured: status.credentials.snmpv3Configured,
+      });
       setOverview(
-        buildEmptyLiveOverview(liveDevices, status.pendingCandidateCount),
+        buildLiveOverview(
+          liveDevices,
+          status.pendingCandidateCount,
+          live.latency,
+          liveIncidents,
+          toStateChanges(logs, liveDevices),
+          live.collector?.pingSeconds,
+          live.collector?.sshSeconds,
+        ),
       );
+      setLiveError(live.collector?.error ?? null);
       setNotificationSettings(getDefaultNotificationSettings());
       setSimulationState(getIdleSimulationState());
-      setSecondsToNextPoll(30);
+      setSecondsToNextPoll(live.collector?.pingSeconds ?? 30);
     } catch (err) {
       // Honest failure rule: show error + empty state, NEVER fall back to mock switches!
       const msg =
@@ -270,13 +285,37 @@ export function App() {
     () => simulate((demo) => demo.advanceSimulationToHard()),
     [simulate],
   );
-  const handleRunDiagnostic = (id: string) => demoAction((demo) => demo.runManualDiagnostic(id));
+  /** Device actions: the server when live, the sample service in demo mode. */
+  const deviceAction = async (
+    id: string,
+    action: "acknowledge" | "maintenance" | "check",
+    body: Record<string, unknown>,
+    sample: (demo: DemoService) => Promise<unknown>,
+  ) => {
+    if (isDemoActive) return demoAction(sample);
+    const res = await apiFetch(`/api/managed/devices/${encodeURIComponent(id)}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      setLiveError(err.message ?? err.error ?? `HTTP ${res.status}`);
+      return;
+    }
+    await loadLiveWorkspace();
+  };
+  const handleRunDiagnostic = (id: string) =>
+    deviceAction(id, "check", {}, (demo) => demo.runManualDiagnostic(id));
   const handleToggleDeviceSnmp = (id: string, enabled: boolean) =>
     demoAction((demo) => demo.setDeviceSnmpEnabled(id, enabled));
   const handleAcknowledgeIncident = (id: string, owner: string, note: string) =>
-    demoAction((demo) => demo.acknowledgeIncident(id, owner, note));
+    deviceAction(id.replace(/^live-/, ""), "acknowledge", { owner, note }, (demo) =>
+      demo.acknowledgeIncident(id, owner, note),
+    );
   const handleClearIncidentAck = (id: string) =>
-    demoAction((demo) => demo.clearIncidentAcknowledgement(id));
+    deviceAction(id.replace(/^live-/, ""), "acknowledge", { clear: true }, (demo) =>
+      demo.clearIncidentAcknowledgement(id),
+    );
 
   const handleRunNetworkScan = useCallback(
     async (subnets: string[]) => {
@@ -364,7 +403,7 @@ export function App() {
   }, [isDemoActive, simulationState.active, simulationState.stage, handleAdvanceSimulationToHard]);
 
   useEffect(() => {
-    if (!canRenderApp || !isDemoActive) return;
+    if (!canRenderApp || !polling) return;
     const timer = window.setInterval(() => {
       setSecondsToNextPoll((prev) => {
         if (prev <= 1) {
@@ -375,7 +414,7 @@ export function App() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [canRenderApp, isDemoActive, handleManualPoll]);
+  }, [canRenderApp, polling, handleManualPoll]);
 
   const clearContext = () => {
     setSelectedBuildingCode(null);
@@ -511,7 +550,7 @@ export function App() {
       pendingDiscoveryCount={displayOverview.pendingDiscoveryCount}
       driftCount={driftFindings.length}
       isMockMode={isDemoActive}
-      polling={isDemoActive || Boolean(onboardingStatus?.liveTransportAttached)}
+      polling={polling}
       pollIntervalSeconds={displayOverview.pollIntervalSeconds}
       secondsToNextPoll={secondsToNextPoll}
       sshRoutineIntervalLabel={displayOverview.sshRoutineIntervalLabel}
@@ -539,7 +578,7 @@ export function App() {
           <span className="inline-flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              <strong>Live API unavailable:</strong> {liveError} (No mock fallback data shown.)
+              <strong>Live data problem:</strong> {liveError} Showing the last known status.
             </span>
           </span>
           <button
@@ -604,10 +643,12 @@ export function App() {
             onClearContext={clearContext}
             onRunDiagnostic={handleRunDiagnostic}
             onToggleDeviceSnmp={handleToggleDeviceSnmp}
-            onAcknowledgeDevice={(id, owner, note) => demoAction((demo) => demo.acknowledgeDevice(id, owner, note))}
-            onClearDeviceAck={(id) => demoAction((demo) => demo.clearDeviceAcknowledgement(id))}
+            onAcknowledgeDevice={(id, owner, note) => deviceAction(id, "acknowledge", { owner, note }, (demo) => demo.acknowledgeDevice(id, owner, note))}
+            onClearDeviceAck={(id) => deviceAction(id, "acknowledge", { clear: true }, (demo) => demo.clearDeviceAcknowledgement(id))}
             onToggleDeviceMaintenance={(id, on, duration, reason) =>
-              demoAction((demo) => demo.setDeviceMaintenance(id, on, duration, reason))
+              deviceAction(id, "maintenance", { hours: on ? Number.parseInt(duration ?? "2", 10) || 2 : 0, reason }, (demo) =>
+                demo.setDeviceMaintenance(id, on, duration, reason),
+              )
             }
           />
         ))}
@@ -700,6 +741,7 @@ export function App() {
             aiGateway={displayOverview.aiGateway}
             simulationActive={simulationState.active}
             focusedBuildingCode={selectedBuildingCode}
+            isSample={isDemoActive}
             onSelectDevice={handleSelectDevice}
           />
         ))}
@@ -712,7 +754,11 @@ export function App() {
             onSecondaryAction={handleEnterSandbox}
           />
         ) : (
-          <DriftView findings={driftFindings} onSelectDevice={handleSelectDevice} />
+          isDemoActive ? (
+            <DriftView findings={driftFindings} onSelectDevice={handleSelectDevice} />
+          ) : (
+            <LiveRecordsView onSelectDevice={handleSelectDevice} />
+          )
         ))}
 
       {activeTab === "config-backups" &&
@@ -723,7 +769,11 @@ export function App() {
             onSecondaryAction={handleEnterSandbox}
           />
         ) : (
-          <ConfigBackupsView snapshots={configSnapshots} onSelectDevice={handleSelectDevice} />
+          isDemoActive ? (
+            <ConfigBackupsView snapshots={configSnapshots} onSelectDevice={handleSelectDevice} />
+          ) : (
+            <LiveConfigsView devices={devices} />
+          )
         ))}
 
       {activeTab === "logs" && (

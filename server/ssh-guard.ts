@@ -1,6 +1,6 @@
 import net from "node:net";
 
-export type SwitchVendor = "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx" | "dell_os10";
+export type SwitchVendor = "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx" | "dell_os10" | "nokia_srl" | "linux";
 
 export type ReadOnlyActionId =
   | "show_version"
@@ -42,6 +42,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display version",
       aruba_aoscx: "show version",
       dell_os10: "show version",
+      nokia_srl: "show version",
+      linux: "cat /etc/os-release",
     },
   },
   {
@@ -54,6 +56,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display interface brief",
       aruba_aoscx: "show interface brief",
       dell_os10: "show interface status",
+      nokia_srl: "show interface brief",
+      linux: "ip -br link",
     },
   },
   {
@@ -73,6 +77,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display interface {iface}",
       aruba_aoscx: "show interface {iface}",
       dell_os10: "show interface {iface}",
+      nokia_srl: "show interface {iface}",
+      linux: "ip -s link show {iface}",
     },
   },
   {
@@ -92,6 +98,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display interface {iface}",
       aruba_aoscx: "show interface {iface} error-statistics",
       dell_os10: "show interface {iface}",
+      nokia_srl: "info from state interface {iface} statistics",
+      linux: "ip -s link show {iface}",
     },
   },
   {
@@ -104,6 +112,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display lldp neighbor",
       aruba_aoscx: "show lldp neighbor-info",
       dell_os10: "show lldp neighbors detail",
+      nokia_srl: "show system lldp neighbor",
+      linux: "lldpcli show neighbors",
     },
   },
   {
@@ -123,6 +133,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display vlan summary",
       aruba_aoscx: "show vlan",
       dell_os10: "show vlan",
+      nokia_srl: "show network-instance summary",
+      linux: "bridge vlan show",
     },
   },
   {
@@ -142,6 +154,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display mac-address",
       aruba_aoscx: "show mac-address-table",
       dell_os10: "show mac address-table",
+      nokia_srl: "show network-instance * bridge-table mac-table all",
+      linux: "bridge fdb show",
     },
   },
   {
@@ -154,6 +168,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display current-configuration",
       aruba_aoscx: "show running-config",
       dell_os10: "show running-configuration",
+      nokia_srl: "info",
+      linux: "ip -d link",
     },
   },
   {
@@ -173,6 +189,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display bgp peer",
       aruba_aoscx: "show bgp ipv4 unicast summary",
       dell_os10: "show ip bgp summary",
+      nokia_srl: "show network-instance * protocols bgp neighbor",
+      linux: "ip route",
     },
   },
   {
@@ -192,6 +210,8 @@ export const READ_ONLY_ACTION_CATALOG: ReadOnlyActionSpec[] = [
       huawei_vrp: "display logbuffer size {lines}",
       aruba_aoscx: "show logging -n {lines}",
       dell_os10: "show logging log-file",
+      nokia_srl: "show system logging buffer messages",
+      linux: "lldpcli show statistics",
     },
   },
 ];
@@ -200,7 +220,10 @@ const ACTION_MAP = new Map<string, ReadOnlyActionSpec>(
   READ_ONLY_ACTION_CATALOG.map((spec) => [spec.id, spec]),
 );
 
-const VENDORS = new Set<SwitchVendor>(["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "dell_os10"]);
+// Commands come from the catalog above; this only catches a bad catalog edit
+const READ_PREFIX_RE = /^(?:(?:show|display|info|lldpcli show|ip|bridge) |info$|cat \/etc\/os-release$)/;
+
+const VENDORS = new Set<SwitchVendor>(["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "dell_os10", "nokia_srl", "linux"]);
 
 export function asVendor(raw: unknown): SwitchVendor {
   return VENDORS.has(raw as SwitchVendor) ? (raw as SwitchVendor) : "cisco_iosxe";
@@ -296,7 +319,7 @@ export function buildReadOnlyCommand(
     if (!check.ok) return { ok: false, error: check.error };
     command = command.replace("{iface}", check.value);
   } else if (action === "show_vlan_brief") {
-    if (params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
+    if (v !== "nokia_srl" && v !== "linux" && params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
       const check = validateVlanParam(params.vlanId);
       if (!check.ok) return { ok: false, error: check.error };
       command =
@@ -307,7 +330,7 @@ export function buildReadOnlyCommand(
             : `show vlan ${check.value}`;
     }
   } else if (action === "show_mac_table") {
-    if (params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
+    if (v !== "nokia_srl" && v !== "linux" && params.vlanId !== undefined && String(params.vlanId).trim() !== "") {
       const check = validateVlanParam(params.vlanId);
       if (!check.ok) return { ok: false, error: check.error };
       command =
@@ -318,7 +341,7 @@ export function buildReadOnlyCommand(
             : `show mac-address-table vlan ${check.value}`;
     }
   } else if (action === "show_bgp_summary") {
-    if (params.ip !== undefined && String(params.ip).trim() !== "") {
+    if (v !== "nokia_srl" && v !== "linux" && params.ip !== undefined && String(params.ip).trim() !== "") {
       const check = validateIpParam(params.ip);
       if (!check.ok) return { ok: false, error: check.error };
       command =
@@ -339,7 +362,7 @@ export function buildReadOnlyCommand(
   // Final defense-in-depth verification on the assembled command string
   // ("running-config" is a read; its "config" part must not trip the keyword check)
   if (
-    !/^(?:show|display) /.test(command) ||
+    !READ_PREFIX_RE.test(command) ||
     DANGEROUS_CHAR_RE.test(command) ||
     FORBIDDEN_KEYWORD_RE.test(command.replace("running-config", ""))
   ) {

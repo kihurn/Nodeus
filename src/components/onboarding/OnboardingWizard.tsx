@@ -347,6 +347,21 @@ export function OnboardingWizard({
     }
   };
 
+  /** Shows progress until the scan ends, then loads what it found. */
+  const followScan = async (started: ScanJobState) => {
+    let scan = started;
+    setActiveScan(scan);
+    while (scan.job.status === "running") {
+      await new Promise((r) => setTimeout(r, 1000));
+      const res = await apiFetch(`/api/discovery/scans/${encodeURIComponent(scan.job.id)}`);
+      if (!res.ok) break;
+      scan = (await res.json()) as ScanJobState;
+      setActiveScan(scan);
+    }
+    await loadTriageData();
+    await onRefreshStatus();
+  };
+
   const handleStartScan = async () => {
     if (isSandbox) return;
     setBusy(true);
@@ -375,9 +390,7 @@ export function OnboardingWizard({
         });
         return;
       }
-      setActiveScan(data);
-      await loadTriageData();
-      await onRefreshStatus();
+      await followScan(data);
     } catch (err) {
       setNotice({
         kind: "error",
@@ -398,9 +411,8 @@ export function OnboardingWizard({
       });
       if (res.ok || res.status === 503) {
         const data = (await res.json().catch(() => null)) as ScanJobState | null;
-        if (data?.job) setActiveScan(data);
+        if (data?.job) await followScan(data);
       }
-      await loadTriageData();
     } finally {
       setBusy(false);
     }
@@ -867,6 +879,8 @@ export function OnboardingWizard({
                   <option value="huawei_vrp">Huawei VRP</option>
                   <option value="aruba_aoscx">Aruba AOS-CX</option>
                   <option value="dell_os10">Dell OS10</option>
+                  <option value="nokia_srl">Nokia SR Linux</option>
+                  <option value="linux">Linux switch</option>
                 </select>
                 <button
                   type="button"

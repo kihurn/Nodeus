@@ -2,16 +2,17 @@ import type {
   AiGatewayConfig,
   SearchHit,
   SwitchConfigSnapshot,
+  SwitchDevice,
   DriftFinding,
   UnreachableTraceResult,
 } from "../types/nodeus";
+import { floorLabel } from "../utils/hostnameParser";
+import { buildTrace } from "./summaries";
 import type { ScaleMembersQuery, ScaleMembersResult } from "./dataTypes";
 import {
   emptyLiveConfigSnapshots,
   emptyLiveDriftFindings,
   emptyLiveScaleMembers,
-  emptyLiveSearch,
-  emptyLiveTrace,
   getEmptyAiGatewayConfig,
 } from "./liveDataAdapter";
 
@@ -19,6 +20,12 @@ type DemoService = typeof import("./dataService").dataService;
 
 let loadedDemoService: DemoService | null = null;
 let sandboxActive = false;
+let liveDevices: SwitchDevice[] = [];
+
+/** Search and trace work on the devices last loaded from the server. */
+export function setLiveDevices(devices: SwitchDevice[]): void {
+  liveDevices = devices;
+}
 
 export function setSandboxModeActive(active: boolean): void {
   sandboxActive = active;
@@ -64,15 +71,24 @@ export async function runRuntimeSearch(query: string): Promise<SearchHit[]> {
   if (sandboxActive && loadedDemoService) {
     return loadedDemoService.search(query);
   }
-  return emptyLiveSearch(query);
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return liveDevices
+    .filter((d) => `${d.hostname} ${d.ip} ${d.vendor} ${d.model} ${d.location.building}`.toLowerCase().includes(q))
+    .slice(0, 8)
+    .map((d) => ({
+      kind: "device",
+      id: d.id,
+      label: d.hostname,
+      sublabel: `${d.ip} · ${d.location.building} · ${floorLabel(d.location.floor)}`,
+      status: d.effectiveStatus,
+      targetTab: "devices",
+    }));
 }
 
-export async function runRuntimeTrace(deviceId: string): Promise<UnreachableTraceResult> {
-  if (sandboxActive && loadedDemoService) {
-    const res = await loadedDemoService.traceDeviceReachability(deviceId);
-    if (res) return res;
-  }
-  return emptyLiveTrace(deviceId);
+export async function runRuntimeTrace(deviceId: string): Promise<UnreachableTraceResult | null> {
+  if (sandboxActive && loadedDemoService) return loadedDemoService.traceDeviceReachability(deviceId);
+  return buildTrace(liveDevices, deviceId);
 }
 
 export function getRuntimeScaleClusterMembers(query: ScaleMembersQuery): ScaleMembersResult {

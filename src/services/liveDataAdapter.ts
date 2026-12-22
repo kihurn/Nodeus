@@ -1,17 +1,20 @@
+import { BUILDING_DIRECTORY } from "../utils/hostnameParser";
+import { buildBuildingSummaries, buildRoleSummaries } from "./summaries";
 import type {
   AiGatewayConfig,
+  AiIncident,
   BuildingCode,
   CampusFloor,
   CampusLogEntry,
   DeviceRole,
+  DeviceStatus,
   DriftFinding,
   EffectiveDeviceStatus,
   NotificationSettings,
   OverviewSummary,
-  SearchHit,
+  StateChangeEvent,
   SwitchConfigSnapshot,
   SwitchDevice,
-  UnreachableTraceResult,
 } from "../types/nodeus";
 import type {
   ManagedAuditLogItem,
@@ -21,11 +24,11 @@ import type {
   SimulationState,
 } from "./dataTypes";
 
+/** One row of GET /api/managed/devices (server/collector.ts, LiveDevice) */
 export interface ManagedDeviceApiRow {
   id: string;
   hostname: string;
   mgmt_ip: string;
-  chassis_serial: string | null;
   vendor: string;
   os_version: string | null;
   model: string | null;
@@ -34,12 +37,32 @@ export interface ManagedDeviceApiRow {
   floor: string | null;
   status: string;
   parent_device_id: string | null;
-  approved_batch_id: string | null;
-  manual_notes: string | null;
-  polling_enabled: number;
-  source: string;
-  created_at: string;
-  updated_at: string;
+  effective: string;
+  down_behind: string | null;
+  health: {
+    last_ping_at: string | null;
+    latency_ms: number | null;
+    fails: number;
+    last_ssh_at: string | null;
+    ssh_error: string | null;
+    since: string | null;
+    ack_by: string | null;
+    ack_note: string | null;
+    ack_at: string | null;
+    maint_until: string | null;
+    maint_reason: string | null;
+  } | null;
+  samples: Array<{ at: number; ms: number | null }>;
+  facts: {
+    interfaces: Array<{ name: string; up: boolean; description: string; speed: string; errors: number }>;
+    neighbors: Array<{ localPort: string; name: string; remotePort: string; ip: string | null }>;
+  } | null;
+}
+
+export interface LiveDevicesResponse {
+  devices: ManagedDeviceApiRow[];
+  latency: Array<{ at: number; avg_ms: number | null; p95_ms: number | null; loss_pct: number }>;
+  collector: { pingSeconds: number; sshSeconds: number; error: string | null } | null;
 }
 
 const VALID_ROLES = new Set<DeviceRole>([
@@ -53,77 +76,147 @@ const VALID_ROLES = new Set<DeviceRole>([
   "ap",
 ]);
 
-function normalizeDeviceRole(raw: string): DeviceRole {
-  return VALID_ROLES.has(raw as DeviceRole) ? (raw as DeviceRole) : "access";
+export const VENDOR_NAMES: Record<string, string> = {
+  huawei_vrp: "Huawei",
+  cisco_iosxe: "Cisco",
+  aruba_aoscx: "Aruba",
+  dell_os10: "Dell",
+  nokia_srl: "Nokia",
+  linux: "Lab",
+};
+
+function buildingCodeOf(name: string | null): BuildingCode {
+  // Known names map to the campus codes; any other building keeps its own code
+  const n = (name ?? "").trim().toLowerCase();
+  const known = Object.entries(BUILDING_DIRECTORY).find(([c, label]) => c === n || label.toLowerCase() === n);
+  return (known?.[0] ?? (n || "none")) as BuildingCode;
 }
 
-function normalizeBuildingCode(raw: string | null): BuildingCode {
-  const s = (raw ?? "nb").trim().toLowerCase();
-  if (s === "nb" || s === "sb" || s === "nub" || s === "eb" || s === "gc") return s;
-  return "nb";
-}
+const EFFECTIVE = new Set(["up", "degraded", "down", "unreachable", "maintenance"]);
 
-function normalizeFloor(raw: string | null): CampusFloor {
-  const s = (raw ?? "G").trim().toUpperCase();
-  if (s === "LG" || s === "G" || s === "1" || s === "2" || s === "3" || s === "4" || s === "5") {
-    return s;
-  }
-  return "G";
-}
-
-function mapManagedRowToSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
-  // Never show "up" for a device nobody has checked
-  const effective: EffectiveDeviceStatus =
-    row.status === "up" || row.status === "down" || row.status === "degraded"
-      ? row.status
-      : "unknown";
+export function toSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
+  const h = row.health;
+  const effective = (EFFECTIVE.has(row.effective) ? row.effective : "unknown") as EffectiveDeviceStatus;
+  // Charts only know three states; "Not checked" has no samples to draw
+  const pingStatus: DeviceStatus =
+    row.status === "down" ? "down" : row.status === "degraded" ? "degraded" : "up";
+  const lost = row.samples.filter((s) => s.ms === null).length;
+  const code = buildingCodeOf(row.building);
+  const floor = (row.floor ?? "").trim().toUpperCase() as CampusFloor;
   return {
     id: row.id,
     hostname: row.hostname,
     ip: row.mgmt_ip,
-    role: normalizeDeviceRole(row.role),
-    vendor: row.vendor || "Unknown",
-    model: row.model || "Managed Node",
-    osVersion: row.os_version || "—",
+    role: VALID_ROLES.has(row.role as DeviceRole) ? (row.role as DeviceRole) : "access",
+    vendor: VENDOR_NAMES[row.vendor] ?? "Unknown brand",
+    model: row.model ?? "",
+    osVersion: row.os_version ?? "—",
     uplinkParentId: row.parent_device_id ?? undefined,
-    stateType: "hard",
-    retryCount: "0/3",
+    stateType: h && h.fails > 0 && row.status !== "down" ? "soft" : "hard",
+    retryCount: h ? `${Math.min(h.fails, 3)}/3` : undefined,
     isFlapping: false,
     effectiveStatus: effective,
+    unreachableParentHostname: row.down_behind ?? undefined,
+    acknowledgement: h?.ack_by
+      ? { acknowledged: true, owner: h.ack_by, note: h.ack_note ?? "", acknowledgedAt: h.ack_at ?? "" }
+      : undefined,
+    maintenance:
+      effective === "maintenance" && h?.maint_until
+        ? {
+            enabled: true,
+            durationLabel: `until ${new Date(h.maint_until).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}`,
+            reason: h.maint_reason ?? "",
+            startedAt: "",
+          }
+        : undefined,
     location: {
-      building: row.building || "Unassigned Site",
-      buildingCode: normalizeBuildingCode(row.building),
-      floor: normalizeFloor(row.floor),
-      room: row.building && row.floor ? `${row.building}-L${row.floor}` : "Unassigned",
+      building: BUILDING_DIRECTORY[code] ?? row.building ?? "No building",
+      buildingCode: code,
+      floor,
+      room: "",
       mapNodeId: row.id,
     },
-    capabilities: {
-      snmpEnabled: false,
-    },
+    capabilities: { snmpEnabled: false },
     ping: {
-      status: effective === "unknown" ? "degraded" : effective,
+      status: pingStatus,
       intervalSeconds: 30,
-      latencyMs: null,
-      packetLossPct: effective === "down" ? 100 : 0,
-      history24: [],
-      lastPolledAt: row.updated_at,
+      latencyMs: h?.latency_ms != null ? Math.max(0.1, Math.round(h.latency_ms * 10) / 10) : null,
+      packetLossPct: row.samples.length ? Math.round((100 * lost) / row.samples.length) : 0,
+      history24: row.samples.map((s) => ({
+        ts: new Date(s.at).toISOString(),
+        latencyMs: s.ms,
+        lossPct: s.ms === null ? 100 : 0,
+        status: s.ms === null ? "down" : "up",
+      })),
+      lastPolledAt: h?.last_ping_at ?? "",
     },
     ssh: {
       cpuPct: null,
       memoryPct: null,
       uptime: "—",
-      reachable: false,
-      lastRoutinePollAt: row.updated_at,
-      lastInventoryPollAt: row.updated_at,
+      reachable: Boolean(h?.last_ssh_at && !h.ssh_error),
+      lastRoutinePollAt: h?.last_ssh_at ?? "",
+      lastInventoryPollAt: h?.last_ssh_at ?? "",
       lastTriggerType: "routine",
-      interfaces: [],
-      lldpNeighbors: [],
+      interfaces: (row.facts?.interfaces ?? []).map((i) => ({
+        name: i.name,
+        status: i.up ? "up" : "down",
+        speed: i.speed,
+        crcErrors: 0,
+        inputErrors: i.errors,
+        description: i.description,
+      })),
+      lldpNeighbors: (row.facts?.neighbors ?? []).map((n) => ({
+        localPort: n.localPort,
+        neighborName: n.name,
+        remotePort: n.remotePort,
+        managementIp: n.ip ?? undefined,
+      })),
       vlanSummary: [],
-      configSummary: "No snapshot collected yet.",
+      configSummary: h?.ssh_error ?? "",
       recentLogs: [],
       rawCliOutputs: [],
     },
   };
+}
+
+/** Problems worth an engineer's time: every device that is down or slow, not the ones behind it. */
+export function buildLiveIncidents(devices: SwitchDevice[], since: Map<string, string>): AiIncident[] {
+  return devices
+    .filter((d) => d.effectiveStatus === "down" || d.effectiveStatus === "degraded")
+    .map((d) => {
+      const down = d.effectiveStatus === "down";
+      const behind = devices.filter((x) => x.unreachableParentHostname === d.hostname);
+      const errors = d.ssh.interfaces.filter((i) => i.inputErrors > 0);
+      const parent = devices.find((x) => x.id === d.uplinkParentId);
+      return {
+        id: `live-${d.id}`,
+        title: down ? `${d.hostname} is down` : `${d.hostname} answers slowly`,
+        severity: down ? "critical" : "warning",
+        status: d.acknowledgement ? "acknowledged" : "active",
+        createdAt: since.get(d.id) ?? d.ping.lastPolledAt,
+        rootCauseDeviceId: d.id,
+        rootCauseHostname: d.hostname,
+        affectedDeviceIds: [d.id, ...behind.map((x) => x.id)],
+        affectedHostnames: [d.hostname, ...behind.map((x) => x.hostname)],
+        affectedBuildingCodes: [d.location.buildingCode],
+        suppressedChildIds: behind.map((x) => x.id),
+        suppressedChildHostnames: behind.map((x) => x.hostname),
+        deterministicSummary: down
+          ? `No answer to 3 pings in a row on ${d.ip}.${parent ? ` Its uplink ${parent.hostname} is ${parent.effectiveStatus}.` : ""}`
+          : `Response time ${d.ping.latencyMs} ms on ${d.ip}.`,
+        interfaceErrorsSummary: errors.length
+          ? errors.map((i) => `${i.name}: ${i.inputErrors} errors`).join(", ")
+          : "no port errors at the last SSH check",
+        acknowledgement: d.acknowledgement,
+        remediationPreview: {
+          command: down ? "Check power, then the uplink cable" : "Check the uplink for errors or overload",
+          undoCommand: "",
+          description: parent ? `Uplink: ${parent.hostname}` : "No uplink is recorded",
+          readOnlyLocked: true,
+        },
+      };
+    });
 }
 
 export function getEmptyAiGatewayConfig(): AiGatewayConfig {
@@ -146,41 +239,50 @@ export function getIdleSimulationState(): SimulationState {
   return { active: false, stage: "idle" };
 }
 
-export function buildEmptyLiveOverview(
+export function buildLiveOverview(
   devices: SwitchDevice[],
   pendingDiscoveryCount = 0,
-  aiGateway: AiGatewayConfig = getEmptyAiGatewayConfig(),
+  latency: LiveDevicesResponse["latency"] = [],
+  incidents: AiIncident[] = [],
+  events: StateChangeEvent[] = [],
+  pollSeconds = 30,
+  sshSeconds = 300,
 ): OverviewSummary {
-  const upCount = devices.filter((d) => d.effectiveStatus === "up").length;
-  const degradedCount = devices.filter((d) => d.effectiveStatus === "degraded").length;
-  const downCount = devices.filter((d) => d.effectiveStatus === "down").length;
-  const unreachableCount = devices.filter((d) => d.effectiveStatus === "unreachable").length;
-
+  const count = (status: EffectiveDeviceStatus) =>
+    devices.filter((d) => d.effectiveStatus === status).length;
+  const rtts = devices.map((d) => d.ping.latencyMs).filter((v): v is number => v !== null);
+  const round = (n: number) => Math.round(n * 10) / 10;
   return {
     totalDevices: devices.length,
-    upCount,
-    degradedCount,
-    downCount,
-    unreachableCount,
-    maintenanceCount: 0,
-    suppressedAlertsCount: 0,
-    acknowledgedCount: 0,
-    avgRttMs: 0,
-    activeAlertsCount: downCount + degradedCount,
+    upCount: count("up"),
+    degradedCount: count("degraded"),
+    downCount: count("down"),
+    unreachableCount: count("unreachable"),
+    maintenanceCount: count("maintenance"),
+    suppressedAlertsCount: count("unreachable") + count("maintenance"),
+    acknowledgedCount: devices.filter((d) => d.acknowledgement).length,
+    avgRttMs: rtts.length ? round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : 0,
+    activeAlertsCount: incidents.filter((i) => !i.acknowledgement).length,
     pendingDiscoveryCount,
-    lastPollIso: new Date().toISOString(),
-    pollIntervalSeconds: 30,
-    sshRoutineIntervalLabel: "10–15m",
-    sshInventoryIntervalLabel: "1–6h",
+    lastPollIso: devices.map((d) => d.ping.lastPolledAt).sort().pop() ?? "",
+    pollIntervalSeconds: pollSeconds,
+    sshRoutineIntervalLabel: `${Math.round(sshSeconds / 60)}m`,
+    sshInventoryIntervalLabel: `${Math.round(sshSeconds / 60)}m`,
     globalSnmpEnabled: false,
     snmpEnabledDeviceCount: 0,
-    aiGateway,
+    aiGateway: getEmptyAiGatewayConfig(),
     simulationActive: false,
-    buildings: [],
-    roleSummaries: [],
-    latencySeries24h: [],
-    recentStateChanges: [],
-    topIncident: null,
+    buildings: buildBuildingSummaries(devices),
+    roleSummaries: buildRoleSummaries(devices),
+    latencySeries24h: latency.map((p) => ({
+      ts: new Date(p.at).toISOString(),
+      label: new Date(p.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      avgRttMs: round(p.avg_ms ?? 0),
+      p95RttMs: round(p.p95_ms ?? 0),
+      lossPct: round(p.loss_pct),
+    })),
+    recentStateChanges: events,
+    topIncident: incidents[0] ?? null,
     collectors: [],
   };
 }
@@ -199,48 +301,92 @@ export async function fetchLiveOnboardingStatus(
   return (await res.json()) as OnboardingStatusResponse;
 }
 
-export async function fetchLiveManagedDevices(
+export async function fetchLiveDevices(
   fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
-): Promise<SwitchDevice[]> {
+): Promise<LiveDevicesResponse> {
   const res = await fetchFn("/api/managed/devices");
-  if (!res.ok) {
-    throw new Error(`Failed to load managed devices (HTTP ${res.status})`);
-  }
-  const data = (await res.json()) as { devices?: ManagedDeviceApiRow[] };
-  const rows = Array.isArray(data.devices) ? data.devices : [];
-  return rows.map(mapManagedRowToSwitchDevice);
+  if (!res.ok) throw new Error(`Failed to load managed devices (HTTP ${res.status})`);
+  return (await res.json()) as LiveDevicesResponse;
 }
 
-export async function fetchLiveAuditLogs(
+interface DeviceEventRow {
+  id: string;
+  at: string;
+  device_id: string;
+  severity: "info" | "warning" | "critical";
+  message: string;
+  hostname: string;
+  mgmt_ip: string;
+  building: string | null;
+  floor: string | null;
+}
+
+export async function fetchLiveLogs(
   fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
-): Promise<ManagedAuditLogItem[]> {
+): Promise<CampusLogEntry[]> {
   const res = await fetchFn("/api/managed/logs");
-  if (!res.ok) {
-    throw new Error(`Failed to load setup/audit logs (HTTP ${res.status})`);
-  }
-  const data = (await res.json()) as { events?: ManagedAuditLogItem[] };
-  return Array.isArray(data.events) ? data.events : [];
+  if (!res.ok) throw new Error(`Failed to load logs (HTTP ${res.status})`);
+  const data = (await res.json()) as { events: ManagedAuditLogItem[]; deviceEvents: DeviceEventRow[] };
+  const fromDevices = data.deviceEvents.map((e): CampusLogEntry => {
+    const code = buildingCodeOf(e.building);
+    return {
+      id: e.id,
+      timestamp: e.at,
+      deviceId: e.device_id,
+      hostname: e.hostname,
+      ip: e.mgmt_ip,
+      building: BUILDING_DIRECTORY[code] ?? e.building ?? "No building",
+      buildingCode: code,
+      floor: (e.floor ?? "") as CampusFloor,
+      source: "icmp_probe",
+      facility: "DEVICE",
+      severity: e.severity,
+      message: e.message,
+    };
+  });
+  return [...fromDevices, ...mapAuditLogsToCampusLogs(data.events)].sort((a, b) =>
+    b.timestamp.localeCompare(a.timestamp),
+  );
 }
 
-export function mapAuditLogsToCampusLogs(events: ManagedAuditLogItem[]): CampusLogEntry[] {
+/** Newest status messages for the Overview */
+export function toStateChanges(logs: CampusLogEntry[], devices: SwitchDevice[]): StateChangeEvent[] {
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  return logs
+    .filter((l) => l.facility === "DEVICE")
+    .slice(0, 8)
+    .map((l) => ({
+      id: l.id,
+      timestamp: l.timestamp,
+      deviceId: l.deviceId,
+      hostname: l.hostname,
+      buildingCode: l.buildingCode,
+      building: l.building,
+      floor: l.floor,
+      previousStatus: "up",
+      newStatus: l.severity === "critical" ? "down" : l.severity === "warning" ? "degraded" : "up",
+      stateType: "hard",
+      latencyMs: byId.get(l.deviceId)?.ping.latencyMs ?? null,
+      packetLossPct: 0,
+      message: l.message,
+    }));
+}
+
+function mapAuditLogsToCampusLogs(events: ManagedAuditLogItem[]): CampusLogEntry[] {
   return events.map((ev) => ({
     id: ev.id,
     timestamp: ev.timestamp,
     deviceId: "",
     hostname: ev.target || "nodeus-server",
-    ip: "127.0.0.1",
-    building: "Local System",
-    buildingCode: "nb",
-    floor: "G",
+    ip: "",
+    building: "Nodeus",
+    buildingCode: "nodeus" as BuildingCode,
+    floor: "" as CampusFloor,
     source: "discovery",
     facility: "AUDIT",
     severity: ev.outcome === "denied" || ev.outcome === "failure" ? "warning" : "info",
     message: `${ev.action}${ev.actorEmail ? ` by ${ev.actorEmail}` : ""} (${ev.outcome})`,
   }));
-}
-
-export function emptyLiveSearch(_query: string): SearchHit[] {
-  return [];
 }
 
 export function emptyLiveConfigSnapshots(): SwitchConfigSnapshot[] {
@@ -260,18 +406,5 @@ export function emptyLiveScaleMembers(_query: ScaleMembersQuery): ScaleMembersRe
     upCount: 0,
     degradedCount: 0,
     downCount: 0,
-  };
-}
-
-export function emptyLiveTrace(deviceId: string): UnreachableTraceResult {
-  return {
-    deviceId,
-    hostname: deviceId,
-    ip: "—",
-    effectiveStatus: "up",
-    tracedAt: new Date().toISOString(),
-    steps: [],
-    verdict:
-      "Live transport not attached — attach the read-only SSH/ICMP collector worker to run live reachability traces.",
   };
 }

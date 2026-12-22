@@ -1,0 +1,9 @@
+# Lab overlay: puts Nodeus on the simulated network (172.20.0.0/16) instead of a real one.
+services:
+  nodeus-gateway:
+    networks: [nodeus_backend, nodeus_ingress, clab]
+  discovery-worker:
+    networks: [nodeus_backend, clab]
+networks:
+  clab:
+    external: true

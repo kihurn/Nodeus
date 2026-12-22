@@ -389,6 +389,17 @@ describe("6. Hardened OpenAI-Compatible AI Gateway", () => {
   });
 });
 
+describe("6a. Stored hashes on brands without their own rule", () => {
+  it("removes SR Linux encrypted keys and hashed passwords", () => {
+    const key = "$aes1$ATQNg7yrEmAGmW8=$VPb4b1krjyvV8GfUybQTmpsq2VIY4YD28liqgmdd";
+    const res = stripVendorSecrets(
+      `set / system tls profile lab key ${key}\nset / system aaa authentication user a password $ar2$h0sKqLc1$Zm9vYmFyYmF6cXV4\nset / interface e1`,
+    );
+    assert.ok(!res.text.includes("VPb4b1") && !res.text.includes("Zm9vYmFy"));
+    assert.match(res.text, /set \/ interface e1$/);
+  });
+});
+
 describe("6b. AI connection test", () => {
   it("does not send saved secrets to an address other than the saved gateway", async () => {
     process.env.AI_BASE_URL = "http://10.0.0.5:8080/v1";

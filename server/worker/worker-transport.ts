@@ -6,149 +6,128 @@ import type {
   ZeroResultDiagnosticCode,
 } from "../discovery/scan-engine.js";
 import type { SwitchVendor } from "../ssh-guard.js";
+import type { DeviceFacts } from "./drivers.js";
+import type { SshLogin } from "./ssh.js";
 
-/**
- * Gateway-side ScanTransport proxy that forwards probes to the isolated
- * discovery-worker container over nodeus_backend using NODEUS_WORKER_TOKEN.
- */
-export class WorkerProxyScanTransport implements ScanTransport {
-  readonly kind = "unattached_live" as const;
-  readonly attached = false;
+interface SubnetResult {
+  hostsProbed: number;
+  aliveHosts: TransportHostProbe[];
+  failed?: boolean;
+  diagnostic?: Exclude<ZeroResultDiagnosticCode, "none">;
+  error?: string;
+}
 
-  private readonly baseUrl: string;
-  private readonly token: string;
-  private readonly timeoutMs: number;
+export interface WorkerClientOptions {
+  baseUrl: string;
+  token: string;
+  /** The saved read-only login, looked up for each request. */
+  getLogin: () => SshLogin | null;
+  /** Pinned SSH identity of a switch, if it has been seen before. */
+  getFingerprint: (ip: string) => string | null;
+}
 
-  constructor(options: { baseUrl: string; token: string; timeoutMs?: number }) {
-    const parsed = new URL(options.baseUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      throw new Error("[worker-proxy] NODEUS_WORKER_URL must use http:// or https://");
+/** The gateway's side of the collector: every ping and SSH session runs in the worker container. */
+export class WorkerClient implements ScanTransport {
+  readonly kind = "real_ssh" as const;
+  readonly attached = true;
+  private readonly options: WorkerClientOptions;
+
+  constructor(options: WorkerClientOptions) {
+    const { protocol } = new URL(options.baseUrl);
+    if (protocol !== "http:" && protocol !== "https:") {
+      throw new Error("NODEUS_WORKER_URL must use http:// or https://");
     }
-    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
-    this.token = options.token.trim();
-    this.timeoutMs = options.timeoutMs ?? 10_000;
+    this.options = options;
   }
 
-  private async postJson<T>(path: string, payload: Record<string, unknown>): Promise<{
-    status: number;
-    data: T;
-  }> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+  async post<T>(path: string, payload: Record<string, unknown>, timeoutMs = 30_000): Promise<T> {
+    let res: Response;
     try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
+      res = await fetch(`${this.options.baseUrl.replace(/\/+$/, "")}${path}`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: `Bearer ${this.token}`,
+          authorization: `Bearer ${this.options.token}`,
         },
         body: JSON.stringify(payload),
-        signal: controller.signal,
+        signal: AbortSignal.timeout(timeoutMs),
       });
-      const data = (await res.json()) as T;
-      return { status: res.status, data };
-    } finally {
-      clearTimeout(timer);
+    } catch {
+      throw new Error("The collector container does not answer.");
     }
+    const data = (await res.json().catch(() => ({}))) as T & { message?: string };
+    if (!res.ok) throw new Error(data.message ?? `Collector error (HTTP ${res.status}).`);
+    return data;
   }
 
-  async probeSubnet(cidr: string): Promise<{
-    hostsProbed: number;
-    aliveHosts: TransportHostProbe[];
-    failed?: boolean;
-    diagnostic?: Exclude<ZeroResultDiagnosticCode, "none">;
-    error?: string;
-  }> {
+  async ping(ips: string[]): Promise<Array<{ ip: string; ms: number | null }>> {
+    const data = await this.post<{ results: Array<{ ip: string; ms: number | null }> }>(
+      "/internal/ping",
+      { ips },
+    );
+    return data.results;
+  }
+
+  facts(hostIp: string, vendor?: string): Promise<{ facts: DeviceFacts; fingerprint: string }> {
+    return this.post("/internal/facts", {
+      hostIp,
+      vendor,
+      login: this.options.getLogin(),
+      fingerprint: this.options.getFingerprint(hostIp),
+    });
+  }
+
+  async probeSubnet(cidr: string): Promise<SubnetResult> {
     try {
-      const { data } = await this.postJson<{
-        results?: Array<{
-          cidr: string;
-          hostsProbed: number;
-          aliveHosts: TransportHostProbe[];
-          failed?: boolean;
-          diagnostic?: Exclude<ZeroResultDiagnosticCode, "none">;
-          error?: string;
-        }>;
-      }>("/internal/scan-batch", {
-        operation: "probe_subnet",
-        cidr,
-        confirmLargeScope: true,
-      });
-      const first = data.results?.[0];
-      if (!first) {
-        return {
-          hostsProbed: 0,
-          aliveHosts: [],
-          failed: true,
-          diagnostic: "transport_not_configured",
-          error: "Discovery worker returned no probe results.",
-        };
-      }
-      return {
-        hostsProbed: first.hostsProbed,
-        aliveHosts: first.aliveHosts,
-        failed: first.failed,
-        diagnostic: first.diagnostic,
-        error: first.error,
-      };
+      const data = await this.post<{ results: SubnetResult[] }>(
+        "/internal/scan-batch",
+        { operation: "probe_subnet", cidr, confirmLargeScope: true },
+        15 * 60_000,
+      );
+      return data.results[0];
     } catch (err) {
       return {
         hostsProbed: 0,
         aliveHosts: [],
         failed: true,
         diagnostic: "transport_not_configured",
-        error:
-          err instanceof Error
-            ? `Discovery worker unreachable: ${err.message}`
-            : "Discovery worker unreachable.",
+        error: err instanceof Error ? err.message : "Collector error.",
       };
     }
   }
 
   async crawlNeighbors(seedIps: string[], aliveIps: string[]): Promise<TransportNeighborRecord[]> {
-    try {
-      const { data } = await this.postJson<{ neighbors?: TransportNeighborRecord[] }>(
-        "/internal/scan-batch",
-        {
-          operation: "crawl_neighbors",
-          seedIps,
-          aliveIps,
-        },
-      );
-      return Array.isArray(data.neighbors) ? data.neighbors : [];
-    } catch {
-      return [];
-    }
+    const fingerprints = Object.fromEntries(
+      aliveIps.map((ip) => [ip, this.options.getFingerprint(ip)]).filter(([, fp]) => fp),
+    );
+    const data = await this.post<{ neighbors: TransportNeighborRecord[] }>(
+      "/internal/scan-batch",
+      {
+        operation: "crawl_neighbors",
+        seedIps,
+        aliveIps,
+        login: this.options.getLogin(),
+        fingerprints,
+      },
+      15 * 60_000,
+    );
+    return data.neighbors;
   }
 
   async verifySshReadOnly(input: {
     hostIp: string;
-    knownHostname?: string | null;
     vendorHint?: SwitchVendor;
   }): Promise<TransportSshVerifyResult> {
     try {
-      const { data } = await this.postJson<{ result?: TransportSshVerifyResult }>(
-        "/internal/preflight",
-        {
-          hostIp: input.hostIp,
-          knownHostname: input.knownHostname ?? null,
-          vendorHint: input.vendorHint ?? "cisco_iosxe",
-          actionId: "show_version",
-        },
-      );
-      if (data.result) return data.result;
-      return {
-        verified: false,
-        error: "Discovery worker returned an empty preflight response.",
-      };
+      const data = await this.post<{ result: TransportSshVerifyResult }>("/internal/preflight", {
+        hostIp: input.hostIp,
+        vendorHint: input.vendorHint,
+        login: this.options.getLogin(),
+        fingerprint: this.options.getFingerprint(input.hostIp),
+      });
+      return data.result;
     } catch (err) {
-      return {
-        verified: false,
-        error:
-          err instanceof Error
-            ? `Discovery worker unreachable: ${err.message}`
-            : "Discovery worker unreachable.",
-      };
+      return { verified: false, error: err instanceof Error ? err.message : "Collector error." };
     }
   }
 }

@@ -20,8 +20,10 @@ agentXSocket /var/agentx/master
 CONF
 # SSH login for config backups (Oxidized). Lab password from .env via SSH_PASSWORD.
 if [ "$1" != restart ] && [ -n "$SSH_PASSWORD" ]; then
-  id netops >/dev/null 2>&1 || useradd -m -s /bin/bash netops
-  echo "netops:$SSH_PASSWORD" | chpasswd
+  id netops >/dev/null 2>&1 || useradd -m -s /bin/bash -G adm netops   # adm: may read LLDP neighbours
+  # nodeus_ro: read-only login for the Nodeus collector
+  id nodeus_ro >/dev/null 2>&1 || useradd -m -s /bin/bash -G adm nodeus_ro
+  printf 'netops:%s\nnodeus_ro:%s\n' "$SSH_PASSWORD" "$SSH_PASSWORD" | chpasswd
   /usr/sbin/sshd
 fi
 snmpd -Lo -C -c /etc/snmp/snmpd.conf

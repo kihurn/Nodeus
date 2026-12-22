@@ -32,6 +32,7 @@ interface TopologyViewProps {
   simulationActive: boolean;
   focusedBuildingCode?: BuildingCode | null;
   onSelectDevice: (deviceId: string) => void;
+  isSample: boolean;
 }
 
 type TopologyMode = "core" | "all" | "fault" | "scale";
@@ -99,7 +100,7 @@ function worstEffective(statuses: EffectiveDeviceStatus[]): EffectiveDeviceStatu
   if (statuses.includes("down")) return "down";
   if (statuses.includes("degraded")) return "degraded";
   if (statuses.includes("unreachable")) return "unreachable";
-  return "up";
+  return statuses.length > 0 && statuses.every((x) => x === "unknown") ? "unknown" : "up";
 }
 
 export function TopologyView({
@@ -108,13 +109,17 @@ export function TopologyView({
   simulationActive,
   focusedBuildingCode,
   onSelectDevice,
+  isSample,
 }: TopologyViewProps) {
   const [mode, setMode] = useState<TopologyMode>("core");
   const [enabledLayers, setEnabledLayers] = useState<Set<LayerKey>>(
     () => new Set(["router", "firewall", "load_balancer", "switches", "wlc", "ap"]),
   );
   const [expandedBuildings, setExpandedBuildings] = useState<Set<BuildingCode>>(
-    () => new Set(["sb", "nub"]),
+    () =>
+      new Set(
+        devices.filter((d) => !["up", "maintenance"].includes(d.effectiveStatus)).map((d) => d.location.buildingCode),
+      ),
   );
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(
     () =>
@@ -209,9 +214,21 @@ export function TopologyView({
     const builtEdges: CanvasEdge[] = [];
     const byId = new Map(devices.map((d) => [d.id, d]));
 
+    const W = 1340;
+    const centerX = W / 2;
+    // Fixed order for the known buildings, then any others found on devices
+    const buildingName = new Map(devices.map((d) => [d.location.buildingCode, d.location.building]));
+    const known = Object.keys(BUILDING_DIRECTORY) as BuildingCode[];
+    const allCodes = [
+      ...known.filter((c) => buildingName.has(c)),
+      ...[...buildingName.keys()].filter((c) => !known.includes(c)).sort(),
+    ];
+    const spread = (idx: number, count: number) =>
+      centerX + (idx - (count - 1) / 2) * Math.min(480, 1100 / Math.max(1, count));
+
     const visibleBuildingCodes: BuildingCode[] =
       mode === "fault"
-        ? (["nb", "sb", "nub", "eb", "gc"] as BuildingCode[]).filter((code) =>
+        ? allCodes.filter((code) =>
             devices.some(
               (d) =>
                 d.location.buildingCode === code &&
@@ -220,10 +237,7 @@ export function TopologyView({
                   d.effectiveStatus === "unreachable"),
             ),
           )
-        : ["nb", "sb", "nub", "eb", "gc"];
-
-    const W = 1340;
-    const centerX = W / 2;
+        : allCodes;
 
     // Tier 0: WAN / ISP Cloud
     builtNodes.push({
@@ -233,14 +247,14 @@ export function TopologyView({
       width: 170,
       kind: "wan",
       title: "ISP / WAN Transit",
-      subtitle: "Dual-Homed BGP",
+      subtitle: "Internet side",
       status: "up",
     });
 
     // Tier 1: Routers
     const routers = devices.filter((d) => d.role === "router" && matchesLayer("router", enabledLayers));
     routers.forEach((r, idx) => {
-      const rx = routers.length === 1 ? centerX : centerX + (idx === 0 ? -240 : 240);
+      const rx = spread(idx, routers.length);
       builtNodes.push({
         id: r.id,
         x: rx,
@@ -263,7 +277,7 @@ export function TopologyView({
     // Tier 2: Firewalls + Load Balancers
     const firewalls = devices.filter((d) => d.role === "firewall" && matchesLayer("firewall", enabledLayers));
     firewalls.forEach((fw, idx) => {
-      const fx = firewalls.length === 1 ? centerX : centerX + (idx === 0 ? -240 : 240);
+      const fx = spread(idx, firewalls.length);
       builtNodes.push({
         id: fw.id,
         x: fx,
@@ -271,7 +285,7 @@ export function TopologyView({
         width: 196,
         kind: "firewall",
         title: fw.hostname,
-        subtitle: `${fw.vendor} · HA Pair`,
+        subtitle: `${fw.vendor} ${fw.model}`,
         status: fw.effectiveStatus,
         deviceId: fw.id,
       });
@@ -295,7 +309,7 @@ export function TopologyView({
         width: 184,
         kind: "load_balancer",
         title: lb.hostname,
-        subtitle: `${lb.model} · DMZ`,
+        subtitle: lb.model,
         status: lb.effectiveStatus,
         deviceId: lb.id,
       });
@@ -313,7 +327,7 @@ export function TopologyView({
     // Tier 3: Core Switches + WLC
     const cores = devices.filter((d) => d.role === "core" && matchesLayer("core", enabledLayers));
     cores.forEach((c, idx) => {
-      const cx = cores.length === 1 ? centerX : centerX + (idx === 0 ? -240 : 240);
+      const cx = spread(idx, cores.length);
       builtNodes.push({
         id: c.id,
         x: cx,
@@ -355,7 +369,7 @@ export function TopologyView({
         width: 196,
         kind: "wlc",
         title: wlc.hostname,
-        subtitle: `1,056 APs · ${(wlc.managedClients ?? 4820).toLocaleString()} clients`,
+        subtitle: wlc.model,
         status: wlc.effectiveStatus,
         deviceId: wlc.id,
       });
@@ -371,7 +385,7 @@ export function TopologyView({
     });
 
     // Tier 4: Building Columns (Collapsed Cluster OR Expanded Children)
-    const bldgCodes = visibleBuildingCodes.length > 0 ? visibleBuildingCodes : (["nb", "sb"] as BuildingCode[]);
+    const bldgCodes = visibleBuildingCodes;
     const spacing = Math.min(254, (W - 88) / Math.max(1, bldgCodes.length));
     const startX = centerX - ((bldgCodes.length - 1) * spacing) / 2;
     let maxY = 460;
@@ -389,7 +403,7 @@ export function TopologyView({
           matchesLayer(d.role, enabledLayers),
       );
 
-      const scaleStat = SCALE_BUILDING_STATS[code];
+      const scaleStat = SCALE_BUILDING_STATS[code] ?? { switches: 0, aps: 0, swDown: 0, swDeg: 0, apDeg: 0 };
       const bStatus: EffectiveDeviceStatus =
         mode === "scale"
           ? scaleStat.swDown > 0
@@ -404,9 +418,9 @@ export function TopologyView({
 
       const clusterId = `bldg-${code}`;
       const coreParent =
-        code === "sb" || code === "gc"
-          ? cores[1]?.id ?? cores[0]?.id ?? "wan-isp"
-          : cores[0]?.id ?? cores[1]?.id ?? "wan-isp";
+        cores.find((c) => bDevs.some((d) => d.uplinkParentId === c.id))?.id ??
+        cores[0]?.id ??
+        "wan-isp";
 
       const totalLabel =
         mode === "scale"
@@ -419,7 +433,7 @@ export function TopologyView({
         y: 448,
         width: 224,
         kind: "cluster",
-        title: BUILDING_DIRECTORY[code],
+        title: buildingName.get(code) ?? code,
         subtitle: totalLabel,
         status: bStatus,
         expandableBuilding: code,
@@ -523,7 +537,7 @@ export function TopologyView({
               title: d.hostname,
               subtitle:
                 d.role === "ap"
-                  ? `${d.managedClients ?? 24} clients · ${d.ping.latencyMs ?? "—"}ms`
+                  ? `Access point · ${d.ping.latencyMs ?? "—"}ms`
                   : `${ROLE_LABELS[d.role]} · ${d.ping.latencyMs !== null ? `${d.ping.latencyMs}ms` : "timeout"}`,
               status: d.effectiveStatus,
               deviceId: d.id,
@@ -608,7 +622,7 @@ export function TopologyView({
                 ["fault", "Fault Path"],
                 ["scale", "Simulate 1,200+"],
               ] as Array<[TopologyMode, string]>
-            ).map(([id, label]) => (
+            ).filter(([id]) => id !== "scale" || isSample).map(([id, label]) => (
               <button
                 key={id}
                 type="button"

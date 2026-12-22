@@ -45,7 +45,7 @@ export interface ConfidenceEvaluationResult {
   signals: ConfidenceSignal[];
 }
 
-const SUPPORTED_VENDORS = new Set(["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "cisco", "huawei", "aruba"]);
+const SUPPORTED_VENDORS = new Set(["cisco_iosxe", "huawei_vrp", "aruba_aoscx", "dell_os10", "nokia_srl", "linux", "cisco", "huawei", "aruba"]);
 
 /**
  * Deduplicate against existing managed_devices:

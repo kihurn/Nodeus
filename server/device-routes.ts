@@ -1,0 +1,143 @@
+import type { NextFunction, Request, Response, Router } from "express";
+import type { NodeusRole } from "../src/shared/auth-roles.js";
+import {
+  addDeviceEvent,
+  latencyHistory,
+  listDeviceEvents,
+  listLiveDevices,
+  setAcknowledgement,
+  setMaintenance,
+  type Collector,
+} from "./collector.js";
+import { diffLines, listBackups, listVersions, oxidizedConfigured, readVersion, requestBackup } from "./configs.js";
+import { netboxState, syncNetbox } from "./netbox.js";
+import { getServerDataMode, listManagedDevices } from "./discovery/db.js";
+import { listAuditEvents, recordAuditEvent } from "./security-audit.js";
+
+type User = { id: string; email: string; role: NodeusRole };
+type Handler = (req: never, res: Response, next: NextFunction) => unknown;
+
+export interface DeviceRouteDeps {
+  requireAuth: Handler;
+  requireRole: (allowed: NodeusRole[]) => Handler;
+  requireMfaForMutations: Handler;
+  getClientIp: (req: Request) => string;
+  collector?: Collector;
+}
+
+const userOf = (req: Request) => (req as Request & { nodeusUser: User }).nodeusUser;
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
+  const auth = deps.requireAuth as never;
+  const engineer = [auth, deps.requireRole(["operator", "admin"]), deps.requireMfaForMutations] as never[];
+  const { collector } = deps;
+
+  app.get("/api/managed/devices", auth, (_req: Request, res: Response) => {
+    res.json({
+      dataMode: getServerDataMode(),
+      devices: listLiveDevices(),
+      latency: latencyHistory(),
+      collector: collector
+        ? { pingSeconds: collector.pingSeconds, sshSeconds: collector.sshSeconds, error: collector.lastError }
+        : null,
+    });
+  });
+
+  app.get("/api/managed/logs", auth, (req: Request, res: Response) => {
+    const showIdentity = userOf(req).role !== "viewer";
+    res.json({
+      dataMode: getServerDataMode(),
+      deviceEvents: listDeviceEvents(),
+      events: listAuditEvents(50, 0).items.map((row) => ({
+        id: row.id,
+        timestamp: row.created_at,
+        action: row.action,
+        actorEmail: showIdentity ? row.actor_email : null,
+        target: showIdentity ? row.target : null,
+        outcome: row.outcome,
+      })),
+    });
+  });
+
+  // --- NetBox record ---
+  app.get("/api/netbox", auth, (_req: Request, res: Response) => {
+    res.json(netboxState);
+  });
+  app.post("/api/netbox/sync", ...engineer, async (_req: Request, res: Response) => {
+    if (!netboxState.configured) return void res.status(503).json({ error: "NetBox is not connected." });
+    await syncNetbox();
+    res.json(netboxState);
+  });
+
+  // --- Config history (configs can name users and addresses: engineers only) ---
+  const reader = [auth, deps.requireRole(["operator", "admin"])] as never[];
+  const knownName = (req: Request, res: Response): string | null => {
+    const name = String(req.params.name);
+    if (listManagedDevices().some((d) => d.hostname === name)) return name;
+    res.status(404).json({ error: "No such device." });
+    return null;
+  };
+  app.get("/api/configs", ...reader, async (_req: Request, res: Response) => {
+    if (!oxidizedConfigured) return void res.json({ configured: false, backups: [] });
+    const known = new Set(listManagedDevices().map((d) => d.hostname));
+    res.json({
+      configured: true,
+      backups: (await listBackups()).filter((b) => known.has(b.name)),
+    });
+  });
+  app.get("/api/configs/:name", ...reader, async (req: Request, res: Response) => {
+    const name = knownName(req, res);
+    if (name) res.json({ versions: await listVersions(name) });
+  });
+  app.get("/api/configs/:name/diff", ...reader, async (req: Request, res: Response) => {
+    const name = knownName(req, res);
+    if (!name) return;
+    const [from, to] = [String(req.query.from ?? ""), String(req.query.to ?? "")];
+    const after = await readVersion(name, to);
+    const before = from ? await readVersion(name, from) : after;
+    res.json({ before, after, diff: diffLines(before, after) });
+  });
+  app.post("/api/configs/:name/backup", ...engineer, async (req: Request, res: Response) => {
+    const name = knownName(req, res);
+    if (!name) return;
+    await requestBackup(name);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/managed/devices/:id/:action", ...engineer, async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const action = String(req.params.action);
+    const device = listManagedDevices().find((d) => d.id === id);
+    if (!device) return void res.status(404).json({ error: "No such device." });
+    const user = userOf(req);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    if (action === "acknowledge") {
+      const note = text(body.note, 300);
+      const off = body.clear === true;
+      setAcknowledgement(id, off ? null : text(body.owner, 80) || user.email, off ? null : note);
+      addDeviceEvent(id, "info", off ? "Acknowledgement removed" : `Acknowledged: ${note || "no note"}`);
+    } else if (action === "maintenance") {
+      const hours = Math.min(72, Math.max(0, Number(body.hours) || 0));
+      const reason = text(body.reason, 200) || "maintenance";
+      setMaintenance(id, hours ? new Date(Date.now() + hours * 3_600_000).toISOString() : null, hours ? reason : null);
+      addDeviceEvent(id, "info", hours ? `Maintenance for ${hours} h: ${reason}` : "Maintenance ended");
+    } else if (action === "check") {
+      if (!collector) return void res.status(503).json({ error: "No collector is attached." });
+      await collector.pingAll();
+      await collector.pollOne(device);
+    } else {
+      return void res.status(404).json({ error: "Unknown action." });
+    }
+    recordAuditEvent({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: `device_${action}`.slice(0, 40),
+      target: device.hostname,
+      ipAddress: deps.getClientIp(req),
+      outcome: "success",
+    });
+    res.json({ ok: true });
+  });
+}

@@ -2,141 +2,72 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { parseIpv4Cidr, validateDeclaredCidrs, validateSeedIp } from "../discovery/cidr-guard.js";
+import type { TransportNeighborRecord, TransportSshVerifyResult } from "../discovery/scan-engine.js";
 import { asVendor, buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.js";
-import type {
-  TransportHostProbe,
-  TransportNeighborRecord,
-  TransportSshVerifyResult,
-  ZeroResultDiagnosticCode,
-} from "../discovery/scan-engine.js";
+import { LiveTransport } from "./live-transport.js";
+import type { SshLogin } from "./ssh.js";
 
 /**
- * Pure worker-side transport contract.
- * Intentionally does NOT import server/db.ts or server/crypto-vault.ts
- * so discovery-worker never mounts SQLite or NODEUS_MASTER_KEY.
+ * The only container that talks to switches. It has no database and no master key:
+ * the gateway sends the login with each request, and nothing is kept here.
  */
-export interface WorkerScanTransport {
-  readonly kind: "unattached_live" | "simulated" | "real_ssh";
-  readonly attached: boolean;
-  probeSubnet(
-    cidr: string,
-    signal?: AbortSignal,
-  ): Promise<{
-    hostsProbed: number;
-    aliveHosts: TransportHostProbe[];
-    failed?: boolean;
-    diagnostic?: Exclude<ZeroResultDiagnosticCode, "none">;
-    error?: string;
-  }>;
-  crawlNeighbors(
-    seedIps: string[],
-    aliveIps: string[],
-    signal?: AbortSignal,
-  ): Promise<TransportNeighborRecord[]>;
-  verifySshReadOnly(
-    input: {
-      hostIp: string;
-      knownHostname?: string | null;
-      vendorHint?: SwitchVendor;
-      actionId?: string;
-      actionParams?: Record<string, unknown>;
-    },
-    signal?: AbortSignal,
-  ): Promise<TransportSshVerifyResult>;
-}
-
-export class UnattachedWorkerTransport implements WorkerScanTransport {
-  readonly kind = "unattached_live" as const;
-  readonly attached = false;
-
-  async probeSubnet(_cidr: string) {
-    return {
-      hostsProbed: 0,
-      aliveHosts: [],
-      failed: true,
-      diagnostic: "transport_not_configured" as const,
-      error:
-        "Live transport not attached — attach a read-only SSH/ICMP collector worker to scan real subnets.",
-    };
-  }
-
-  async crawlNeighbors() {
-    return [];
-  }
-
-  async verifySshReadOnly() {
-    return {
-      verified: false,
-      error:
-        "Live transport not attached — real SSH socket verification requires the attached collector worker.",
-    };
-  }
-}
-
 export interface CreateProbeServerOptions {
   token: string;
-  transport?: WorkerScanTransport;
+  /** null = answer honestly that no collector is attached (used in tests). */
+  transport?: LiveTransport | null;
   maxBodyBytes?: string;
 }
 
-function timingSafeBearerMatch(authHeader: string | undefined, expectedToken: string): boolean {
-  if (!expectedToken || !authHeader || !authHeader.startsWith("Bearer ")) {
-    return false;
-  }
-  const provided = authHeader.slice("Bearer ".length).trim();
-  if (!provided) return false;
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expectedToken, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+const NOT_ATTACHED = "Live collector not attached.";
+
+function bearerMatches(header: string | undefined, expected: string): boolean {
+  const given = Buffer.from(header?.startsWith("Bearer ") ? header.slice(7).trim() : "", "utf8");
+  const want = Buffer.from(expected, "utf8");
+  return given.length === want.length && crypto.timingSafeEqual(given, want);
 }
 
-function attachAbortOnClose(req: Request, res: Response): AbortController {
-  const controller = new AbortController();
-  const onClose = () => {
-    if (!res.writableEnded) {
-      controller.abort();
-    }
-  };
-  req.on("close", onClose);
-  res.on("finish", () => req.off("close", onClose));
-  return controller;
+function badRequest(res: Response, error: string, message: string, extra: object = {}) {
+  res.status(400).json({ error, message, ...extra });
+}
+
+function privateIps(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return [];
+  const ips = raw.filter((v): v is string => typeof v === "string");
+  return ips.every((ip) => validateSeedIp(ip).ok) ? ips : null;
+}
+
+function asLogin(raw: unknown): SshLogin | null {
+  const l = raw as Partial<SshLogin> | undefined;
+  return l && typeof l.username === "string" && l.username && (l.password || l.privateKey)
+    ? { username: l.username, password: l.password ?? null, privateKey: l.privateKey ?? null }
+    : null;
 }
 
 export function createProbeServer(options: CreateProbeServerOptions) {
-  const transport: WorkerScanTransport = options.transport ?? new UnattachedWorkerTransport();
   const expectedToken = (options.token || "").trim();
-
-  if (!expectedToken || expectedToken.length < 16) {
+  if (expectedToken.length < 16) {
     throw new Error(
       "[worker] NODEUS_WORKER_TOKEN must be configured (minimum 16 characters) before starting discovery-worker.",
     );
   }
+  const transport = options.transport ?? null;
+  const about = { attached: Boolean(transport), transportKind: transport?.kind ?? "unattached_live" };
 
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: options.maxBodyBytes ?? "64kb" }));
+  app.use(express.json({ limit: options.maxBodyBytes ?? "256kb" }));
 
-  // Minimal security headers for internal RPC traffic
-  app.use((_req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "no-store");
-    next();
-  });
-
-  // Unauthenticated liveness probe for Docker healthcheck (zero secrets or config leaked)
   app.get("/internal/health", (_req, res) => {
     res.json({
       status: "ok",
       role: "discovery-worker",
-      transportKind: transport.kind,
-      transportAttached: transport.attached,
+      transportKind: about.transportKind,
+      transportAttached: about.attached,
     });
   });
 
-  // Strict Bearer token verification for every RPC endpoint
-  const requireWorkerAuth = (req: Request, res: Response, next: NextFunction) => {
-    if (!timingSafeBearerMatch(req.headers.authorization, expectedToken)) {
+  app.use("/internal", (req, res, next) => {
+    if (!bearerMatches(req.headers.authorization, expectedToken)) {
       res.status(401).json({
         error: "unauthorized_worker_request",
         message: "Valid NODEUS_WORKER_TOKEN Bearer header is required.",
@@ -144,247 +75,130 @@ export function createProbeServer(options: CreateProbeServerOptions) {
       return;
     }
     next();
-  };
-
-  // Validate read-only SSH action + private RFC1918 seed IP, then run preflight
-  app.post("/internal/preflight", requireWorkerAuth, async (req, res) => {
-    const controller = attachAbortOnClose(req, res);
-    const body = (req.body ?? {}) as {
-      hostIp?: unknown;
-      knownHostname?: unknown;
-      vendorHint?: unknown;
-      actionId?: unknown;
-      actionParams?: unknown;
-    };
-
-    const seedCheck = validateSeedIp(typeof body.hostIp === "string" ? body.hostIp : "");
-    if (!seedCheck.ok) {
-      res.status(400).json({ error: "invalid_host_ip", message: seedCheck.error });
-      return;
-    }
-
-    const vendorHint = asVendor(body.vendorHint);
-    const actionId = typeof body.actionId === "string" ? body.actionId.trim() : "show_version";
-    const actionParams =
-      body.actionParams && typeof body.actionParams === "object" && !Array.isArray(body.actionParams)
-        ? (body.actionParams as Record<string, unknown>)
-        : {};
-
-    const cmdCheck = buildReadOnlyCommand(vendorHint, actionId, actionParams);
-    if (!cmdCheck.ok) {
-      res.status(400).json({
-        error: "disallowed_action",
-        message: cmdCheck.error,
-      });
-      return;
-    }
-
-    try {
-      const result = await transport.verifySshReadOnly(
-        {
-          hostIp: seedCheck.ip,
-          knownHostname: typeof body.knownHostname === "string" ? body.knownHostname.slice(0, 128) : null,
-          vendorHint,
-          actionId: cmdCheck.action,
-          actionParams,
-        },
-        controller.signal,
-      );
-
-      if (controller.signal.aborted) return;
-
-      res.status(transport.attached ? 200 : 503).json({
-        attached: transport.attached,
-        transportKind: transport.kind,
-        diagnostic: transport.attached ? "none" : "transport_not_configured",
-        commandChecked: cmdCheck.command,
-        result,
-      });
-    } catch (err) {
-      if (controller.signal.aborted) {
-        res.status(499).json({ error: "aborted" });
-        return;
-      }
-      res.status(502).json({
-        error: "worker_probe_failed",
-        message: err instanceof Error ? err.message : "Probe execution failed.",
-      });
-    }
   });
 
-  // Scan batch endpoint: supports subnet reachability sweep, neighbor crawl, or ssh verify batch
-  app.post("/internal/scan-batch", requireWorkerAuth, async (req, res) => {
-    const controller = attachAbortOnClose(req, res);
-    const body = (req.body ?? {}) as {
-      operation?: unknown;
-      cidr?: unknown;
-      cidrs?: unknown;
-      confirmLargeScope?: unknown;
-      seedIps?: unknown;
-      aliveIps?: unknown;
-      hostIp?: unknown;
-      knownHostname?: unknown;
-      vendorHint?: unknown;
-      actionId?: unknown;
-      actionParams?: unknown;
-    };
+  app.post("/internal/ping", async (req, res) => {
+    const ips = privateIps(req.body?.ips);
+    if (!ips) return badRequest(res, "invalid_host_ip", "Only private IPv4 addresses are allowed.");
+    if (!transport) return void res.status(503).json({ ...about, message: NOT_ATTACHED });
+    res.json({ ...about, results: await transport.ping(ips) });
+  });
 
+  // Reads version, ports and neighbors from one switch
+  app.post("/internal/facts", async (req, res) => {
+    const ip = validateSeedIp(String(req.body?.hostIp ?? ""));
+    if (!ip.ok) return badRequest(res, "invalid_host_ip", ip.error);
+    const login = asLogin(req.body?.login);
+    if (!login) return badRequest(res, "no_login", "No SSH login is saved.");
+    if (!transport) return void res.status(503).json({ ...about, message: NOT_ATTACHED });
+    const vendor = req.body?.vendor ? (String(req.body.vendor) as SwitchVendor) : undefined;
+    res.json({
+      ...about,
+      ...(await transport.facts(ip.ip, login, req.body?.fingerprint ?? null, vendor)),
+    });
+  });
+
+  app.post("/internal/preflight", async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const ip = validateSeedIp(typeof body.hostIp === "string" ? body.hostIp : "");
+    if (!ip.ok) return badRequest(res, "invalid_host_ip", ip.error);
+    const action = typeof body.actionId === "string" ? body.actionId.trim() : "show_version";
+    const cmd = buildReadOnlyCommand(asVendor(body.vendorHint), action);
+    if (!cmd.ok) return badRequest(res, "disallowed_action", cmd.error);
+
+    const login = asLogin(body.login);
+    let result: TransportSshVerifyResult;
+    if (!transport) result = { verified: false, error: NOT_ATTACHED };
+    else if (!login) result = { verified: false, error: "No SSH login is saved. Enter one in step 2." };
+    else {
+      result = await transport.verifySshReadOnly(
+        { hostIp: ip.ip },
+        login,
+        typeof body.fingerprint === "string" ? body.fingerprint : null,
+      );
+    }
+    res.status(transport ? 200 : 503).json({ ...about, commandChecked: cmd.command, result });
+  });
+
+  app.post("/internal/scan-batch", async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const op = typeof body.operation === "string" ? body.operation : "probe_subnet";
 
-    try {
-      if (op === "probe_subnet") {
-        const rawCidrs = Array.isArray(body.cidrs)
-          ? body.cidrs.filter((v): v is string => typeof v === "string")
-          : typeof body.cidr === "string"
-            ? [body.cidr]
-            : [];
-
-        if (rawCidrs.length === 0) {
-          res.status(400).json({ error: "missing_cidr", message: "Provide at least one RFC1918 CIDR." });
-          return;
-        }
-
-        // Defensive RFC1918 validation inside the isolated worker
-        const cidrCheck = validateDeclaredCidrs(rawCidrs, {
-          confirmLargeScope: body.confirmLargeScope === true,
-          maxCidrs: 32,
+    if (op === "probe_subnet") {
+      const raw = Array.isArray(body.cidrs) ? body.cidrs : [body.cidr];
+      const check = validateDeclaredCidrs(
+        raw.filter((v): v is string => typeof v === "string"),
+        { confirmLargeScope: body.confirmLargeScope === true, maxCidrs: 32 },
+      );
+      if (!check.ok || check.cidrs.length === 0) {
+        return badRequest(res, "invalid_cidr", check.errors[0] ?? "Provide at least one private subnet.", {
+          errors: check.errors,
         });
-        if (!cidrCheck.ok) {
-          res.status(400).json({
-            error: "invalid_cidr",
-            message: cidrCheck.errors[0] ?? "CIDR validation failed.",
-            errors: cidrCheck.errors,
-          });
-          return;
-        }
-
-        const results = [];
-        for (const cidr of cidrCheck.cidrs) {
-          if (controller.signal.aborted) {
-            res.status(499).json({ error: "aborted" });
-            return;
-          }
-          const parsed = parseIpv4Cidr(cidr);
-          if (!parsed.ok) {
-            res.status(400).json({ error: "invalid_cidr", message: parsed.error });
-            return;
-          }
-          const probeRes = await transport.probeSubnet(parsed.cidr, controller.signal);
-          results.push({ cidr: parsed.cidr, ...probeRes });
-        }
-
-        res.status(transport.attached ? 200 : 503).json({
-          attached: transport.attached,
-          transportKind: transport.kind,
-          results,
+      }
+      const results = [];
+      for (const cidr of check.cidrs) {
+        const parsed = parseIpv4Cidr(cidr);
+        if (!parsed.ok) return badRequest(res, "invalid_cidr", parsed.error);
+        results.push({
+          cidr: parsed.cidr,
+          ...(transport
+            ? await transport.probeSubnet(parsed.cidr)
+            : {
+                hostsProbed: 0,
+                aliveHosts: [],
+                failed: true,
+                diagnostic: "transport_not_configured",
+                error: NOT_ATTACHED,
+              }),
         });
-        return;
       }
-
-      if (op === "crawl_neighbors") {
-        const seedIps = Array.isArray(body.seedIps)
-          ? body.seedIps.filter((v): v is string => typeof v === "string")
-          : [];
-        const aliveIps = Array.isArray(body.aliveIps)
-          ? body.aliveIps.filter((v): v is string => typeof v === "string")
-          : [];
-
-        for (const ip of [...seedIps, ...aliveIps]) {
-          const check = validateSeedIp(ip);
-          if (!check.ok) {
-            res.status(400).json({ error: "invalid_host_ip", message: check.error });
-            return;
-          }
-        }
-
-        const neighbors = await transport.crawlNeighbors(seedIps, aliveIps, controller.signal);
-        res.status(transport.attached ? 200 : 503).json({
-          attached: transport.attached,
-          transportKind: transport.kind,
-          neighbors,
-        });
-        return;
-      }
-
-      if (op === "verify_ssh") {
-        const seedCheck = validateSeedIp(typeof body.hostIp === "string" ? body.hostIp : "");
-        if (!seedCheck.ok) {
-          res.status(400).json({ error: "invalid_host_ip", message: seedCheck.error });
-          return;
-        }
-        const vendorHint = asVendor(body.vendorHint);
-        const actionId = typeof body.actionId === "string" ? body.actionId.trim() : "show_version";
-        const actionParams =
-          body.actionParams && typeof body.actionParams === "object" && !Array.isArray(body.actionParams)
-            ? (body.actionParams as Record<string, unknown>)
-            : {};
-
-        const cmdCheck = buildReadOnlyCommand(vendorHint, actionId, actionParams);
-        if (!cmdCheck.ok) {
-          res.status(400).json({ error: "disallowed_action", message: cmdCheck.error });
-          return;
-        }
-
-        const result = await transport.verifySshReadOnly(
-          {
-            hostIp: seedCheck.ip,
-            knownHostname: typeof body.knownHostname === "string" ? body.knownHostname.slice(0, 128) : null,
-            vendorHint,
-            actionId: cmdCheck.action,
-            actionParams,
-          },
-          controller.signal,
-        );
-
-        res.status(transport.attached ? 200 : 503).json({
-          attached: transport.attached,
-          transportKind: transport.kind,
-          commandChecked: cmdCheck.command,
-          result,
-        });
-        return;
-      }
-
-      res.status(400).json({
-        error: "unknown_operation",
-        message: `Unsupported scan-batch operation "${op}".`,
-      });
-    } catch (err) {
-      if (controller.signal.aborted) {
-        res.status(499).json({ error: "aborted" });
-        return;
-      }
-      res.status(502).json({
-        error: "worker_batch_failed",
-        message: err instanceof Error ? err.message : "Scan batch execution failed.",
-      });
+      res.status(transport ? 200 : 503).json({ ...about, results });
+      return;
     }
+
+    if (op === "crawl_neighbors") {
+      const seeds = privateIps(body.seedIps);
+      const alive = privateIps(body.aliveIps);
+      if (!seeds || !alive) {
+        return badRequest(res, "invalid_host_ip", "Only private IPv4 addresses are allowed.");
+      }
+      const login = asLogin(body.login);
+      const neighbors: TransportNeighborRecord[] =
+        transport && login
+          ? await transport.crawlNeighbors(
+              seeds,
+              alive,
+              login,
+              (body.fingerprints ?? {}) as Record<string, string>,
+            )
+          : [];
+      res.status(transport ? 200 : 503).json({ ...about, neighbors });
+      return;
+    }
+    badRequest(res, "unknown_operation", `Unsupported scan-batch operation "${op}".`);
   });
 
-  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-    if (err && typeof err === "object" && "type" in err && err.type === "entity.parse.failed") {
-      res.status(400).json({ error: "bad_json" });
-      return;
-    }
-    if (err && typeof err === "object" && "type" in err && err.type === "entity.too.large") {
-      res.status(413).json({ error: "payload_too_large" });
-      return;
-    }
-    next(err);
+  // Express 5 sends rejected handlers here
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const type = (err as { type?: string } | null)?.type;
+    if (type === "entity.parse.failed") return badRequest(res, "bad_json", "Bad JSON.");
+    if (type === "entity.too.large") return void res.status(413).json({ error: "payload_too_large" });
+    res.status(502).json({
+      error: "worker_probe_failed",
+      message: err instanceof Error ? err.message : "Probe failed.",
+    });
   });
 
   return app;
 }
 
-const isMainModule =
-  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
-
-if (isMainModule) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.WORKER_PORT) || 3010;
-  const host = (process.env.WORKER_HOST || "0.0.0.0").trim();
-  const token = (process.env.NODEUS_WORKER_TOKEN || "").trim();
-  const app = createProbeServer({ token });
-  app.listen(port, host, () => {
-    console.log(`[worker] discovery-worker listening on http://${host}:${port} (internal only)`);
+  const host = (process.env.WORKER_HOST || "127.0.0.1").trim();
+  createProbeServer({
+    token: process.env.NODEUS_WORKER_TOKEN || "",
+    transport: new LiveTransport(),
+  }).listen(port, host, () => {
+    console.log(`[worker] listening on http://${host}:${port} (internal only)`);
   });
 }

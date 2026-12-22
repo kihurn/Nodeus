@@ -56,3 +56,6 @@ export function noStoreApiHeaders(_req: Request, res: Response, next: NextFuncti
   res.setHeader("Pragma", "no-cache");
   next();
 }
+
+/** A connected service failed in a way that is useful, and safe, to show to the engineer. */
+export class UpstreamError extends Error {}

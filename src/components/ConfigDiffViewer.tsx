@@ -160,7 +160,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
 
           {sideBySideRows.some((r) => r.prevKind === "removed" || r.currKind === "added") ? (
             <div className="overflow-x-auto">
-              <div className="min-w-[680px] divide-y divide-[#d7d7db]/60 font-mono text-[11px] leading-relaxed">
+              <div className="divide-y divide-[#d7d7db]/60 font-mono text-[11px] leading-relaxed">
                 {sideBySideRows.map((row, idx) => (
                 <div key={idx} className="grid grid-cols-2">
                   <div
@@ -178,7 +178,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                     <span className="w-5 shrink-0 select-none px-1 py-1 text-center font-semibold">
                       {row.prevKind === "removed" ? "−" : ""}
                     </span>
-                    <span className="py-1 pr-3 whitespace-pre">{row.prevText || " "}</span>
+                    <span className="min-w-0 py-1 pr-3 whitespace-pre-wrap break-all">{row.prevText || " "}</span>
                   </div>
 
                   <div
@@ -196,7 +196,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                     <span className="w-5 shrink-0 select-none px-1 py-1 text-center font-semibold">
                       {row.currKind === "added" ? "+" : ""}
                     </span>
-                    <span className="py-1 pr-3 whitespace-pre">{row.currText || " "}</span>
+                    <span className="min-w-0 py-1 pr-3 whitespace-pre-wrap break-all">{row.currText || " "}</span>
                   </div>
                 </div>
                 ))}

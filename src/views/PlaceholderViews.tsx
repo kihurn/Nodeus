@@ -238,8 +238,6 @@ export function PlaceholderView({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e6a62]">
-                      <span className="font-mono tabular-nums">{inc.id}</span>
-                      <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">{formatClock(inc.createdAt)}</span>
                       <span aria-hidden="true">·</span>
                       <button

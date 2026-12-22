@@ -1,9 +1,8 @@
-.git
-.gitignore
-.gitattributes
-.env
-.env.*
-!.env.example
+.*
+screenshots/
+images/
+mockups/
+engines/
 data/
 node_modules/
 dist/

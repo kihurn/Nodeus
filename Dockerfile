@@ -60,6 +60,12 @@ ENV NODE_ENV=production
 ENV WORKER_PORT=3010
 ENV WORKER_HOST=0.0.0.0
 
+# The copy drops ping's file capability, which would stop it from starting with no-new-privileges.
+# Unprivileged ping works through the ping_group_range sysctl in docker-compose.yml.
+RUN apt-get update && apt-get install -y --no-install-recommends iputils-ping \
+    && cp /usr/bin/ping /usr/local/bin/ping \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid 10001 nodeus \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin nodeus
 

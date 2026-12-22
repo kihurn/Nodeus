@@ -307,6 +307,12 @@ export function stripVendorSecrets(rawText: string): VendorSecretResult {
       },
     );
 
+    // Stored hashes and encrypted keys on any brand: $aes1$salt$data, $ar2$..., $6$..., $y$...
+    out = out.replace(/\$[A-Za-z0-9]{1,10}\$[^\s"']{16,}/g, () => {
+      track("stored_hash");
+      return REDACTED_SECRET;
+    });
+
     // --- Generic Tokens, Bearer, Prefixed API Keys & JWTs ---
     out = out.replace(/(Authorization:\s*Bearer\s+)([A-Za-z0-9._~+/=-]+)/gi, (full, prefix: string, tok: string) => {
       if (isPlaceholder(tok)) return full;

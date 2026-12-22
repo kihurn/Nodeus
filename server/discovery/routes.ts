@@ -1,7 +1,8 @@
+import crypto from "node:crypto";
 import type { NextFunction, Request, RequestHandler, Response, Router } from "express";
 import { db } from "../db.js";
 import { isVaultPersistent } from "../crypto-vault.js";
-import { listAuditEvents, recordAuditEvent } from "../security-audit.js";
+import { recordAuditEvent } from "../security-audit.js";
 import { asVendor } from "../ssh-guard.js";
 import type { NodeusRole } from "../../src/shared/auth-roles.js";
 import {
@@ -67,6 +68,8 @@ export interface RegisterDiscoveryRoutesDeps<
   requireMfaForMutations: (req: TReq, res: Response, next: NextFunction) => unknown;
   getClientIp: (req: Request) => string;
   liveTransport?: ScanTransport;
+  /** Called after devices were added, so they are checked right away. */
+  onDevicesChanged?: () => void;
 }
 
 function paramStr(raw: string | string[] | undefined): string {
@@ -129,6 +132,40 @@ export function registerDiscoveryRoutes<
 
   // Enforce server-side read-only guard on all mutating /api requests carrying sandbox context
   app.use("/api", sandboxGuard);
+
+  // A process that stopped mid-scan leaves its job "running" forever
+  db.prepare(
+    `UPDATE discovery_scan_jobs SET status = 'failed', error_summary = 'Nodeus restarted during this scan.' WHERE status = 'running'`,
+  ).run();
+
+  /** Starts the scan and answers at once; the UI follows it through GET /scans/:id. */
+  const startScan = (
+    res: Response,
+    scan: { existingJobId?: string; cidrs: string[]; seedIps: string[] },
+    user: DiscoveryAuthedUser,
+    ipAddress: string,
+  ) => {
+    const jobId = scan.existingJobId ?? crypto.randomUUID();
+    void executeDiscoveryScan({
+      ...scan,
+      newJobId: jobId,
+      transport: liveTransport,
+      actor: { userId: user.id, email: user.email, ipAddress },
+    }).catch((err: unknown) => {
+      console.error("[scan]", err);
+      db.prepare(
+        `UPDATE discovery_scan_jobs SET status = 'failed', finished_at = ?, error_summary = ? WHERE id = ?`,
+      ).run(new Date().toISOString(), err instanceof Error ? err.message : "Scan failed.", jobId);
+    });
+    res.status(202).json(describeJob(getScanJob(jobId)!));
+  };
+
+  const describeJob = (job: NonNullable<ReturnType<typeof getScanJob>>) => ({
+    job,
+    progress: JSON.parse(job.progress_json || "{}"),
+    failedSubnets: JSON.parse(job.failed_subnets_json || "[]"),
+    diagnostics: JSON.parse(job.diagnostics_json || "{}"),
+  });
 
   // 1. Onboarding status
   app.get("/api/onboarding/status", requireAuth, (_req, res) => {
@@ -433,12 +470,7 @@ export function registerDiscoveryRoutes<
         res.status(404).json({ error: "Scan job not found." });
         return;
       }
-      res.json({
-        job,
-        progress: JSON.parse(job.progress_json || "{}"),
-        failedSubnets: JSON.parse(job.failed_subnets_json || "[]"),
-        diagnostics: JSON.parse(job.diagnostics_json || "{}"),
-      });
+      res.json(describeJob(job));
     },
   );
 
@@ -487,24 +519,7 @@ export function registerDiscoveryRoutes<
         return;
       }
 
-      const outcome = await executeDiscoveryScan({
-        cidrs: cidrCheck.cidrs,
-        seedIps: rawSeeds,
-        transport: liveTransport,
-        actor: {
-          userId: user.id,
-          email: user.email,
-          ipAddress: getClientIp(req),
-        },
-      });
-
-      res.status(liveTransport.attached ? 200 : 503).json({
-        job: outcome.job,
-        progress: outcome.progress,
-        diagnostics: outcome.diagnostics,
-        candidatesCount: outcome.candidates.length,
-        transportAttached: liveTransport.attached,
-      });
+      startScan(res, { cidrs: cidrCheck.cidrs, seedIps: rawSeeds }, user, getClientIp(req));
     },
   );
 
@@ -552,23 +567,7 @@ export function registerDiscoveryRoutes<
       }
       const cidrs = JSON.parse(job.cidrs_json || "[]") as string[];
       const seedIps = JSON.parse(job.seed_ips_json || "[]") as string[];
-      const outcome = await executeDiscoveryScan({
-        existingJobId: job.id,
-        cidrs,
-        seedIps,
-        transport: liveTransport,
-        actor: {
-          userId: user.id,
-          email: user.email,
-          ipAddress: getClientIp(req),
-        },
-      });
-      res.status(liveTransport.attached ? 200 : 503).json({
-        job: outcome.job,
-        progress: outcome.progress,
-        diagnostics: outcome.diagnostics,
-        transportAttached: liveTransport.attached,
-      });
+      startScan(res, { existingJobId: job.id, cidrs, seedIps }, user, getClientIp(req));
     },
   );
 
@@ -590,22 +589,7 @@ export function registerDiscoveryRoutes<
         return;
       }
       const seedIps = JSON.parse(job.seed_ips_json || "[]") as string[];
-      const outcome = await executeDiscoveryScan({
-        cidrs: failedSubnets,
-        seedIps,
-        transport: liveTransport,
-        actor: {
-          userId: user.id,
-          email: user.email,
-          ipAddress: getClientIp(req),
-        },
-      });
-      res.status(liveTransport.attached ? 200 : 503).json({
-        job: outcome.job,
-        progress: outcome.progress,
-        diagnostics: outcome.diagnostics,
-        transportAttached: liveTransport.attached,
-      });
+      startScan(res, { cidrs: failedSubnets, seedIps }, user, getClientIp(req));
     },
   );
 
@@ -713,6 +697,7 @@ export function registerDiscoveryRoutes<
               ipAddress: getClientIp(req),
             },
           });
+          deps.onDevicesChanged?.();
           res.json({ ok: true, ...result });
         } catch (err) {
           res.status(400).json({
@@ -871,35 +856,11 @@ export function registerDiscoveryRoutes<
   );
 
   // 10. Managed Live Inventory & Topology (honest empty arrays when none approved)
-  app.get("/api/managed/devices", requireAuth, (_req, res) => {
-    res.json({
-      dataMode: getServerDataMode(),
-      devices: listManagedDevices(),
-    });
-  });
-
   app.get("/api/managed/topology", requireAuth, (_req, res) => {
     res.json({
       dataMode: getServerDataMode(),
       devices: listManagedDevices(),
       links: listManagedLinks(),
-    });
-  });
-
-  // Real local setup/audit events so live blank Logs view stays useful
-  app.get("/api/managed/logs", requireAuth, (req: DiscoveryAuthedRequest, res) => {
-    const showIdentity = req.nodeusUser!.role !== "viewer";
-    const audit = listAuditEvents(50, 0);
-    res.json({
-      dataMode: getServerDataMode(),
-      events: audit.items.map((row) => ({
-        id: row.id,
-        timestamp: row.created_at,
-        action: row.action,
-        actorEmail: showIdentity ? row.actor_email : null,
-        target: showIdentity ? row.target : null,
-        outcome: row.outcome,
-      })),
     });
   });
 }
