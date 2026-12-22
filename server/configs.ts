@@ -55,6 +55,12 @@ export async function requestBackup(name: string): Promise<void> {
   });
 }
 
+/** Oxidized reads its device list from NetBox only when told to. */
+export async function reloadBackupList(): Promise<void> {
+  if (!oxidizedConfigured) return;
+  await fetch(`${URL_BASE}/reload`, { redirect: "manual", signal: AbortSignal.timeout(20_000) });
+}
+
 function toIso(t: string | null | undefined): string | null {
   if (!t) return null;
   const d = new Date(t.replace(" UTC", " +0000").replace(/^(\S+) (\S+) ([+-]\d{4})$/, "$1T$2$3"));

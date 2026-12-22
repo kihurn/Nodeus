@@ -69,6 +69,7 @@ export class VrpSession {
       }
       return this.error(cmd);
     }
+    if (/^(undo )?port /.test(cmd) && !/^(undo )?port (link-type|default vlan|trunk (allow-pass|pvid) vlan|hybrid)/.test(cmd)) return this.error(cmd);
     if (!CONFIG_WORDS.test(cmd) && !/^sysname /.test(cmd)) return this.error(cmd);
     if (/^sysname /.test(cmd)) return (s.name = cmd.slice(8)), "";
     if (/^rsa local-key-pair create$/.test(cmd)) {

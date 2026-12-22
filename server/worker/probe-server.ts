@@ -6,8 +6,9 @@ import type { TransportNeighborRecord, TransportSshVerifyResult } from "../disco
 import { asVendor, buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.js";
 import { checkChange } from "../../src/shared/change-guard.js";
 import { applyChange } from "./apply.js";
+import { readConfig } from "./drivers.js";
+import { connectSsh, type SshLogin } from "./ssh.js";
 import { LiveTransport } from "./live-transport.js";
-import type { SshLogin } from "./ssh.js";
 
 /**
  * The only container that talks to switches. It has no database and no master key:
@@ -98,6 +99,20 @@ export function createProbeServer(options: CreateProbeServerOptions) {
       ...about,
       ...(await transport.facts(ip.ip, login, req.body?.fingerprint ?? null, vendor)),
     });
+  });
+
+  app.post("/internal/config", async (req, res) => {
+    const ip = validateSeedIp(String(req.body?.hostIp ?? ""));
+    if (!ip.ok) return badRequest(res, "invalid_host_ip", ip.error);
+    const login = asLogin(req.body?.login);
+    if (!login) return badRequest(res, "no_login", "No SSH login is saved.");
+    if (!transport) return void res.status(503).json({ ...about, message: NOT_ATTACHED });
+    const ssh = await connectSsh({ hostIp: ip.ip, login, expectedFingerprint: req.body?.fingerprint ?? null });
+    try {
+      res.json({ config: await readConfig(ssh, String(req.body?.vendor) as SwitchVendor) });
+    } finally {
+      ssh.close();
+    }
   });
 
   // The only path that changes a switch. The rules are checked again here, so a fault or a break-in

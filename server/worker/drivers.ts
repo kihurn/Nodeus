@@ -149,6 +149,19 @@ export const readVrpFacts: FactReader = async (ssh) => {
   };
 };
 
+/** The running config, one setting per line, with the read-only login. */
+export async function readConfig(ssh: SshConnection, vendor: SwitchVendor): Promise<string[]> {
+  if (vendor === "nokia_srl") return (await ssh.exec("info flat")).output.trimEnd().split("\n");
+  if (vendor !== "huawei_vrp") throw new Error("Nodeus cannot read the config of this brand yet.");
+  const sh = await ssh.shell(VRP_PROMPT);
+  await sh.read();
+  await sh.run("screen-length 0 temporary");
+  const lines = vrpOutput(await sh.run("display current-configuration", 60_000)).split("\n");
+  const error = lines.find((l) => /^\s*Error:/.test(l));
+  if (error) throw new Error(`The switch does not let the collector's login read its config (${error.trim()}).`);
+  return lines;
+}
+
 const READERS: Partial<Record<SwitchVendor, FactReader>> = {
   nokia_srl: readSrlFacts,
   linux: readLinuxFacts,

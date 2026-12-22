@@ -282,7 +282,13 @@ export class EphemeralTokenVault {
     if (!text || this.reverse.size === 0) return text;
     const keys = [...this.reverse.keys()].sort((a, b) => b.length - a.length);
     const pattern = new RegExp(keys.map(escapeRegExp).join("|"), "g");
-    return text.replace(pattern, (token) => this.reverse.get(token) ?? token);
+    const restored = text.replace(pattern, (token) => this.reverse.get(token) ?? token);
+    // Models sometimes drop the angle brackets: <MGMT_IP_01> comes back as MGMT_IP_01
+    const bare = new Map(
+      keys.filter((k) => /^<\w+_\d+>$/.test(k)).map((k) => [k.slice(1, -1), this.reverse.get(k)!]),
+    );
+    if (!bare.size) return restored;
+    return restored.replace(new RegExp(`\\b(?:${[...bare.keys()].join("|")})\\b`, "g"), (t) => bare.get(t) ?? t);
   }
 
   public getStats(): TokenVaultStats {

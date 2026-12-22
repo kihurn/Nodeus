@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
+import { reloadBackupList } from "./configs.js";
 import { UpstreamError } from "./hardening.js";
 import { listLiveDevices, type LiveDevice } from "./collector.js";
 
@@ -122,7 +123,13 @@ export async function addToNetbox(d: LiveDevice, nb: Fetcher = netboxFetch): Pro
       });
     }
   }
-  const { id } = await nb<{ id: number }>("dcim/devices/", "POST", {
+  // The same name was retired earlier: this is its replacement, so the record comes back to life
+  const retired = await nb<{ results: Array<{ id: number }> }>(
+    `dcim/devices/?${new URLSearchParams({ name: d.hostname, site: slug(SITE), status: "decommissioning" })}`,
+  );
+  const old = retired.results[0]?.id;
+  const { id } = await nb<{ id: number }>(old ? `dcim/devices/${old}/` : "dcim/devices/", old ? "PATCH" : "POST", {
+    status: "active",
     name: d.hostname,
     site,
     role,
@@ -132,17 +139,18 @@ export async function addToNetbox(d: LiveDevice, nb: Fetcher = netboxFetch): Pro
     serial: d.chassis_serial ?? "",
     comments: d.manual_notes ?? "",
   });
-  const iface = await nb<{ id: number }>("dcim/interfaces/", "POST", {
+  const iface = await ensure(nb, "dcim/interfaces/", { device_id: id, name: "management" }, {
     device: id,
     name: "management",
     type: "virtual",
   });
-  const ip = await nb<{ id: number }>("ipam/ip-addresses/", "POST", {
-    address: `${d.mgmt_ip}/32`,
+  const address = `${d.mgmt_ip}/32`;
+  const ip = await ensure(nb, "ipam/ip-addresses/", { address, interface_id: iface }, {
+    address,
     assigned_object_type: "dcim.interface",
-    assigned_object_id: iface.id,
+    assigned_object_id: iface,
   });
-  await nb(`dcim/devices/${id}/`, "PATCH", { primary_ip4: ip.id });
+  await nb(`dcim/devices/${id}/`, "PATCH", { primary_ip4: ip });
   return id;
 }
 
@@ -250,11 +258,12 @@ async function doSync(nb: Fetcher): Promise<void> {
     rows = listManagedDevices();
     const linked = new Set(usable.map((r) => match(r, rows)?.id));
     const live = listLiveDevices();
-    for (const d of live) {
-      if (linked.has(d.id)) continue;
+    const missing = live.filter((d) => !linked.has(d.id));
+    for (const d of missing) {
       const id = await addToNetbox(d, nb);
       db.prepare(`UPDATE managed_devices SET netbox_id = ? WHERE id = ?`).run(id, d.id);
     }
+    if (missing.length) await reloadBackupList().catch(() => {});
     netboxState.differences = usable.flatMap((r) => {
       const d = live.find((x) => x.id === match(r, rows)?.id);
       return d ? compareRecord(r, d) : [];

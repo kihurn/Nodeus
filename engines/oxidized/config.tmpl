@@ -1,6 +1,6 @@
 # Oxidized config template. dc.sh renders it to .rendered/config with secrets from ../../.env.
 # Lab only: device list comes from NetBox (site Lab); never add real devices here.
-username: netops
+username: nodeus_ro
 password: ${LAB_SSH_PASSWORD}
 model: linuxgeneric
 resolve_dns: false
@@ -31,7 +31,7 @@ output:
 source:
   default: http
   http:
-    url: http://172.20.20.50:8080/api/dcim/devices/?site=lab&has_primary_ip=true&limit=0
+    url: http://172.20.20.50:8080/api/dcim/devices/?site=lab&status=active&has_primary_ip=true&limit=0
     hosts_location: results
     headers:
       Authorization: Bearer nbt_${NETBOX_SUPERUSER_API_KEY}.${NETBOX_SUPERUSER_API_TOKEN}
@@ -42,3 +42,8 @@ source:
 model_map:
   linux: linuxgeneric
   srlinux: srlinux
+  nokia-srl: srlinux
+  huawei-vrp: vrp
+  dell-os10: os10
+  aruba-aoscx: aoscx
+  cisco-iosxe: ios

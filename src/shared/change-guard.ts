@@ -13,6 +13,9 @@ export const CHANGE_VENDORS = ["huawei_vrp", "nokia_srl"];
 const NEVER =
   /\b(reboot|reload|reset|erase|format|factory|startup|boot|upgrade|patch|rollback|save|commit|bash|tftp|ftp|scp|sftp|password|cipher|secret|community)\b/i;
 
+// "port" and "undo port" need an exact form: a wrong one is refused by the switch halfway through
+const VRP_PORT =
+  /^(?:port link-type (?:access|trunk|hybrid)|port default vlan \d+|port trunk (?:pvid vlan \d+|allow-pass vlan [\d to]+)|undo port default vlan|undo port trunk (?:pvid vlan|allow-pass vlan [\d to]+))$/;
 const VRP_ALLOWED =
   /^(interface|port-group|group-member|vlan|name|description|port|stp|shutdown|port-isolate|lldp|mtu|speed|duplex|auto|negotiation|poe|storm-control|loopback-detect|quit|undo)\b/;
 const VRP_UNDO_ALLOWED =
@@ -42,7 +45,8 @@ export function checkChange(target: ChangeTarget, commands: string[]): string[] 
     }
     if (target.vendor === "huawei_vrp") {
       const port = /^(?:interface|group-member) (.+)$/i.exec(line)?.[1];
-      if (/^undo vlan\b/.test(line)) say("removing VLANs is not allowed here.");
+      if (/^(?:undo )?port /.test(line) && !VRP_PORT.test(line)) say("this is not a valid port setting.");
+      else if (/^undo vlan\b/.test(line)) say("removing VLANs is not allowed here.");
       else if (line.startsWith("undo ") ? !VRP_UNDO_ALLOWED.test(line) : !VRP_ALLOWED.test(line)) {
         say("this kind of command is not on the allowed list.");
       } else if (port && /^vlanif/i.test(port)) say("VLAN interfaces carry management; change them on site.");

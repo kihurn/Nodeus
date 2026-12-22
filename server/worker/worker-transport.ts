@@ -77,6 +77,16 @@ export class WorkerClient implements ScanTransport {
     });
   }
 
+  /** The switch's config right now, read with the read-only login. */
+  async config(hostIp: string, vendor: string): Promise<string[]> {
+    const data = await this.post<{ config: string[] }>(
+      "/internal/config",
+      { hostIp, vendor, login: this.options.getLogin(), fingerprint: this.options.getFingerprint(hostIp) },
+      90_000,
+    );
+    return data.config;
+  }
+
   async probeSubnet(cidr: string): Promise<SubnetResult> {
     try {
       const data = await this.post<{ results: SubnetResult[] }>(

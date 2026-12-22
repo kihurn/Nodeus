@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Activity,
   Check,
@@ -212,7 +213,8 @@ export function DeviceInspectorDrawer({
     window.setTimeout(() => setCopiedCmd(null), 1500);
   };
 
-  return (
+  // Portal: the page animation would otherwise trap this full-height panel inside the page
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
@@ -249,7 +251,7 @@ export function DeviceInspectorDrawer({
                   <span className="font-mono text-xs text-[#54514b]">{device.ip}</span>
                 </div>
                 <p className="text-xs text-[#6e6a62]">
-                  {device.location.building} · {floorLabel(device.location.floor)} · {device.location.room} ·{" "}
+                  {device.location.building} · {floorLabel(device.location.floor)} {device.location.room && `· ${device.location.room} `}·{" "}
                   <span className="font-medium text-[#54514b]">{ROLE_LABELS[device.role]}</span>
                   {parentHostname ? (
                     <>
@@ -624,7 +626,8 @@ export function DeviceInspectorDrawer({
                 </div>
               </section>
 
-              {/* Extended Telemetry (SNMPv3) */}
+              {/* SNMP is sample-data only for now */}
+              {!onRetire && (
               <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -810,6 +813,7 @@ export function DeviceInspectorDrawer({
                   </div>
                 )}
               </section>
+              )}
             </>
           )}
 
@@ -1284,6 +1288,7 @@ export function DeviceInspectorDrawer({
           onClose={() => setProposeModalData(null)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

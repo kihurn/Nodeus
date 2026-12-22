@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, Check, CircleAlert, PencilLine, ShieldCheck, Undo2, X } from "lucide-react";
 import { apiFetch, apiJson } from "../lib/auth-client";
+import { portsNamed } from "../shared/change-guard";
 import type { ConfigDiffLine, SwitchDevice } from "../types/nodeus";
 import { formatRelativeTime } from "../utils/time";
 
@@ -42,7 +43,7 @@ function Commands({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <h4 className="text-xs font-semibold text-[#21201e]">{title}</h4>
-      <pre className="overflow-x-auto rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#21201e]">
+      <pre className="whitespace-pre-wrap break-words rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#21201e]">
         {lines.join("\n")}
       </pre>
     </div>
@@ -82,6 +83,12 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
   }, [load]);
 
   const change = changes.find((c) => c.id === selected);
+  const inUse = change
+    ? (devices
+        .find((d) => d.id === change.device_id)
+        ?.ssh.interfaces.filter((i) => i.status === "up" && portsNamed(change.commands).includes(i.name))
+        .map((i) => i.name) ?? [])
+    : [];
   const clearMessages = () => {
     setError("");
     setProblems([]);
@@ -261,7 +268,10 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
             </header>
             <div className="grid gap-4 md:grid-cols-2">
               <Commands title="Commands" lines={change.commands} />
-              <Commands title="Undo" lines={change.undo} />
+              <Commands
+                title={change.source === "ai" ? "Undo (worked out by Nodeus from the live config)" : "Undo"}
+                lines={change.undo}
+              />
             </div>
 
             {change.status === "draft" && (
@@ -272,6 +282,15 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                   void decide("apply");
                 }}
               >
+                {inUse.length > 0 && (
+                  <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-[#92400e]">
+                    <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {inUse.length === 1 ? "This port is" : "These ports are"} in use right now:{" "}
+                      <span className="font-mono">{inUse.join(", ")}</span>
+                    </span>
+                  </p>
+                )}
                 <p className="flex items-start gap-2 text-xs text-[#54514b]">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#059669]" aria-hidden="true" />
                   Passed the safety rules. When you apply it, Nodeus checks that the switch, its ports and its

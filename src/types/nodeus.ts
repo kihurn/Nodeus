@@ -48,6 +48,8 @@ export interface AiGatewayConfig {
   target: AiGatewayTarget;
   status: AiGatewayStatus;
   endpointUrl: string;
+  /** Model name, live mode only */
+  model?: string;
 }
 
 export interface AcknowledgementInfo {

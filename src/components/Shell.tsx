@@ -109,6 +109,7 @@ function getAiShortLabel(aiGateway: AiGatewayConfig): string {
   if (!aiGateway.enabled || aiGateway.status !== "online" || aiGateway.target === "none") {
     return "AI off";
   }
+  if (aiGateway.model) return "AI on";
   if (aiGateway.target === "mac-studio") {
     return "AI: Mac Studio";
   }

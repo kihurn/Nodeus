@@ -8,8 +8,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-records-test-"));
 process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
 const { db } = await import("../server/db.js");
 const { listManagedDevices } = await import("../server/discovery/db.js");
-const { recordFacts } = await import("../server/collector.js");
-const { netboxState, syncNetbox } = await import("../server/netbox.js");
+const { listLiveDevices, recordFacts } = await import("../server/collector.js");
+const { addToNetbox, netboxState, syncNetbox } = await import("../server/netbox.js");
 const { diffLines } = await import("../server/configs.js");
 after(() => {
   db.close();
@@ -37,8 +37,10 @@ it("imports recorded devices, adds new ones, and never edits an existing record"
   });
   const writes: Array<[string, string, Record<string, unknown>]> = [];
   let nextId = 100;
+  let retired: Array<{ id: number }> = [];
   const nb = async (p: string, method = "GET", body?: unknown) => {
     if (method === "GET") {
+      if (p.includes("status=decommissioning")) return { results: retired };
       return p.startsWith("dcim/devices/")
         ? { results: [record(1, "known", "10.0.0.1", "OLD-SERIAL"), record(2, "from-netbox", "10.0.0.3")], next: null }
         : { results: [] };
@@ -51,6 +53,12 @@ it("imports recorded devices, adds new ones, and never edits an existing record"
   assert.ok(listManagedDevices().some((d) => d.hostname === "from-netbox" && d.status === "unknown"));
   const created = writes.filter(([m, p]) => m === "POST" && p === "dcim/devices/");
   assert.deepEqual(created.map(([, , b]) => b.name), ["new-one"]);
+  // A switch that replaces a retired one of the same name takes over its record
+  retired = [{ id: 77 }];
+  writes.length = 0;
+  await addToNetbox(listLiveDevices().find((d) => d.hostname === "new-one")!, nb as never);
+  assert.equal(writes.find(([m, p, b]) => m === "PATCH" && p === "dcim/devices/77/" && b.status === "active")?.[2].name, "new-one");
+  assert.ok(!writes.some(([m, p]) => m === "POST" && p === "dcim/devices/"));
   assert.ok(writes.every(([, p]) => p !== "dcim/devices/1/" && p !== "dcim/devices/2/"));
   assert.deepEqual(
     netboxState.differences.map((d) => [d.hostname, d.recorded, d.found]),

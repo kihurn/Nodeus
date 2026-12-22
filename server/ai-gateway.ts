@@ -569,6 +569,8 @@ export async function testAiConnection(
 export interface DiagnoseRequest {
   /** Replaces the default diagnosis instructions */
   system?: string;
+  /** What the signed-in engineer asks for. Scrubbed like the rest, but not marked as untrusted data. */
+  instruction?: string;
   configText?: string;
   freeTextFields?: Record<string, string>;
   knownEntities?: ScrubKnownEntities;
@@ -647,7 +649,7 @@ export async function diagnoseWithAi(req: DiagnoseRequest): Promise<DiagnoseResp
   try {
     scrubResult = await scrubForAi({
       configText: req.configText,
-      freeTextFields: req.freeTextFields,
+      freeTextFields: { ...req.freeTextFields, ...(req.instruction ? { instruction: req.instruction } : {}) },
       knownEntities: req.knownEntities,
       ipMode: cfg.ipMode,
       presidioConfig: getPresidioConfigFromResolved(cfg),
@@ -655,15 +657,16 @@ export async function diagnoseWithAi(req: DiagnoseRequest): Promise<DiagnoseResp
       fetchImpl,
     });
 
+    const { instruction, ...dataFields } = scrubResult.payload.freeTextFields;
     const combinedLines: string[] = [];
-    for (const [k, v] of Object.entries(scrubResult.payload.freeTextFields)) {
+    for (const [k, v] of Object.entries(dataFields)) {
       if (v.trim()) combinedLines.push(`[${k}]\n${v}`);
     }
     if (scrubResult.payload.configText.trim()) {
       combinedLines.push(`[config_excerpt]\n${scrubResult.payload.configText}`);
     }
     const rawCombined = combinedLines.join("\n\n");
-    const bodyBytes = Buffer.byteLength(rawCombined, "utf8");
+    const bodyBytes = Buffer.byteLength(rawCombined + (instruction ?? ""), "utf8");
     if (bodyBytes > MAX_SCRUBBED_BYTES) {
       return {
         status: "fallback",
@@ -684,13 +687,15 @@ export async function diagnoseWithAi(req: DiagnoseRequest): Promise<DiagnoseResp
           role: "system",
           content: [
             req.system ??
-              "You are a concise read-only campus network diagnostics analyst for Nodeus. Analyze the provided telemetry excerpt and output a brief root-cause hypothesis and 2–3 safe read-only verification checks. Do NOT propose destructive commands or ask for passwords/secrets.",
+              "You are a concise read-only campus network diagnostics analyst for Nodeus. Analyze the provided telemetry excerpt and output a brief root-cause hypothesis and 2–3 safe read-only verification checks. Do NOT propose destructive commands or ask for passwords/secrets. Answer in plain text without Markdown, in under 120 words.",
             UNTRUSTED_TELEMETRY_SYSTEM_NOTE,
           ].join(" "),
         },
         {
           role: "user",
-          content: wrapUntrustedTelemetry(rawCombined),
+          content: instruction
+            ? `Engineer's request: ${instruction}\n\n${wrapUntrustedTelemetry(rawCombined)}`
+            : wrapUntrustedTelemetry(rawCombined),
         },
       ],
     };

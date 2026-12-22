@@ -156,12 +156,15 @@ export function registerChangeRoutes(app: Router, deps: ChangeRouteDeps): void {
     const request = text(req.body.request, 1000);
     if (!request) return void res.status(400).json({ error: "Say what you want to change." });
     const user = who(req);
-    const draft = await deps.draftWithAi(found.device, found.all, request, {
-      userId: user.id,
-      email: user.email,
-      ipAddress: deps.getClientIp(req),
-    });
-    const problems = problemsWith(found.device, found.all, draft);
+    const actor = { userId: user.id, email: user.email, ipAddress: deps.getClientIp(req) };
+    let draft = await deps.draftWithAi(found.device, found.all, request, actor);
+    let problems = problemsWith(found.device, found.all, draft);
+    if (problems.length) {
+      // One more try, told what was wrong. The same rules judge the second answer.
+      const hint = `${request}\n\nYour last draft was refused: ${problems.slice(0, 5).join(" ")}`;
+      draft = await deps.draftWithAi(found.device, found.all, hint, actor);
+      problems = problemsWith(found.device, found.all, draft);
+    }
     audit(req, "change_drafted", found.device.hostname, problems.length ? "failure" : "success", { source: "ai", refused: problems.length });
     if (problems.length) {
       // Shown so the engineer can see what the AI tried; it cannot be applied

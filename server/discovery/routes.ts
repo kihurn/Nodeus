@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { NextFunction, Request, RequestHandler, Response, Router } from "express";
 import { db } from "../db.js";
+import { resolveAiConfig } from "../ai-gateway.js";
 import { isVaultPersistent } from "../crypto-vault.js";
 import { recordAuditEvent } from "../security-audit.js";
 import { asVendor } from "../ssh-guard.js";
@@ -169,6 +170,7 @@ export function registerDiscoveryRoutes<
 
   // 1. Onboarding status
   app.get("/api/onboarding/status", requireAuth, (_req, res) => {
+    const ai = resolveAiConfig();
     const profile = getSiteProfile();
     const creds = getDiscoveryCredentialStatus();
     const dataMode = getServerDataMode();
@@ -184,6 +186,7 @@ export function registerDiscoveryRoutes<
       mapPack: profile.mapPack,
       vaultPersistent: isVaultPersistent(),
       liveTransportAttached: liveTransport.attached,
+      ai: { mode: ai.mode, model: ai.model },
       profile,
       credentials: creds,
       managedDeviceCount,

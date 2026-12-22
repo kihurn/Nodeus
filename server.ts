@@ -388,7 +388,15 @@ async function startServer() {
     getClientIp,
     worker,
     collector,
-    draftWithAi,
+    draftWithAi: (device, ...rest) =>
+      draftWithAi(
+        (d) =>
+          worker
+            ? worker.config(d.mgmt_ip, d.vendor)
+            : Promise.reject(new Error("No collector is attached.")),
+        device,
+        ...rest,
+      ),
   });
   registerStagingRoutes(app, {
     requireAuth,

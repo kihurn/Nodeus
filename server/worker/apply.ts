@@ -1,3 +1,4 @@
+import { diffLines } from "../configs.js";
 import type { SwitchVendor } from "../ssh-guard.js";
 import { readFacts, VRP_PROMPT, vrpOutput, type DeviceFacts } from "./drivers.js";
 import { connectSsh, type ShellSession, type SshConnection, type SshTarget } from "./ssh.js";
@@ -32,6 +33,33 @@ export function whatBroke(before: DeviceFacts, after: DeviceFacts, ports: string
   return null;
 }
 
+/** What a config line or command is about, without its value: "interface e1 description". */
+function subject(line: string): string {
+  const words = line
+    .trim()
+    .replace(/^(?:set|delete) \/ |^undo /, "")
+    .replace(/\s+".*$/, " VALUE") // a quoted value can hold spaces
+    .split(/\s+/);
+  return (words.length > 1 ? words.slice(0, -1) : words).join(" ");
+}
+
+/**
+ * Config lines that changed although no command was about them. SR Linux once added an edit left
+ * over from an earlier session; this catches that and anything like it, on every brand.
+ */
+export function unexpectedLines(before: string[], after: string[], commands: string[]): string[] {
+  const asked = commands.map(subject);
+  const whole = commands.map((c) => c.trim().replace(/^(?:set|delete) \/ |^undo /, ""));
+  return diffLines(before, after)
+    .filter((l) => l.kind !== "context")
+    .map((l) => l.text.trim())
+    .filter((text) => text && text !== "#" && text !== "quit")
+    .filter((text) => {
+      const line = text.replace(/^set \/ /, "");
+      return !asked.some((a) => line === a || line.startsWith(`${a} `)) && !whole.some((w) => line === w || line.startsWith(`${w} `));
+    });
+}
+
 /** Logs in again from scratch: proves the switch can still be managed. */
 async function checkAfter(req: ChangeRequest, before: DeviceFacts): Promise<string | null> {
   await new Promise((r) => setTimeout(r, 4_000)); // links need a moment to settle
@@ -63,6 +91,7 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
   const before = await read(ssh);
   const out = await ssh.batch([
     "enter candidate private",
+    "discard stay", // SR Linux keeps unfinished edits of this user; start clean
     ...req.commands,
     `commit confirmed timeout ${CONFIRM_SECONDS}`,
   ]);
@@ -71,7 +100,10 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
     return { status: "failed", message: `Nothing was changed: ${why}`, before, after: before };
   }
   const after = await read(ssh);
-  const broke = await checkAfter(req, facts);
+  const extra = unexpectedLines(before, after, req.commands);
+  const broke = extra.length
+    ? `it also changed something nobody asked for (${extra[0].slice(0, 120)})`
+    : await checkAfter(req, facts);
   if (broke) {
     await ssh.exec("tools system configuration confirmed-reject").catch(() => {});
     const now = await read(ssh).catch(() => null);
@@ -97,7 +129,12 @@ async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
   const before = await read();
 
   const refused = await typeAll(sh, req.commands);
-  const broke = refused ?? (await checkAfter(req, facts));
+  const extra = refused ? [] : unexpectedLines(before, await read(), req.commands);
+  const broke =
+    refused ??
+    (extra.length
+      ? `it also changed something nobody asked for (${extra[0].slice(0, 120)})`
+      : await checkAfter(req, facts));
   if (broke) {
     const undoRefused = await typeAll(sh, req.undo);
     const after = await read();

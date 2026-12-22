@@ -247,6 +247,7 @@ export function buildLiveOverview(
   events: StateChangeEvent[] = [],
   pollSeconds = 30,
   sshSeconds = 300,
+  aiModel = "",
 ): OverviewSummary {
   const count = (status: EffectiveDeviceStatus) =>
     devices.filter((d) => d.effectiveStatus === status).length;
@@ -270,7 +271,9 @@ export function buildLiveOverview(
     sshInventoryIntervalLabel: `${Math.round(sshSeconds / 60)}m`,
     globalSnmpEnabled: false,
     snmpEnabledDeviceCount: 0,
-    aiGateway: getEmptyAiGatewayConfig(),
+    aiGateway: aiModel
+      ? { enabled: true, target: "desktop-pc", status: "online", endpointUrl: "", model: aiModel }
+      : getEmptyAiGatewayConfig(),
     simulationActive: false,
     buildings: buildBuildingSummaries(devices),
     roleSummaries: buildRoleSummaries(devices),

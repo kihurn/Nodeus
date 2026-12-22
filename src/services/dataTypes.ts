@@ -91,6 +91,7 @@ export interface OnboardingStatusResponse {
   mapPack: "none" | "sunway_campus";
   vaultPersistent: boolean;
   liveTransportAttached: boolean;
+  ai: { mode: "disabled" | "local" | "remote"; model: string };
   profile: OnboardingSiteProfile;
   credentials: {
     sshUser: { configured: boolean; version: string | null; last4: null };

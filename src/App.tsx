@@ -217,6 +217,7 @@ export function App() {
           toStateChanges(logs, liveDevices),
           live.collector?.pingSeconds,
           live.collector?.sshSeconds,
+          status.ai.mode === "disabled" ? "" : status.ai.model,
         ),
       );
       setLiveError(live.collector?.error ?? null);

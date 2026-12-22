@@ -59,9 +59,30 @@ npm run dev        # http://localhost:3000, blank until setup
 npm test
 ```
 
-Set `NODEUS_DATA_MODE=demo` in `.env` to start with sample data. The first page creates the admin account; Discovery then walks through subnets, a read-only login, a scan and approval. **There is no live collector yet**: `server/worker/probe-server.ts` is where ping and SSH go. Until then a scan reports that nothing is attached, and devices show "Not checked".
+Set `NODEUS_DATA_MODE=demo` in `.env` to start with sample data. Live data needs the collector container, so use Docker or the lab for that.
 
-For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`). The Python dashboard in `dashboard/` is separate and is the one that reads LibreNMS and NetBox.
+What it does live:
+
+- **Watch:** ping every 30 s, SSH facts every 5 min (version, ports, neighbors) with a read-only login. Three missed pings = down; devices behind it show as unreachable, not as extra alarms.
+- **Add a switch:** set up a new Huawei switch over the console cable from Chrome or Edge (Web Serial), then deploy it. Fixed templates in `src/shared/staging.ts`, no AI.
+- **Changes:** the AI or an engineer drafts commands for Huawei VRP or Nokia SR Linux. `src/shared/change-guard.ts` decides what is allowed, the engineer approves with their own switch login, and Nodeus checks the result and undoes it if something broke.
+- **Records:** NetBox holds the inventory, Oxidized the config history. Set `NETBOX_URL`, `NETBOX_TOKEN`, `NETBOX_SITE` and `OXIDIZED_URL`.
+
+Tested only on the lab: Nokia SR Linux is the real vendor OS; the Huawei side is `lab/sim/vrp.mjs`, an imitation. **Try the Huawei parts on a spare switch before using them on a real one.** Other brands are watched by ping only.
+
+### Nodeus in the lab
+
+Inside the `ideabase-lab` distro, after `sh start.sh`:
+
+```sh
+sh lab/nodeus.sh up -d --build     # http://localhost:3000
+```
+
+Subnet to scan `172.20.20.0/27`, first switch `172.20.20.11`, login `nodeus_ro` with `LAB_SSH_PASSWORD`; `netops` with the same password may change things. For the AI, set `AI_MODE=local`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` and `AI_REASONING_EFFORT=none` in `.env`.
+
+Console setup without a switch: run `await import("/lab-sim/browser.mjs")` in the browser console on the Nodeus page, then press Connect. `lab/sim/run.sh` puts the result on the lab network. A port description of `simulate-fault` cuts that switch's uplink, to see the automatic undo.
+
+For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`). The Python dashboard in `dashboard/` is separate and reads LibreNMS and NetBox.
 
 ## Notes
 
@@ -73,6 +94,6 @@ For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPL
 - Lab node net-snmp does not report Linux interface aliases as `ifAlias`; real switches do.
 - Containerlab cannot emulate switch stacks; stacks will be tested with recorded SNMP data.
 - After wiping LibreNMS volumes (`down -v`), open http://localhost:8000 once and click **Finish Install**, then log in as `admin`.
-- Data flow: LibreNMS discovers (live state). `sync/` adds devices NetBox has never seen (with interfaces, mgmt IP, LLDP cables) and only *reports* differences for known ones, because NetBox is the intended state: accept a difference by editing NetBox. Oxidized backs up whatever NetBox lists. Switches send syslog to VictoriaLogs (172.20.20.70). Lab switches are backed up over SSH as user `netops` (`LAB_SSH_PASSWORD`).
+- Data flow: LibreNMS discovers (live state). `sync/` adds devices NetBox has never seen (with interfaces, mgmt IP, LLDP cables) and only *reports* differences for known ones, because NetBox is the intended state: accept a difference by editing NetBox. Oxidized backs up whatever NetBox lists. Switches send syslog to VictoriaLogs (172.20.20.70). Lab switches are backed up over SSH as the read-only user `nodeus_ro` (`LAB_SSH_PASSWORD`).
 - NetBox's first start runs migrations for several minutes; if `start.sh` stops there, run it again.
 - Next: Cisco IOL-L2 node, Aruba AOS-CX, OpenSearch.

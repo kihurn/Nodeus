@@ -339,8 +339,8 @@ export function PlaceholderView({
                               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                                 {liveDiag.scrubSummary && (
                                   <span className="rounded border border-sky-200 bg-white px-1.5 py-0.5 text-[#21201e]">
-                                    {liveDiag.scrubSummary.secretsRedacted} secrets redacted ·{" "}
-                                    {liveDiag.scrubSummary.entitiesTokenized} entities tokenized
+                                    {liveDiag.scrubSummary.secretsRedacted} secrets removed ·{" "}
+                                    {liveDiag.scrubSummary.entitiesTokenized} names hidden
                                   </span>
                                 )}
                                 <span className="text-[#6e6a62]">{liveDiag.latencyMs}ms</span>
