@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
+import { UpstreamError } from "./hardening.js";
 import { listLiveDevices, type LiveDevice } from "./collector.js";
 
 /**
@@ -55,10 +56,10 @@ const netboxFetch: Fetcher = async (path, method = "GET", body) => {
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    throw new Error("NetBox does not answer.");
+    throw new UpstreamError("NetBox does not answer.");
   }
   if (!res.ok) {
-    throw new Error(`NetBox refused ${method} (HTTP ${res.status}): ${(await res.text()).slice(0, 200)}`);
+    throw new UpstreamError(`NetBox refused ${method} (HTTP ${res.status}): ${(await res.text()).slice(0, 200)}`);
   }
   return (await res.json()) as never;
 };
@@ -210,6 +211,11 @@ function importDevice(r: NbDevice): void {
   );
 }
 
+/** Marks the record as no longer in use. The record itself stays, for history. */
+export async function retireInNetbox(netboxId: number, nb: Fetcher = netboxFetch): Promise<void> {
+  await nb(`dcim/devices/${netboxId}/`, "PATCH", { status: "decommissioning" });
+}
+
 let running: Promise<void> | null = null;
 
 export function syncNetbox(nb: Fetcher = netboxFetch): Promise<void> {
@@ -222,7 +228,7 @@ export function syncNetbox(nb: Fetcher = netboxFetch): Promise<void> {
 async function doSync(nb: Fetcher): Promise<void> {
   try {
     const records: NbDevice[] = [];
-    let next: string | null = `dcim/devices/?site=${slug(SITE)}&limit=200`;
+    let next: string | null = `dcim/devices/?site=${slug(SITE)}&status=active&limit=200`;
     while (next) {
       const page: { results: NbDevice[]; next: string | null } = await nb(next);
       records.push(...page.results);

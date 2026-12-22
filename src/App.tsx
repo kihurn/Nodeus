@@ -63,6 +63,9 @@ const DiscoveryView = lazy(() =>
 const ReportsSettingsView = lazy(() =>
   import("./views/ReportsSettingsView").then((m) => ({ default: m.ReportsSettingsView })),
 );
+const AddSwitchView = lazy(() =>
+  import("./views/AddSwitchView").then((m) => ({ default: m.AddSwitchView })),
+);
 const TopologyView = lazy(() =>
   import("./views/TopologyView").then((m) => ({ default: m.TopologyView })),
 );
@@ -288,7 +291,7 @@ export function App() {
   /** Device actions: the server when live, the sample service in demo mode. */
   const deviceAction = async (
     id: string,
-    action: "acknowledge" | "maintenance" | "check",
+    action: "acknowledge" | "maintenance" | "check" | "retire",
     body: Record<string, unknown>,
     sample: (demo: DemoService) => Promise<unknown>,
   ) => {
@@ -642,6 +645,14 @@ export function App() {
             onSelectDeviceId={setSelectedDeviceId}
             onClearContext={clearContext}
             onRunDiagnostic={handleRunDiagnostic}
+            onRetireDevice={
+              isDemoActive
+                ? undefined
+                : async (id) => {
+                    await deviceAction(id, "retire", {}, async () => {});
+                    setSelectedDeviceId(null);
+                  }
+            }
             onToggleDeviceSnmp={handleToggleDeviceSnmp}
             onAcknowledgeDevice={(id, owner, note) => deviceAction(id, "acknowledge", { owner, note }, (demo) => demo.acknowledgeDevice(id, owner, note))}
             onClearDeviceAck={(id) => deviceAction(id, "acknowledge", { clear: true }, (demo) => demo.clearDeviceAcknowledgement(id))}
@@ -678,6 +689,21 @@ export function App() {
             onOpenSettings={() => setActiveTab("reports")}
             onRefreshStatus={refreshOnboardingStatus}
             onManagedChanged={loadLiveWorkspace}
+          />
+        ))}
+
+      {activeTab === "add-switch" &&
+        (isDemoActive || !securityStatus || securityStatus.role === "viewer" ? (
+          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+            {isDemoActive
+              ? "Console setup works on real switches only. Leave the sample data to use it."
+              : "Only engineers can set up switches."}
+          </p>
+        ) : (
+          <AddSwitchView
+            buildings={[...new Set(devices.map((d) => d.location.building))]}
+            onFinished={() => void loadLiveWorkspace()}
+            onOpenDevices={() => setActiveTab("devices")}
           />
         ))}
 

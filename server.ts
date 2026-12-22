@@ -26,6 +26,7 @@ import { registerDiscoveryRoutes } from "./server/discovery/routes.js";
 import { WorkerClient } from "./server/worker/worker-transport.js";
 import { Collector } from "./server/collector.js";
 import { netboxConfigured, syncNetbox } from "./server/netbox.js";
+import { registerStagingRoutes } from "./server/staging-routes.js";
 import { registerDeviceRoutes } from "./server/device-routes.js";
 import { readDiscoverySecret } from "./server/discovery/db.js";
 import { getSshHostKeyByIp } from "./server/discovery/tofu.js";
@@ -376,6 +377,16 @@ async function startServer() {
         await collector?.pollAll();
         if (netboxConfigured) await syncNetbox();
       })();
+    },
+  });
+  registerStagingRoutes(app, {
+    requireAuth,
+    requireRole,
+    requireMfaForMutations,
+    getClientIp,
+    ping: worker ? async (ip) => (await worker.ping([ip]))[0]?.ms ?? null : undefined,
+    onPrepared: () => {
+      if (netboxConfigured) void syncNetbox();
     },
   });
   registerDeviceRoutes(app, { requireAuth, requireRole, requireMfaForMutations, getClientIp, collector });

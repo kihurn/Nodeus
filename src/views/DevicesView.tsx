@@ -27,6 +27,8 @@ interface DevicesViewProps {
   onClearContext: () => void;
   onRunDiagnostic: (deviceId: string) => Promise<void>;
   onToggleDeviceSnmp: (deviceId: string, enabled: boolean) => Promise<void>;
+  /** Live only */
+  onRetireDevice?: (deviceId: string) => Promise<void>;
   onAcknowledgeDevice: (deviceId: string, owner: string, note: string) => Promise<void>;
   onClearDeviceAck: (deviceId: string) => Promise<void>;
   onToggleDeviceMaintenance: (
@@ -57,8 +59,9 @@ const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
   degraded: 1,
   unreachable: 2,
   unknown: 3,
-  maintenance: 4,
-  up: 5,
+  prepared: 4,
+  maintenance: 5,
+  up: 6,
 };
 
 export function DevicesView({
@@ -70,6 +73,7 @@ export function DevicesView({
   selectedDeviceId,
   onSelectDeviceId,
   onClearContext,
+  onRetireDevice,
   onRunDiagnostic,
   onToggleDeviceSnmp,
   onAcknowledgeDevice,
@@ -340,6 +344,7 @@ export function DevicesView({
             <option value="degraded">Degraded</option>
             <option value="down">Down</option>
             <option value="unknown">Not checked</option>
+            <option value="prepared">Ready to deploy</option>
             <option value="unreachable">Unreachable</option>
             <option value="maintenance">Maintenance</option>
           </select>
@@ -500,7 +505,7 @@ export function DevicesView({
                           <span className="font-mono text-[11px] tabular-nums text-[#21201e]">
                             {d.effectiveStatus === "maintenance"
                               ? "muted"
-                              : d.effectiveStatus === "unknown" || d.effectiveStatus === "unreachable"
+                              : d.effectiveStatus === "unknown" || d.effectiveStatus === "prepared" || d.effectiveStatus === "unreachable"
                               ? "—"
                               : d.ping.latencyMs !== null
                                 ? `${d.ping.latencyMs}ms`
@@ -580,6 +585,7 @@ export function DevicesView({
         }
         onClose={() => onSelectDeviceId(null)}
         onRunDiagnostic={onRunDiagnostic}
+        onRetire={onRetireDevice}
         onToggleDeviceSnmp={onToggleDeviceSnmp}
         onAcknowledgeDevice={onAcknowledgeDevice}
         onClearDeviceAck={onClearDeviceAck}

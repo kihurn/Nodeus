@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bot,
+  Cable,
   FileBarChart2,
   FileDiff,
   GitBranch,
@@ -60,22 +61,28 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    heading: "Main",
+    heading: "Watch",
     items: [
       { id: "overview", label: "Overview", Icon: LayoutDashboard },
       { id: "campus-map", label: "Campus Map", Icon: MapIcon },
       { id: "devices", label: "Devices", Icon: Server },
       { id: "topology", label: "Topology", Icon: GitBranch },
-      { id: "discovery", label: "Discovery", Icon: Radar },
       { id: "ai-diagnostics", label: "Diagnostics", Icon: Bot },
+      { id: "logs", label: "Logs", Icon: ScrollText },
     ],
   },
   {
-    heading: "Assurance",
+    heading: "Build",
+    items: [
+      { id: "add-switch", label: "Add a switch", Icon: Cable },
+      { id: "discovery", label: "Discovery", Icon: Radar },
+    ],
+  },
+  {
+    heading: "Records",
     items: [
       { id: "drift", label: "Drift", Icon: FileDiff },
       { id: "config-backups", label: "Config Backups", Icon: History },
-      { id: "logs", label: "Logs", Icon: ScrollText },
       { id: "reports", label: "Settings", Icon: FileBarChart2 },
     ],
   },
@@ -87,6 +94,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   devices: "Devices",
   topology: "Topology",
   discovery: "Discovery",
+  "add-switch": "Add a switch",
   "ai-diagnostics": "Diagnostics",
   drift: "Drift",
   "config-backups": "Config Backups",

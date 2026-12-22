@@ -92,7 +92,7 @@ function buildingCodeOf(name: string | null): BuildingCode {
   return (known?.[0] ?? (n || "none")) as BuildingCode;
 }
 
-const EFFECTIVE = new Set(["up", "degraded", "down", "unreachable", "maintenance"]);
+const EFFECTIVE = new Set(["up", "degraded", "down", "unreachable", "maintenance", "prepared"]);
 
 export function toSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
   const h = row.health;

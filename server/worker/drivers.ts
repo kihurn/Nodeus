@@ -1,3 +1,4 @@
+import { readIdentity } from "../../src/shared/staging.js";
 import type { SwitchVendor } from "../ssh-guard.js";
 import type { SshConnection } from "./ssh.js";
 
@@ -111,15 +112,56 @@ export const readLinuxFacts: FactReader = async (ssh) => {
   };
 };
 
+/** Ends with <name> or [name-view]; also matches the questions VRP asks. */
+export const VRP_PROMPT = /(?:^|\n)\s*(?:<[\w.-]+>|\[[~*]?[\w./-]+\]|.*\[Y\/N\]:?|.*default = \d+\]:)\s*$/i;
+
+/** Output between the echoed command and the next prompt */
+export function vrpOutput(raw: string): string {
+  return raw.split("\n").slice(1, -1).join("\n");
+}
+
+export const readVrpFacts: FactReader = async (ssh) => {
+  const sh = await ssh.shell(VRP_PROMPT);
+  const banner = await sh.read(8_000).catch(() => "");
+  const hostname = /<([\w.-]+)>\s*$/.exec(banner)?.[1];
+  if (!hostname) return null;
+  await sh.run("screen-length 0 temporary");
+  const version = vrpOutput(await sh.run("display version"));
+  if (!/Versatile Routing Platform/i.test(version)) return null;
+  const id = readIdentity(version, vrpOutput(await sh.run("display esn")));
+  const brief = vrpOutput(await sh.run("display interface brief"));
+  const lldp = vrpOutput(await sh.run("display lldp neighbor brief"));
+  return {
+    vendor: "huawei_vrp",
+    hostname,
+    model: id.model,
+    serial: id.serial,
+    osVersion: id.osVersion,
+    interfaces: [...brief.matchAll(/^\s*((?:\w*GigabitEthernet|MultiGE|\w*GE|Vlanif|Eth-Trunk|MEth)[\d/]+)\s+(\*?\w+)\s+\S+\s+\S+\s+\S+\s+(\d+)/gm)].map(
+      (m) => ({ name: m[1], up: m[2] === "up", description: "", speed: "", errors: Number(m[3]) }),
+    ),
+    neighbors: [...lldp.matchAll(/^(\S+\d)\s+(\S+)\s+(\S+)\s+\d+\s*$/gm)].map((m) => ({
+      localPort: m[1],
+      name: m[2],
+      remotePort: m[3],
+      ip: null,
+    })),
+  };
+};
+
 const READERS: Partial<Record<SwitchVendor, FactReader>> = {
   nokia_srl: readSrlFacts,
   linux: readLinuxFacts,
+  huawei_vrp: readVrpFacts,
 };
 
 export async function readFacts(ssh: SshConnection, vendor?: SwitchVendor): Promise<DeviceFacts> {
   const known = vendor && READERS[vendor];
   for (const read of known ? [known] : Object.values(READERS)) {
-    const facts = await read(ssh);
+    const facts = await read(ssh).catch((err: unknown) => {
+      if (known) throw err;
+      return null; // this brand does not understand that brand's way of asking
+    });
     if (facts?.hostname) return facts;
   }
   throw new Error("Logged in, but Nodeus cannot read this switch brand yet. It is watched by ping only.");

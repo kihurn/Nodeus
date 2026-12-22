@@ -64,6 +64,8 @@ export function nextStatus(
   fails: number,
   ms: number | null,
 ): { status: string; fails: number } {
+  // Set up at a desk and not deployed yet: silence is normal
+  if (ms === null && current === "prepared") return { status: current, fails: 0 };
   if (ms === null) {
     const n = fails + 1;
     return { status: n >= DOWN_AFTER ? "down" : current, fails: n };
@@ -118,8 +120,10 @@ export function recordPings(
         }
         addDeviceEvent(
           d.id,
-          next.status === "down" ? "critical" : next.status === "degraded" ? "warning" : "info",
-          next.status === "down"
+          d.status === "prepared" ? "info" : next.status === "down" ? "critical" : next.status === "degraded" ? "warning" : "info",
+          d.status === "prepared"
+            ? `Deployed: answered for the first time (${ms} ms)`
+            : next.status === "down"
             ? `No answer to ${DOWN_AFTER} pings in a row`
             : next.status === "degraded"
               ? `Answers slowly (${ms} ms)`
@@ -167,6 +171,20 @@ export function recordFacts(deviceId: string, facts: DeviceFacts): void {
     db.prepare(
       `UPDATE managed_devices SET vendor = ?, model = COALESCE(?, model), os_version = COALESCE(?, os_version) WHERE id = ?`,
     ).run(facts.vendor, facts.model, facts.osVersion, deviceId);
+    // A switch set up by console has no uplink on record until it is plugged in
+    const me = db
+      .prepare(`SELECT parent_device_id, source FROM managed_devices WHERE id = ?`)
+      .get(deviceId) as { parent_device_id: string | null; source: string };
+    if (!me.parent_device_id && me.source === "console") {
+      const others = listManagedDevices().filter((d) => d.id !== deviceId && d.parent_device_id !== deviceId);
+      const uplink = facts.neighbors
+        .map((n) => others.find((d) => d.hostname.toLowerCase() === n.name.toLowerCase() || d.mgmt_ip === n.ip))
+        .find(Boolean);
+      if (uplink) {
+        db.prepare(`UPDATE managed_devices SET parent_device_id = ? WHERE id = ?`).run(uplink.id, deviceId);
+        addDeviceEvent(deviceId, "info", `Connected to ${uplink.hostname}`);
+      }
+    }
   })();
 }
 
@@ -258,6 +276,19 @@ export function setMaintenance(deviceId: string, untilIso: string | null, reason
   );
 }
 
+export function removeDevice(deviceId: string): void {
+  db.transaction(() => {
+    db.prepare(`UPDATE managed_devices SET parent_device_id = NULL WHERE parent_device_id = ?`).run(deviceId);
+    db.prepare(`DELETE FROM managed_links WHERE source_device_id = ? OR target_device_id = ?`).run(deviceId, deviceId);
+    for (const table of ["device_health", "ping_samples", "device_events"]) {
+      db.prepare(`DELETE FROM ${table} WHERE device_id = ?`).run(deviceId);
+    }
+    // A new switch at this address will have a new SSH key
+    db.prepare(`DELETE FROM ssh_host_keys WHERE host_ip = (SELECT mgmt_ip FROM managed_devices WHERE id = ?)`).run(deviceId);
+    db.prepare(`DELETE FROM managed_devices WHERE id = ?`).run(deviceId);
+  })();
+}
+
 export class Collector {
   readonly pingSeconds: number;
   readonly sshSeconds: number;
@@ -282,6 +313,14 @@ export class Collector {
     });
   }
 
+  /** A prepared switch that just came online is read at once, not at the next SSH round. */
+  private async readNewArrivals(before: ManagedDeviceRow[]): Promise<void> {
+    const waiting = new Set(before.filter((d) => d.status === "prepared").map((d) => d.id));
+    for (const d of listManagedDevices()) {
+      if (waiting.has(d.id) && d.status !== "prepared") await this.pollOne(d);
+    }
+  }
+
   async pingAll(): Promise<void> {
     if (this.pinging) return; // the last round is still running
     this.pinging = true;
@@ -290,6 +329,7 @@ export class Collector {
       if (!devices.length) return;
       recordPings(devices, await this.worker.ping([...new Set(devices.map((d) => d.mgmt_ip))]));
       this.lastError = null;
+      await this.readNewArrivals(devices);
     } catch (err) {
       // The collector is broken, not the switches: keep their last known status
       this.lastError = err instanceof Error ? err.message : "Collector error.";
@@ -302,7 +342,7 @@ export class Collector {
     if (this.polling) return;
     this.polling = true;
     try {
-      const queue = listManagedDevices().filter((d) => d.polling_enabled && d.status !== "down");
+      const queue = listManagedDevices().filter((d) => d.polling_enabled && d.status !== "down" && d.status !== "prepared");
       await Promise.all(
         Array.from({ length: 4 }, async () => {
           for (let d = queue.shift(); d; d = queue.shift()) await this.pollOne(d);
@@ -315,7 +355,10 @@ export class Collector {
 
   async pollOne(device: ManagedDeviceRow): Promise<void> {
     try {
-      const { facts, fingerprint } = await this.worker.facts(device.mgmt_ip);
+      const { facts, fingerprint } = await this.worker.facts(
+        device.mgmt_ip,
+        device.vendor === "unknown" ? undefined : device.vendor,
+      );
       const key = verifyOrPinSshHostKey({
         hostIp: device.mgmt_ip,
         hostname: facts.hostname,

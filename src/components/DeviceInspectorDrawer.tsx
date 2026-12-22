@@ -51,6 +51,8 @@ interface DeviceInspectorDrawerProps {
   parentHostname?: string;
   onClose: () => void;
   onRunDiagnostic: (deviceId: string) => Promise<void>;
+  /** Given in live mode, where SNMP is not used */
+  onRetire?: (deviceId: string) => Promise<void>;
   onToggleDeviceSnmp: (deviceId: string, enabled: boolean) => Promise<void>;
   onAcknowledgeDevice: (deviceId: string, owner: string, note: string) => Promise<void>;
   onClearDeviceAck: (deviceId: string) => Promise<void>;
@@ -86,6 +88,7 @@ export function DeviceInspectorDrawer({
   parentHostname,
   onClose,
   onRunDiagnostic,
+  onRetire,
   onToggleDeviceSnmp,
   onAcknowledgeDevice,
   onClearDeviceAck,
@@ -281,6 +284,12 @@ export function DeviceInspectorDrawer({
             </div>
           )}
 
+          {!device.ssh.reachable && device.ssh.configSummary && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-[#92400e]">
+              SSH check failed: {device.ssh.configSummary}
+            </p>
+          )}
+
           {device.acknowledgement?.acknowledged && (
             <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-2 text-xs flex items-center justify-between gap-2">
               <span className="text-[#21201e]">
@@ -359,6 +368,23 @@ export function DeviceInspectorDrawer({
                 <span>{isMaint ? "Exit Maintenance" : "Schedule Maintenance"}</span>
               </button>
 
+              {onRetire ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Retire ${device.hostname}? Nodeus stops watching it and deletes its status history. NetBox keeps the record, marked as decommissioning.`,
+                      )
+                    ) {
+                      void onRetire(device.id);
+                    }
+                  }}
+                  className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#b91c1c] hover:bg-red-50"
+                >
+                  Retire
+                </button>
+              ) : (
               <div className="flex items-center gap-2 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-1.5">
                 <span className="text-[11px] font-medium text-[#21201e] whitespace-nowrap">
                   SNMPv3
@@ -383,6 +409,7 @@ export function DeviceInspectorDrawer({
                   />
                 </button>
               </div>
+              )}
 
               <button
                 type="button"

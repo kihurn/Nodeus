@@ -4,6 +4,7 @@ export type NavTab =
   | "devices"
   | "topology"
   | "discovery"
+  | "add-switch"
   | "ai-diagnostics"
   | "drift"
   | "config-backups"
@@ -27,7 +28,8 @@ export type EffectiveDeviceStatus =
   | "down"
   | "unreachable"
   | "maintenance"
-  | "unknown";
+  | "unknown"
+  | "prepared";
 export type CampusFloor = "LG" | "G" | "1" | "2" | "3" | "4" | "5";
 export type BuildingCode = "nb" | "sb" | "nub" | "eb" | "gc";
 

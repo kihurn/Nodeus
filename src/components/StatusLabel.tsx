@@ -74,6 +74,13 @@ const CONFIG = {
     Icon: Wrench,
     quietDot: false,
   },
+  prepared: {
+    text: "Ready to deploy",
+    classes: "text-sky-800 bg-sky-50 border border-sky-200",
+    dot: "bg-[#0284c7]",
+    Icon: Wrench,
+    quietDot: false,
+  },
   unknown: {
     text: "Not checked",
     classes: "text-[#54514b] bg-[#e9e9eb] border border-[#d7d7db]",

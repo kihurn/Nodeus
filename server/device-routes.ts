@@ -5,12 +5,13 @@ import {
   latencyHistory,
   listDeviceEvents,
   listLiveDevices,
+  removeDevice,
   setAcknowledgement,
   setMaintenance,
   type Collector,
 } from "./collector.js";
 import { diffLines, listBackups, listVersions, oxidizedConfigured, readVersion, requestBackup } from "./configs.js";
-import { netboxState, syncNetbox } from "./netbox.js";
+import { netboxConfigured, netboxState, retireInNetbox, syncNetbox } from "./netbox.js";
 import { getServerDataMode, listManagedDevices } from "./discovery/db.js";
 import { listAuditEvents, recordAuditEvent } from "./security-audit.js";
 
@@ -127,6 +128,11 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
       if (!collector) return void res.status(503).json({ error: "No collector is attached." });
       await collector.pingAll();
       await collector.pollOne(device);
+    } else if (action === "retire") {
+      // NetBox first: if that fails, the next sync would bring the device straight back
+      const { netbox_id } = device as typeof device & { netbox_id: number | null };
+      if (netboxConfigured && netbox_id) await retireInNetbox(netbox_id);
+      removeDevice(id);
     } else {
       return void res.status(404).json({ error: "Unknown action." });
     }
