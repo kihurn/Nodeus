@@ -196,7 +196,7 @@ export function AddSwitchView({
           </ol>
         </header>
 
-        <div className="space-y-5 p-6">
+        <div key={stage} className="nodeus-view-enter space-y-5 p-6">
           {error && (
             <p role="alert" className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-[#b91c1c]">
               <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" /> {error}
@@ -340,7 +340,10 @@ export function AddSwitchView({
           {stage === "applying" && (
             <div className="space-y-3 text-xs text-[#54514b]">
               <div className="h-2 overflow-hidden rounded-full bg-[#e9e9eb]">
-                <div className="h-full bg-[#059669] transition-[width]" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%` }} />
+                <div
+                  className="h-full origin-left bg-[#059669] transition-transform duration-200 ease-out"
+                  style={{ transform: `scaleX(${progress.done / Math.max(1, progress.total)})` }}
+                />
               </div>
               <p role="status" className="font-mono">
                 {progress.done} of {progress.total} {progress.now}

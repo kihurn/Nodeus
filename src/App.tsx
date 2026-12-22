@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { WorkspaceEmptyState } from "./components/onboarding/WorkspaceEmptyState";
 import type { AuthSecurityStatus } from "./components/SecuritySettingsSection";
@@ -55,25 +55,21 @@ import { LogsView } from "./views/LogsView";
 import { OverviewView } from "./views/OverviewView";
 import { PlaceholderView } from "./views/PlaceholderViews";
 
-// Heavy screens load when first opened
-const OnboardingWizard = lazy(() =>
-  import("./components/onboarding/OnboardingWizard").then((m) => ({ default: m.OnboardingWizard })),
-);
-const DiscoveryView = lazy(() =>
-  import("./views/DiscoveryView").then((m) => ({ default: m.DiscoveryView })),
-);
-const ReportsSettingsView = lazy(() =>
-  import("./views/ReportsSettingsView").then((m) => ({ default: m.ReportsSettingsView })),
-);
-const AddSwitchView = lazy(() =>
-  import("./views/AddSwitchView").then((m) => ({ default: m.AddSwitchView })),
-);
-const ChangesView = lazy(() =>
-  import("./views/ChangesView").then((m) => ({ default: m.ChangesView })),
-);
-const TopologyView = lazy(() =>
-  import("./views/TopologyView").then((m) => ({ default: m.TopologyView })),
-);
+// Not part of the first download
+const SCREENS = {
+  OnboardingWizard: () => import("./components/onboarding/OnboardingWizard"),
+  DiscoveryView: () => import("./views/DiscoveryView"),
+  ReportsSettingsView: () => import("./views/ReportsSettingsView"),
+  AddSwitchView: () => import("./views/AddSwitchView"),
+  ChangesView: () => import("./views/ChangesView"),
+  TopologyView: () => import("./views/TopologyView"),
+};
+const OnboardingWizard = lazy(() => SCREENS.OnboardingWizard().then((m) => ({ default: m.OnboardingWizard })));
+const DiscoveryView = lazy(() => SCREENS.DiscoveryView().then((m) => ({ default: m.DiscoveryView })));
+const ReportsSettingsView = lazy(() => SCREENS.ReportsSettingsView().then((m) => ({ default: m.ReportsSettingsView })));
+const AddSwitchView = lazy(() => SCREENS.AddSwitchView().then((m) => ({ default: m.AddSwitchView })));
+const ChangesView = lazy(() => SCREENS.ChangesView().then((m) => ({ default: m.ChangesView })));
+const TopologyView = lazy(() => SCREENS.TopologyView().then((m) => ({ default: m.TopologyView })));
 
 type AuthGateState =
   | { mode: "checking" }
@@ -88,7 +84,9 @@ type DemoService = Awaited<ReturnType<typeof loadDemoDataService>>;
 
 export function App() {
   const [authGate, setAuthGate] = useState<AuthGateState>({ mode: "checking" });
-  const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const [activeTab, setTab] = useState<NavTab>("overview");
+  // The old page stays until the new one is ready, instead of flashing "Loading..."
+  const setActiveTab = useCallback((tab: NavTab) => startTransition(() => setTab(tab)), []);
   const [tourOpen, setTourOpen] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const [demoServiceRef, setDemoServiceRef] = useState<DemoService | null>(null);
@@ -109,7 +107,9 @@ export function App() {
   const [simulationState, setSimulationState] = useState<SimulationState>(() =>
     getIdleSimulationState(),
   );
-  const [secondsToNextPoll, setSecondsToNextPoll] = useState(30);
+  const pollSeconds = overview?.pollIntervalSeconds ?? 30;
+  /** True once real data is on screen, so a failed refresh keeps it instead of showing an empty network. */
+  const hasLiveData = useRef(false);
 
   const isDemoActive = isSandbox || onboardingStatus?.dataMode === "demo";
 
@@ -132,6 +132,7 @@ export function App() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
 
   const loadDemoWorkspace = useCallback(async () => {
+    hasLiveData.current = false;
     setSandboxModeActive(true);
     const demo = await loadDemoDataService();
     setDemoServiceRef(demo);
@@ -155,7 +156,6 @@ export function App() {
     setConnectionInfo(conn);
     setNotificationSettings(demo.getNotificationSettings());
     setSimulationState(demo.getSimulationState());
-    setSecondsToNextPoll(ov.pollIntervalSeconds);
   }, []);
 
   const loadLiveWorkspace = useCallback(async () => {
@@ -226,13 +226,19 @@ export function App() {
       setLiveError(live.collector?.error ?? null);
       setNotificationSettings(getDefaultNotificationSettings());
       setSimulationState(getIdleSimulationState());
-      setSecondsToNextPoll(live.collector?.pingSeconds ?? 30);
+      hasLiveData.current = true;
     } catch (err) {
       // Honest failure rule: show error + empty state, NEVER fall back to mock switches!
       const msg =
         err instanceof Error ? err.message : "Could not load live workspace data from backend.";
+      if (msg.includes("HTTP 401")) {
+        // The session ended: back to the sign-in page
+        hasLiveData.current = false;
+        setAuthGate({ mode: "unauthenticated" });
+        return;
+      }
       setLiveError(msg);
-      showEmpty();
+      if (!hasLiveData.current) showEmpty();
     }
   }, [authGate.mode, loadDemoWorkspace]);
 
@@ -414,17 +420,18 @@ export function App() {
 
   useEffect(() => {
     if (!canRenderApp || !polling) return;
-    const timer = window.setInterval(() => {
-      setSecondsToNextPoll((prev) => {
-        if (prev <= 1) {
-          void handleManualPoll();
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const timer = window.setInterval(() => void handleManualPoll(), pollSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [canRenderApp, polling, handleManualPoll]);
+  }, [canRenderApp, polling, pollSeconds, handleManualPoll]);
+
+  // Fetch the other screens once the first one is up, so opening them does not flash "Loading..."
+  useEffect(() => {
+    if (!canRenderApp) return;
+    const timer = window.setTimeout(() => {
+      for (const load of Object.values(SCREENS)) load().catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [canRenderApp]);
 
   const clearContext = () => {
     setSelectedBuildingCode(null);
@@ -569,13 +576,12 @@ export function App() {
       isMockMode={isDemoActive}
       polling={polling}
       pollIntervalSeconds={displayOverview.pollIntervalSeconds}
-      secondsToNextPoll={secondsToNextPoll}
       sshRoutineIntervalLabel={displayOverview.sshRoutineIntervalLabel}
       globalSnmpEnabled={displayOverview.globalSnmpEnabled}
       snmpEnabledDeviceCount={displayOverview.snmpEnabledDeviceCount}
       totalDevices={displayOverview.totalDevices}
       aiGateway={displayOverview.aiGateway}
-      onManualPoll={() => void handleManualPoll()}
+      onManualPoll={handleManualPoll}
       onSelectSearchHit={handleSelectSearchHit}
       authUser={securityStatus?.user ?? null}
       authRole={securityStatus?.role ?? null}
@@ -591,12 +597,12 @@ export function App() {
       {liveError && !isSandbox && (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex flex-wrap items-center justify-between gap-2"
+          className="nodeus-pop-in mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex flex-wrap items-center justify-between gap-2"
         >
           <span className="inline-flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              <strong>Live data problem:</strong> {liveError} Showing the last known status.
+              <strong>Live data problem:</strong> {liveError}{hasLiveData.current && " Showing the last known status."}
             </span>
           </span>
           <button
@@ -610,7 +616,6 @@ export function App() {
         </div>
       )}
 
-      <Suspense fallback={<p className="text-xs text-[#71717a]">Loading...</p>}>
       {activeTab === "overview" &&
         (isLiveBlank ? (
           <WorkspaceEmptyState
@@ -829,7 +834,6 @@ export function App() {
       {activeTab === "logs" && (
         <LogsView logs={campusLogs} onSelectDevice={handleSelectDevice} />
       )}
-      </Suspense>
     </Shell>
     {/* Outside Shell: Shell remounts its children on every page change */}
     {tourOpen && (

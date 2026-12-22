@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-changes-test-"));
 process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
 const { db } = await import("../server/db.js");
 const { parseDraft } = await import("../server/ai-draft.js");
-const { unexpectedLines, whatBroke } = await import("../server/worker/apply.js");
+const { applyVrp, unexpectedLines, whatBroke } = await import("../server/worker/apply.js");
 after(() => {
   db.close();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -110,4 +110,39 @@ it("works out the undo from the current config", () => {
   assert.deepEqual(vrpUndo("interface GigabitEthernet0/0/9", "undo shutdown", "quit"), ["interface GigabitEthernet0/0/9", "shutdown", "quit"]);
   assert.deepEqual(vrpUndo("port-group a", "group-member GigabitEthernet0/0/8 to GigabitEthernet0/0/9", "shutdown", "quit"),
     ["interface GigabitEthernet0/0/8", "undo shutdown", "quit", "interface GigabitEthernet0/0/9", "shutdown", "quit"]);
+});
+
+/** A pretend Huawei switch: it keeps one description, and goes silent on the reads listed in `silent`. */
+function fakeVrp(silent: number[], deadAfter = Infinity) {
+  let description = "old";
+  let reads = 0;
+  let commands = 0;
+  const run = async (cmd: string) => {
+    if (++commands > deadAfter) throw new Error("The switch closed the session.");
+    if (cmd.startsWith("description ")) description = cmd.slice(12);
+    if (cmd !== "display current-configuration") return "";
+    if (silent.includes(++reads)) throw new Error("The switch did not answer in time.");
+    return `${cmd}\ninterface GE1\n description ${description}\n<sw>`;
+  };
+  const ssh = { shell: async () => ({ read: async () => "<sw>", run }) };
+  const apply = () =>
+    applyVrp(
+      ssh as never,
+      { target: {} as never, vendor: "huawei_vrp", commands: ["interface GE1", "description new"], undo: ["interface GE1", "description old"], ports: [] },
+      {} as never,
+    );
+  return { apply, now: () => description };
+}
+
+it("types the undo when the switch goes silent in the middle of a change", async () => {
+  const sw = fakeVrp([2]);
+  const outcome = await sw.apply();
+  assert.equal(outcome.status, "undone");
+  assert.equal(sw.now(), "old");
+});
+
+it("says what is left behind when contact is lost for good", async () => {
+  const outcome = await fakeVrp([], 5).apply();
+  assert.equal(outcome.status, "failed");
+  assert.match(outcome.message, /nothing was saved/);
 });

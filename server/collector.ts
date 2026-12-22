@@ -84,6 +84,11 @@ export function addDeviceEvent(deviceId: string, severity: string, message: stri
 }
 
 const ensureRow = db.prepare(`INSERT OR IGNORE INTO device_health (device_id) VALUES (?)`);
+const readFails = db.prepare(`SELECT h.fails FROM managed_devices d JOIN device_health h ON h.device_id = d.id WHERE d.id = ?`);
+const writePing = db.prepare(`UPDATE device_health SET last_ping_at = ?, latency_ms = ?, fails = ? WHERE device_id = ?`);
+const addSample = db.prepare(`INSERT OR REPLACE INTO ping_samples VALUES (?, ?, ?)`);
+// By device, so it uses the primary key: by time alone it would read the whole table every round
+const dropOldSamples = db.prepare(`DELETE FROM ping_samples WHERE device_id = ? AND at < ?`);
 
 export function recordPings(
   devices: ManagedDeviceRow[],
@@ -97,14 +102,16 @@ export function recordPings(
       if (!byIp.has(d.mgmt_ip)) continue;
       const ms = byIp.get(d.mgmt_ip) ?? null;
       ensureRow.run(d.id);
-      const h = db.prepare(`SELECT fails FROM device_health WHERE device_id = ?`).get(d.id) as {
-        fails: number;
-      };
+      const h = readFails.get(d.id) as { fails: number } | undefined;
+      if (!h) {
+        // Retired while this round was running
+        db.prepare(`DELETE FROM device_health WHERE device_id = ?`).run(d.id);
+        continue;
+      }
       const next = nextStatus(d.status, h.fails, ms);
-      db.prepare(
-        `UPDATE device_health SET last_ping_at = ?, latency_ms = ?, fails = ? WHERE device_id = ?`,
-      ).run(iso, ms, next.fails, d.id);
-      db.prepare(`INSERT OR REPLACE INTO ping_samples VALUES (?, ?, ?)`).run(d.id, now, ms);
+      writePing.run(iso, ms, next.fails, d.id);
+      addSample.run(d.id, now, ms);
+      dropOldSamples.run(d.id, now - KEEP_MS);
       if (next.status !== d.status) {
         db.prepare(`UPDATE managed_devices SET status = ?, updated_at = ? WHERE id = ?`).run(
           next.status,
@@ -141,7 +148,6 @@ export function recordPings(
       );
     }
     db.prepare(`DELETE FROM ping_rounds WHERE at < ?`).run(now - KEEP_MS);
-    db.prepare(`DELETE FROM ping_samples WHERE at < ?`).run(now - KEEP_MS);
     db.prepare(`DELETE FROM device_events WHERE at < ?`).run(new Date(now - 30 * KEEP_MS).toISOString());
   })();
 }

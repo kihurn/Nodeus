@@ -827,10 +827,7 @@ export function TopologyView({
                           edge.status === "unreachable"
                             ? ""
                             : edge.status === "down"
-                              ? "nodeus-link-fault"
-                              : edge.status === "degraded"
-                                ? "nodeus-flow-dash-slow"
-                                : "nodeus-flow-dash"
+                              ? "nodeus-link-fault" : "nodeus-dash"
                         }
                       />
                       {edge.status === "down" && (
@@ -901,7 +898,7 @@ export function TopologyView({
                       transform: "translate(-50%, -50%)",
                     }}
                     title={node.title}
-                    className={`absolute rounded-lg border px-2.5 py-2 text-left transition-all flex items-center gap-2.5 shadow-2xs ${borderCls}`}
+                    className={`absolute rounded-lg border px-2.5 py-2 text-left transition-colors flex items-center gap-2.5 shadow-2xs ${borderCls}`}
                   >
                     <NetworkDeviceIcon
                       kind={node.kind}

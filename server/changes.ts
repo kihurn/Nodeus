@@ -9,7 +9,7 @@ import { getSshHostKeyByIp } from "./discovery/tofu.js";
 import { stripVendorSecrets } from "./scrubber/vendor-secrets.js";
 import { recordAuditEvent } from "./security-audit.js";
 import type { ChangeOutcome } from "./worker/apply.js";
-import type { WorkerClient } from "./worker/worker-transport.js";
+import { NoAnswerError, type WorkerClient } from "./worker/worker-transport.js";
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS changes (
@@ -229,7 +229,9 @@ export function registerChangeRoutes(app: Router, deps: ChangeRouteDeps): void {
         180_000,
       );
     } catch (err) {
-      outcome = { status: "failed", message: err instanceof Error ? err.message : "The change failed.", before: [], after: [] };
+      const why = err instanceof Error ? err.message : "The change failed.";
+      const message = err instanceof NoAnswerError ? `${why} The change may have been made: check the switch before trying again.` : why;
+      outcome = { status: "failed", message, before: [], after: [] };
     }
     const clean = (config: string[]) => stripVendorSecrets(config.join("\n")).text.split("\n");
     const diff = diffLines(clean(outcome.before), clean(outcome.after)).filter((l) => l.kind !== "context");

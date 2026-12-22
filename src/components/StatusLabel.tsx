@@ -22,6 +22,8 @@ interface StatusLabelProps {
     | "acknowledged";
   label?: string;
   compact?: boolean;
+  /** In a history list: what happened then, not what is wrong now */
+  past?: boolean;
 }
 
 const CONFIG = {
@@ -125,7 +127,7 @@ const CONFIG = {
   },
 } as const;
 
-export function StatusLabel({ status, label, compact = false }: StatusLabelProps) {
+export function StatusLabel({ status, label, compact = false, past = false }: StatusLabelProps) {
   const { text, classes, dot, Icon, quietDot } = CONFIG[status];
 
   if (quietDot) {
@@ -136,7 +138,7 @@ export function StatusLabel({ status, label, compact = false }: StatusLabelProps
         } ${classes}`}
       >
         <span
-          className={`h-1.5 w-1.5 rounded-full shrink-0 nodeus-status-up ${dot}`}
+          className={`h-1.5 w-1.5 rounded-full shrink-0 ${dot}`}
           aria-hidden="true"
         />
         <span>{label ?? text}</span>
@@ -146,7 +148,6 @@ export function StatusLabel({ status, label, compact = false }: StatusLabelProps
 
   const isDown = status === "down" || status === "critical";
   const isDeg = status === "degraded" || status === "warning";
-  const isMuted = status === "unreachable" || status === "maintenance";
 
   return (
     <span
@@ -156,18 +157,16 @@ export function StatusLabel({ status, label, compact = false }: StatusLabelProps
     >
       {isDown ? (
         <span className="relative inline-flex h-2 w-2 items-center justify-center shrink-0" aria-hidden="true">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#dc2626] nodeus-status-down" />
+          <span className={`h-1.5 w-1.5 rounded-full bg-[#dc2626] ${past ? "" : "nodeus-status-down"}`} />
         </span>
       ) : isDeg ? (
         <Icon
-          className={`${compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} text-[#d97706] nodeus-status-muted`}
+          className={`${compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} text-[#d97706]`}
           aria-hidden="true"
         />
       ) : (
         <Icon
-          className={`${compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"} ${
-            isMuted ? "nodeus-status-muted" : ""
-          }`}
+          className={compact ? "h-3 w-3 shrink-0" : "h-3.5 w-3.5 shrink-0"}
           aria-hidden="true"
         />
       )}

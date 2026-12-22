@@ -208,6 +208,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <StatusLabel
+                        past
                         status={
                           entry.severity === "critical"
                             ? "critical"

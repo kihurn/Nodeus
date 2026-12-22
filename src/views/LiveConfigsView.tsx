@@ -116,7 +116,9 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
                 <span className={`text-[11px] ${b.status === "success" ? "text-[#6e6a62]" : "text-[#b91c1c]"}`}>
                   {b.status === "success"
                     ? `changed ${formatRelativeTime(b.at ?? "")}`
-                    : "last backup failed: no SSH login"}
+                    : b.status === "never"
+                      ? "not backed up yet"
+                      : "last backup failed"}
                 </span>
               </button>
             </li>

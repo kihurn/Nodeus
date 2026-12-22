@@ -987,6 +987,8 @@ async function startServer() {
     if (found) {
       const ext = path.extname(found);
       res.type(CAMPUS_TYPES[ext] || "text/javascript; charset=utf-8");
+      // The browser keeps its copy but asks each time, so signed-out users still get nothing
+      res.setHeader("Cache-Control", "private, no-cache");
       res.sendFile(found);
       return;
     }
@@ -1016,6 +1018,14 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    // File names under /assets change with their content, so a copy never goes stale
+    app.use(
+      "/assets",
+      express.static(path.join(DIST_CLIENT, "assets"), {
+        fallthrough: false,
+        setHeaders: (res) => res.setHeader("Cache-Control", "public, max-age=31536000, immutable"),
+      }),
+    );
     app.use(express.static(DIST_CLIENT));
     app.get("/{*splat}", (_req, res) => {
       res.sendFile(path.join(DIST_CLIENT, "index.html"));

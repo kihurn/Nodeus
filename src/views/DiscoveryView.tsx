@@ -218,7 +218,7 @@ export function DiscoveryView({
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    idx <= scanStageIdx ? "bg-[#d97706] nodeus-dot-pulse" : "bg-[#c4c4ca]"
+                    idx <= scanStageIdx ? "bg-[#d97706]" : "bg-[#c4c4ca]"
                   }`}
                 />
                 <span className="truncate">{stage}</span>
@@ -343,7 +343,7 @@ export function DiscoveryView({
             return (
               <div
                 key={c.id}
-                className="nodeus-rise-in rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden"
+                className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden"
               >
                 <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3 min-w-0">

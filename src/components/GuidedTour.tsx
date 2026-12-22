@@ -110,15 +110,17 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
         style={{ ...position, width }}
       >
         <div aria-live="polite">
-          <p className="font-mono text-[11px] tabular-nums text-[#6e6a62]">
-            {index + 1} of {steps.length}
-          </p>
-          <h2 id="tour-title" className="mt-1 text-base font-semibold tracking-tight">
-            {step.title}
-          </h2>
-          <p id="tour-body" className="mt-1.5 text-[13px] leading-relaxed text-[#54514b]">
-            {step.body}
-          </p>
+          <div key={index} className="nodeus-fade-in">
+            <p className="font-mono text-[11px] tabular-nums text-[#6e6a62]">
+              {index + 1} of {steps.length}
+            </p>
+            <h2 id="tour-title" className="mt-1 text-base font-semibold tracking-tight">
+              {step.title}
+            </h2>
+            <p id="tour-body" className="mt-1.5 text-[13px] leading-relaxed text-[#54514b]">
+              {step.body}
+            </p>
+          </div>
         </div>
         <div className="mt-4 flex items-center justify-between gap-2">
           <button

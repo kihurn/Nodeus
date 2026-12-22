@@ -6,6 +6,9 @@
 # Auto-discovery is turned off first, so LibreNMS polls only the devices listed here.
 L="docker exec -u librenms librenms lnms"
 for k in xdp ospf bgp; do $L config:set autodiscovery.$k false >/dev/null; done
+# The defaults (24 and 16 at once) need far more than this container's 512 MB: the kernel kills them and they start over
+$L config:set service_poller_workers 4 >/dev/null
+$L config:set service_discovery_workers 2 >/dev/null
 $L config:set geoloc.latlng false >/dev/null   # never send location text to an outside geocoder
 
 if [ -n "$1" ]; then ips=$(tr -d '\r' < "$1" | sed 's/#.*//'); else ips="172.20.20.11 172.20.20.12 172.20.20.13 172.20.20.14"; fi

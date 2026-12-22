@@ -229,7 +229,7 @@ export function PlaceholderView({
             return (
               <article
                 key={inc.id}
-                className={`rounded-lg border bg-[#ffffff] p-5 space-y-4 transition-all ${
+                className={`rounded-lg border bg-[#ffffff] p-5 space-y-4 transition-colors ${
                   isFocused
                     ? "border-[#c4c4ca] ring-2 ring-[#fcbd1c]/25"
                     : "border-[#d7d7db]"

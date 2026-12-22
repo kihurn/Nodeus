@@ -1,3 +1,5 @@
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import type { NextFunction, Request, Response, Router } from "express";
 import type { NodeusRole } from "../src/shared/auth-roles.js";
 import {
@@ -34,8 +36,8 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
   const engineer = [auth, deps.requireRole(["operator", "admin"]), deps.requireMfaForMutations] as never[];
   const { collector } = deps;
 
-  app.get("/api/managed/devices", auth, (_req: Request, res: Response) => {
-    res.json({
+  app.get("/api/managed/devices", auth, async (req: Request, res: Response) => {
+    const body = JSON.stringify({
       dataMode: getServerDataMode(),
       devices: listLiveDevices(),
       latency: latencyHistory(),
@@ -43,6 +45,10 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
         ? { pingSeconds: collector.pingSeconds, sshSeconds: collector.sshSeconds, error: collector.lastError }
         : null,
     });
+    // Every open browser asks for this twice a minute; 160 switches are about 2 MB of text
+    res.type("json").vary("Accept-Encoding");
+    if (!req.acceptsEncodings("gzip")) return void res.send(body);
+    res.set("Content-Encoding", "gzip").send(await promisify(gzip)(body));
   });
 
   app.get("/api/managed/logs", auth, (req: Request, res: Response) => {

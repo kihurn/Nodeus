@@ -78,7 +78,7 @@ export function OverviewView({
     <div className="space-y-4">
       {/* 1. Quiet Discovery Notice (only when pending > 0) */}
       {overview.pendingDiscoveryCount > 0 && (
-        <div className="nodeus-rise-in rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="h-1.5 w-1.5 rounded-full bg-[#fcbd1c] shrink-0 nodeus-status-degraded" aria-hidden="true" />
             <p className="text-[13px] text-[#21201e] truncate">
@@ -103,7 +103,7 @@ export function OverviewView({
       {/* 2. Unified Single-Row KPI Status Strip */}
       <section
         aria-label="Fleet summary"
-        className="nodeus-rise-in rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden"
+        className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden"
         style={{ animationDelay: "30ms" }}
       >
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#d7d7db]">
@@ -124,7 +124,7 @@ export function OverviewView({
             className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors"
           >
             <p className="text-[11px] font-medium text-[#6e6a62] inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-status-up" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
               Up
             </p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
@@ -197,7 +197,7 @@ export function OverviewView({
       {/* 3. Row 1 — 70 : 30 Split: Campus Topology Mini Preview + Campus Latency & Loss */}
       <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4">
         <div
-          className="nodeus-rise-in rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth hover:border-[#c4c4ca] transition-colors flex flex-col overflow-hidden"
+          className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth hover:border-[#c4c4ca] transition-colors flex flex-col overflow-hidden"
           style={{ animationDelay: "60ms" }}
         >
           <div className="px-5 py-3.5 border-b border-[#d7d7db] flex items-center justify-between gap-2">
@@ -231,7 +231,7 @@ export function OverviewView({
         </div>
 
         <div
-          className="nodeus-rise-in rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth p-5 flex flex-col justify-between gap-2"
+          className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth p-5 flex flex-col justify-between gap-2"
           style={{ animationDelay: "90ms" }}
         >
           <div className="space-y-1">
@@ -239,7 +239,7 @@ export function OverviewView({
               <h2 className="text-sm font-semibold text-[#21201e]">Campus Latency &amp; Loss</h2>
               {isLiveStream && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-[#f0f0f1] px-2 py-0.5 font-mono text-[10px] font-medium text-[#54514b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-status-up" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
                   Live
                 </span>
               )}
@@ -268,7 +268,7 @@ export function OverviewView({
       {/* 4. Row 2 — 50 : 50 Split: Buildings & Floors + Top Incident */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div
-          className="nodeus-rise-in rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden"
+          className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden"
           style={{ animationDelay: "120ms" }}
         >
           <div className="border-b border-[#d7d7db] px-5 py-3.5 flex items-center justify-between gap-2">
@@ -287,7 +287,7 @@ export function OverviewView({
                   ? "bg-[#dc2626] nodeus-status-down"
                   : b.status === "degraded"
                     ? "bg-[#d97706] nodeus-status-degraded"
-                    : "bg-[#059669] nodeus-status-up";
+                    : "bg-[#059669]";
 
               return (
                 <div
@@ -338,7 +338,7 @@ export function OverviewView({
         </div>
 
         <div
-          className="nodeus-rise-in rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth flex flex-col overflow-hidden"
+          className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth flex flex-col overflow-hidden"
           style={{ animationDelay: "150ms" }}
         >
           <div className="border-b border-[#d7d7db] px-5 py-3.5 flex items-center justify-between gap-2">
@@ -457,7 +457,7 @@ export function OverviewView({
                 className="w-full px-5 py-2.5 text-left flex flex-wrap items-center justify-between gap-3 hover:bg-[#f0f0f1] transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <StatusLabel status={ev.newStatus} compact />
+                  <StatusLabel status={ev.newStatus} compact past />
                   <span className="font-mono text-xs font-medium text-[#21201e] truncate">
                     {ev.hostname}
                   </span>

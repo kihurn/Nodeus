@@ -159,10 +159,7 @@ export function TopologyMiniPreview({
                 strokeWidth={core.status === "down" ? 1.8 : 1.45}
                 className={
                   core.status === "down"
-                    ? "nodeus-link-fault"
-                    : core.status === "degraded"
-                      ? "nodeus-flow-dash-slow"
-                      : "nodeus-flow-dash"
+                    ? "nodeus-link-fault" : "nodeus-dash"
                 }
               />
             </g>
@@ -178,7 +175,7 @@ export function TopologyMiniPreview({
             y2={coreNodes[1].y}
             stroke="#c4c4ca"
             strokeWidth={1.35}
-            className="nodeus-flow-dash-slow"
+            className="nodeus-dash"
           />
         )}
 
@@ -201,10 +198,7 @@ export function TopologyMiniPreview({
                 strokeWidth={b.status === "down" ? 1.8 : 1.4}
                 className={
                   b.status === "down"
-                    ? "nodeus-link-fault"
-                    : b.status === "degraded"
-                      ? "nodeus-flow-dash-slow"
-                      : "nodeus-flow-dash"
+                    ? "nodeus-link-fault" : "nodeus-dash"
                 }
               />
             </g>
@@ -226,7 +220,7 @@ export function TopologyMiniPreview({
             cy={18}
             r={3.5}
             fill={statusStroke(wanStatus)}
-            className={wanStatus === "degraded" ? "nodeus-svg-warn-breath" : "nodeus-svg-ping-up"}
+            className={wanStatus === "degraded" ? "nodeus-svg-warn-breath" : ""}
           />
           <circle cx={20} cy={18} r={3.5} fill={statusStroke(wanStatus)} />
           <text
@@ -268,7 +262,7 @@ export function TopologyMiniPreview({
                     ? "nodeus-svg-ping-down"
                     : isDeg
                       ? "nodeus-svg-warn-breath"
-                      : "nodeus-svg-ping-up"
+                      : ""
                 }
               />
               <circle
@@ -356,7 +350,7 @@ export function TopologyMiniPreview({
                 </g>
               ) : (
                 <g>
-                  <circle cx={14} cy={18} r={3} fill="#059669" className="nodeus-svg-ping-up" />
+                  <circle cx={14} cy={18} r={3} fill="#059669" />
                   <circle cx={14} cy={18} r={3} fill="#059669" />
                 </g>
               )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Check, CircleAlert, PencilLine, ShieldCheck, Undo2, X } from "lucide-react";
+import { Bot, Check, CircleAlert, Loader2, PencilLine, ShieldCheck, Undo2, X } from "lucide-react";
 import { apiFetch, apiJson } from "../lib/auth-client";
 import { portsNamed } from "../shared/change-guard";
 import type { ConfigDiffLine, SwitchDevice } from "../types/nodeus";
@@ -174,7 +174,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
 
       <section className="space-y-5 rounded-lg border border-[#d7d7db] bg-white p-6 lg:col-span-8">
         {error && (
-          <div role="alert" className="space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-[#b91c1c]">
+          <div role="alert" className="nodeus-pop-in space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-[#b91c1c]">
             <p className="flex items-start gap-2">
               <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" /> {error}
             </p>
@@ -191,7 +191,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
 
         {creating ? (
           <form
-            className="space-y-4"
+            className="nodeus-view-enter space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               void create();
@@ -251,11 +251,12 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
               </label>
             )}
             <button type="submit" disabled={Boolean(busy)} className={primary}>
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               {busy || (byHand ? "Check it" : "Ask for a draft")}
             </button>
           </form>
         ) : change ? (
-          <div className="space-y-5">
+          <div key={change.id} className="nodeus-view-enter space-y-5">
             <header className="space-y-1">
               <h3 className="text-base font-semibold text-[#21201e]">{change.title}</h3>
               <p className="text-xs text-[#6e6a62]">
@@ -308,7 +309,8 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <button type="submit" disabled={Boolean(busy)} className={primary}>
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" /> Approve and apply
+                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Check className="h-3.5 w-3.5" aria-hidden="true" />}{" "}
+                    Approve and apply
                   </button>
                   <button type="button" disabled={Boolean(busy)} onClick={() => void decide("reject")} className={secondary}>
                     <X className="h-3.5 w-3.5" aria-hidden="true" /> Reject
@@ -319,7 +321,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
             )}
 
             {change.result && (
-              <div className="space-y-3 border-t border-[#d7d7db] pt-5">
+              <div className="nodeus-pop-in space-y-3 border-t border-[#d7d7db] pt-5">
                 <p className={`flex items-start gap-2 text-xs font-medium ${change.status === "done" ? "text-[#059669]" : "text-[#b45309]"}`}>
                   {change.status === "done" ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   {change.result}

@@ -99,6 +99,28 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
     const why = /(?:Parsing error|Error)[^\n]*/i.exec(out)?.[0].slice(0, 300) ?? "the switch did not accept it";
     return { status: "failed", message: `Nothing was changed: ${why}`, before, after: before };
   }
+  try {
+    return await confirmSrl(ssh, req, facts, read, before);
+  } catch (err) {
+    return {
+      status: "failed",
+      message: `Lost contact during the change (${reason(err)}). The switch undoes an unconfirmed change by itself within ${CONFIRM_SECONDS} seconds. Check it before trying again.`,
+      before,
+      after: before,
+    };
+  }
+}
+
+const NOT_SAVED = "Applied and checked, but the switch did not confirm saving it. Save it on the switch, or a restart will drop it.";
+const reason = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
+
+async function confirmSrl(
+  ssh: SshConnection,
+  req: ChangeRequest,
+  facts: DeviceFacts,
+  read: (c: SshConnection) => Promise<string[]>,
+  before: string[],
+): Promise<ChangeOutcome> {
   const after = await read(ssh);
   const extra = unexpectedLines(before, after, req.commands);
   const broke = extra.length
@@ -116,26 +138,37 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
     };
   }
   await ssh.exec("tools system configuration confirmed-accept");
-  await ssh.exec("save startup");
-  return { status: "done", message: "Applied, checked and saved.", before, after };
+  // If the checks took longer than the timer, the switch has already undone it
+  const kept = await read(ssh);
+  if (kept.join("\n") !== after.join("\n")) {
+    return {
+      status: kept.join("\n") === before.join("\n") ? "undone" : "failed",
+      message: "The switch did not keep the change: the checks took too long. Try again.",
+      before,
+      after: kept,
+    };
+  }
+  const saved = await ssh.exec("save startup").then(() => true, () => false);
+  return { status: "done", message: saved ? "Applied, checked and saved." : NOT_SAVED, before, after };
 }
 
 /** Older VRP has no timed undo, so the first session stays open to type the undo commands. */
-async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: DeviceFacts): Promise<ChangeOutcome> {
+export async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: DeviceFacts): Promise<ChangeOutcome> {
   const sh = await ssh.shell(VRP_PROMPT);
   await sh.read();
   await sh.run("screen-length 0 temporary");
   const read = async () => vrpOutput(await sh.run("display current-configuration", 60_000)).split("\n");
   const before = await read();
 
-  const refused = await typeAll(sh, req.commands);
-  const extra = refused ? [] : unexpectedLines(before, await read(), req.commands);
-  const broke =
-    refused ??
-    (extra.length
+  const check = async (): Promise<string | null> => {
+    const refused = await typeAll(sh, req.commands);
+    if (refused) return refused;
+    const extra = unexpectedLines(before, await read(), req.commands);
+    return extra.length
       ? `it also changed something nobody asked for (${extra[0].slice(0, 120)})`
-      : await checkAfter(req, facts));
-  if (broke) {
+      : checkAfter(req, facts);
+  };
+  const putBack = async (broke: string): Promise<ChangeOutcome> => {
     const undoRefused = await typeAll(sh, req.undo);
     const after = await read();
     const back = after.join("\n") === before.join("\n");
@@ -147,9 +180,25 @@ async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
       before,
       after,
     };
+  };
+
+  // A slow or dropped session must not leave a half-typed change behind
+  const broke = await check().catch(reason);
+  if (broke) {
+    return putBack(broke).catch((err: unknown) => ({
+      status: "failed" as const,
+      message: `Lost contact during the change (${reason(err)}). Part of it may be active, but nothing was saved: restarting the switch returns it to its saved config.`,
+      before,
+      after: before,
+    }));
   }
-  const after = await read();
-  if (/\[Y\/N\]/i.test(await sh.run("save"))) await sh.run("y", 60_000);
+  let after = before;
+  try {
+    after = await read();
+    if (/\[Y\/N\]/i.test(await sh.run("save"))) await sh.run("y", 60_000);
+  } catch {
+    return { status: "done", message: NOT_SAVED, before, after };
+  }
   return { status: "done", message: "Applied, checked and saved.", before, after };
 }
 

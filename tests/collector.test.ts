@@ -93,3 +93,14 @@ it("builds the uplink tree from the seed outward", () => {
   const parents = Object.fromEntries(buildTree(["10.0.0.1"], found).map((r) => [r.hostname, r.parentRef]));
   assert.deepEqual(parents, { core: null, dist: "core", edge: "dist", island: null });
 });
+
+it("drops samples older than a day and ignores a device retired during the round", () => {
+  const devices = listManagedDevices();
+  const count = (id: string) =>
+    (db.prepare(`SELECT count(*) AS n FROM ping_samples WHERE device_id = ?`).get(id) as { n: number }).n;
+  const later = Date.now() + 2 * 24 * 3_600_000;
+  recordPings([...devices, { ...devices[0], id: "gone", mgmt_ip: "10.0.0.9" }], [{ ip: "10.0.0.1", ms: 1 }, { ip: "10.0.0.9", ms: 1 }], later);
+  assert.equal(count("core"), 1);
+  assert.equal(count("gone"), 0);
+  assert.equal(db.prepare(`SELECT 1 FROM device_health WHERE device_id = 'gone'`).get(), undefined);
+});

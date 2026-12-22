@@ -26,6 +26,9 @@ export interface WorkerClientOptions {
   getFingerprint: (ip: string) => string | null;
 }
 
+/** No answer at all: unlike an error reply, this does not say whether the work was done. */
+export class NoAnswerError extends Error {}
+
 /** The gateway's side of the collector: every ping and SSH session runs in the worker container. */
 export class WorkerClient implements ScanTransport {
   readonly kind = "real_ssh" as const;
@@ -53,7 +56,7 @@ export class WorkerClient implements ScanTransport {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
-      throw new Error("The collector container does not answer.");
+      throw new NoAnswerError("The collector container does not answer.");
     }
     const data = (await res.json().catch(() => ({}))) as T & { message?: string };
     if (!res.ok) throw new Error(data.message ?? `Collector error (HTTP ${res.status}).`);

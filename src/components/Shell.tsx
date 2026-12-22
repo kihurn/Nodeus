@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bot,
   Cable,
@@ -36,13 +36,12 @@ interface ShellProps {
   isMockMode: boolean;
   polling: boolean;
   pollIntervalSeconds: number;
-  secondsToNextPoll: number;
   sshRoutineIntervalLabel: string;
   globalSnmpEnabled: boolean;
   snmpEnabledDeviceCount: number;
   totalDevices: number;
   aiGateway: AiGatewayConfig;
-  onManualPoll: () => void;
+  onManualPoll: () => Promise<void>;
   onSelectSearchHit: (hit: SearchHit) => void;
   authUser?: { name: string; email: string } | null;
   authRole?: NodeusRole | null;
@@ -127,7 +126,6 @@ export function Shell({
   isMockMode,
   polling,
   pollIntervalSeconds,
-  secondsToNextPoll,
   sshRoutineIntervalLabel,
   globalSnmpEnabled,
   snmpEnabledDeviceCount,
@@ -148,6 +146,12 @@ export function Shell({
   children,
 }: ShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await onManualPoll();
+    setRefreshing(false);
+  };
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -203,13 +207,6 @@ export function Shell({
 
   const aiLabel = getAiShortLabel(aiGateway);
   const aiOnline = aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
-  const pollElapsedPct =
-    pollIntervalSeconds > 0
-      ? Math.min(
-          100,
-          Math.max(0, ((pollIntervalSeconds - secondsToNextPoll) / pollIntervalSeconds) * 100),
-        )
-      : 0;
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#21201e] border-r border-[#383530] px-3 py-4 overflow-y-auto text-[#f5f4f0]">
@@ -332,7 +329,7 @@ export function Shell({
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                  aiOnline ? "bg-[#0284c7] nodeus-status-up" : "bg-[#059669] nodeus-status-up"
+                  aiOnline ? "bg-[#0284c7]" : "bg-[#059669]"
                 }`}
                 aria-hidden="true"
               />
@@ -476,27 +473,26 @@ export function Shell({
             <div className="hidden sm:inline-flex items-stretch rounded-full border border-[#d7d7db] bg-white overflow-hidden divide-x divide-[#d7d7db]">
               <button
                 type="button"
-                onClick={onManualPoll}
-                title={polling ? `Run ICMP poll now (${secondsToNextPoll}s)` : "No collector is attached. Click to reload."}
+                onClick={() => void refresh()}
+                disabled={refreshing}
+                title={polling ? "Refresh now" : "No collector is attached. Click to reload."}
                 className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "nodeus-status-up bg-[#059669]" : "bg-[#6e6a62]"}`}
+                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "bg-[#059669]" : "bg-[#6e6a62]"}`}
                   aria-hidden="true"
                 />
                 <span className="font-mono text-[11px] tabular-nums">
                   {polling ? `ICMP ${pollIntervalSeconds}s` : "Polling off"}
                 </span>
-                <RefreshCw className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-0 right-0 bottom-0 h-[1.5px] bg-transparent"
-                >
+                <RefreshCw className={`h-3 w-3 text-[#6e6a62] ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+                {polling && (
                   <span
-                    className="block h-full bg-[#059669]/50 transition-[width] duration-700 ease-linear"
-                    style={{ width: `${pollElapsedPct}%` }}
+                    aria-hidden="true"
+                    className="nodeus-poll-sweep pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-[#059669]/50"
+                    style={{ animationDuration: `${pollIntervalSeconds}s` }}
                   />
-                </span>
+                )}
               </button>
 
               <button
@@ -608,9 +604,12 @@ export function Shell({
         )}
 
         <main className="flex-1 px-4 py-5 lg:px-7 lg:py-6 max-w-[1440px] w-full mx-auto">
-          <div key={activeTab} className="nodeus-view-enter">
-            {children}
-          </div>
+          {/* Outside the keyed div: a new boundary would always show its fallback first */}
+          <Suspense fallback={<p className="text-xs text-[#6e6a62]">Loading...</p>}>
+            <div key={activeTab} className="nodeus-view-enter">
+              {children}
+            </div>
+          </Suspense>
         </main>
       </div>
     </div>
