@@ -567,6 +567,8 @@ export async function testAiConnection(
 }
 
 export interface DiagnoseRequest {
+  /** Replaces the default diagnosis instructions */
+  system?: string;
   configText?: string;
   freeTextFields?: Record<string, string>;
   knownEntities?: ScrubKnownEntities;
@@ -681,9 +683,8 @@ export async function diagnoseWithAi(req: DiagnoseRequest): Promise<DiagnoseResp
         {
           role: "system",
           content: [
-            "You are a concise read-only campus network diagnostics analyst for Nodeus.",
-            "Analyze the provided telemetry excerpt and output a brief root-cause hypothesis and 2–3 safe read-only verification checks.",
-            "Do NOT propose destructive commands or ask for passwords/secrets.",
+            req.system ??
+              "You are a concise read-only campus network diagnostics analyst for Nodeus. Analyze the provided telemetry excerpt and output a brief root-cause hypothesis and 2–3 safe read-only verification checks. Do NOT propose destructive commands or ask for passwords/secrets.",
             UNTRUSTED_TELEMETRY_SYSTEM_NOTE,
           ].join(" "),
         },

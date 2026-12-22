@@ -66,6 +66,9 @@ const ReportsSettingsView = lazy(() =>
 const AddSwitchView = lazy(() =>
   import("./views/AddSwitchView").then((m) => ({ default: m.AddSwitchView })),
 );
+const ChangesView = lazy(() =>
+  import("./views/ChangesView").then((m) => ({ default: m.ChangesView })),
+);
 const TopologyView = lazy(() =>
   import("./views/TopologyView").then((m) => ({ default: m.TopologyView })),
 );
@@ -705,6 +708,15 @@ export function App() {
             onFinished={() => void loadLiveWorkspace()}
             onOpenDevices={() => setActiveTab("devices")}
           />
+        ))}
+
+      {activeTab === "changes" &&
+        (isDemoActive || !securityStatus || securityStatus.role === "viewer" ? (
+          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+            {isDemoActive ? "Leave the sample data to make real changes." : "Only engineers can change switches."}
+          </p>
+        ) : (
+          <ChangesView devices={devices} />
         ))}
 
       {activeTab === "reports" && (

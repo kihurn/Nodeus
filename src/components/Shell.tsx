@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bot,
   Cable,
+  PencilLine,
   FileBarChart2,
   FileDiff,
   GitBranch,
@@ -75,6 +76,7 @@ const NAV_GROUPS: NavGroup[] = [
     heading: "Build",
     items: [
       { id: "add-switch", label: "Add a switch", Icon: Cable },
+      { id: "changes", label: "Changes", Icon: PencilLine },
       { id: "discovery", label: "Discovery", Icon: Radar },
     ],
   },
@@ -95,6 +97,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   topology: "Topology",
   discovery: "Discovery",
   "add-switch": "Add a switch",
+  changes: "Changes",
   "ai-diagnostics": "Diagnostics",
   drift: "Drift",
   "config-backups": "Config Backups",

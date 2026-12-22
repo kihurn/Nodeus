@@ -4,6 +4,8 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { parseIpv4Cidr, validateDeclaredCidrs, validateSeedIp } from "../discovery/cidr-guard.js";
 import type { TransportNeighborRecord, TransportSshVerifyResult } from "../discovery/scan-engine.js";
 import { asVendor, buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.js";
+import { checkChange } from "../../src/shared/change-guard.js";
+import { applyChange } from "./apply.js";
 import { LiveTransport } from "./live-transport.js";
 import type { SshLogin } from "./ssh.js";
 
@@ -96,6 +98,33 @@ export function createProbeServer(options: CreateProbeServerOptions) {
       ...about,
       ...(await transport.facts(ip.ip, login, req.body?.fingerprint ?? null, vendor)),
     });
+  });
+
+  // The only path that changes a switch. The rules are checked again here, so a fault or a break-in
+  // in the gateway cannot push something they forbid.
+  app.post("/internal/change", async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const ip = validateSeedIp(String(body.hostIp ?? ""));
+    if (!ip.ok) return badRequest(res, "invalid_host_ip", ip.error);
+    const login = asLogin(body.login);
+    if (!login) return badRequest(res, "no_login", "A switch login is needed.");
+    if (typeof body.fingerprint !== "string") return badRequest(res, "no_host_key", "The switch identity is unknown.");
+    const vendor = String(body.vendor) as SwitchVendor;
+    const [commands, undo] = [list(body.commands), list(body.undo)];
+    const target = { vendor, uplinkPorts: list(body.uplinkPorts) };
+    const problems = [...checkChange(target, commands), ...checkChange(target, undo)];
+    if (problems.length) return badRequest(res, "refused_by_rules", problems[0]);
+    if (!transport) return void res.status(503).json({ ...about, message: NOT_ATTACHED });
+    res.json(
+      await applyChange({
+        target: { hostIp: ip.ip, login, expectedFingerprint: body.fingerprint },
+        vendor,
+        commands,
+        undo,
+        ports: list(body.ports),
+      }),
+    );
   });
 
   app.post("/internal/preflight", async (req, res) => {

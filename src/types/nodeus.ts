@@ -5,6 +5,7 @@ export type NavTab =
   | "topology"
   | "discovery"
   | "add-switch"
+  | "changes"
   | "ai-diagnostics"
   | "drift"
   | "config-backups"

@@ -27,6 +27,8 @@ export interface SshConnection {
   fingerprint: string;
   /** Runs one command and returns its output. */
   exec(command: string, stdin?: string): Promise<{ code: number; output: string }>;
+  /** Types several lines into one plain (no terminal) session and returns everything printed. */
+  batch(lines: string[]): Promise<string>;
   /** Interactive session for switches that only offer a prompt. */
   shell(prompt: RegExp): Promise<ShellSession>;
   close(): void;
@@ -129,6 +131,25 @@ export function connectSsh(target: SshTarget, timeoutMs = 8_000): Promise<SshCon
                 ok({ code: code ?? 0, output: stripAnsi(output) });
               });
               if (stdin !== undefined) stream.end(stdin);
+            }),
+          ),
+        batch: (lines) =>
+          new Promise((ok, fail) =>
+            client.shell(false, (err, stream) => {
+              if (err) return fail(err);
+              let output = "";
+              const add = (d: Buffer) => void (output += d.toString("utf8"));
+              const timer = setTimeout(() => {
+                stream.close();
+                fail(new Error("The switch did not answer in time."));
+              }, 60_000);
+              stream.on("data", add);
+              stream.stderr.on("data", add);
+              stream.on("close", () => {
+                clearTimeout(timer);
+                ok(stripAnsi(output));
+              });
+              stream.end(`${lines.join("\n")}\n`);
             }),
           ),
         shell: (prompt) =>

@@ -94,6 +94,9 @@ export class VrpSession {
   }
 
   apply(lines, cmd) {
+    // Lab fault: this description cuts the uplink until it is removed, to practise the automatic undo
+    if (cmd === "description simulate-fault") [this.state.neighbor, this.state.lost] = [null, this.state.neighbor];
+    if (cmd === "undo description" && this.state.lost) [this.state.neighbor, this.state.lost] = [this.state.lost, null];
     const undo = /^undo (.+)$/.exec(cmd);
     if (undo) {
       const i = lines.findIndex((l) => l === undo[1] || l.startsWith(`${undo[1]} `));

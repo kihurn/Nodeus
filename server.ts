@@ -26,6 +26,8 @@ import { registerDiscoveryRoutes } from "./server/discovery/routes.js";
 import { WorkerClient } from "./server/worker/worker-transport.js";
 import { Collector } from "./server/collector.js";
 import { netboxConfigured, syncNetbox } from "./server/netbox.js";
+import { draftWithAi } from "./server/ai-draft.js";
+import { registerChangeRoutes } from "./server/changes.js";
 import { registerStagingRoutes } from "./server/staging-routes.js";
 import { registerDeviceRoutes } from "./server/device-routes.js";
 import { readDiscoverySecret } from "./server/discovery/db.js";
@@ -378,6 +380,15 @@ async function startServer() {
         if (netboxConfigured) await syncNetbox();
       })();
     },
+  });
+  registerChangeRoutes(app, {
+    requireAuth,
+    requireRole,
+    requireMfaForMutations,
+    getClientIp,
+    worker,
+    collector,
+    draftWithAi,
   });
   registerStagingRoutes(app, {
     requireAuth,
