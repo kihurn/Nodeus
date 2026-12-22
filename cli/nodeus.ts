@@ -823,6 +823,7 @@ Usage:
   nodeus restore-verify <archive> [--passphrase-env <VAR>]
   nodeus upgrade [--dir <path>] [--passphrase-env <VAR>]
   nodeus demo [--port <n>] [--dir <path>]
+  nodeus admin create [--dir <path>]
   nodeus admin reset-mfa --email <addr> [--dir <path>] [--confirm-host-recovery] [--reason <text>]
 `);
 }
@@ -1075,6 +1076,19 @@ async function main(): Promise<void> {
     );
     if (code !== 0) throw new Error(`Demo compose exited with code ${code}.`);
     console.log(`Isolated Nodeus demo running at http://127.0.0.1:${demoPort} (ephemeral tmpfs, live volume untouched).`);
+    return;
+  }
+
+  if (cmd === "admin" && sub === "create") {
+    const { args, env } = composeCall(loadConfigFile(configPath), envPath, [
+      "exec",
+      "nodeus-gateway",
+      "node",
+      "dist-server/server/ops/create-admin.js",
+    ]);
+    if (runCompose(requireRuntime(), args, env) !== 0) {
+      throw new Error("No administrator was created. Is Nodeus started?");
+    }
     return;
   }
 

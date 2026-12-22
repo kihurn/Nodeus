@@ -442,7 +442,7 @@ export function AuthView({
                   Sign in to Nodeus
                 </h2>
                 <p className="text-xs text-[#54514b]">
-                  Enter your credentials or authenticate with a registered passkey.
+                  Administrators and engineers sign in here.
                 </p>
               </div>
 
@@ -530,6 +530,11 @@ export function AuthView({
                 <Fingerprint className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
                 <span>Sign in with Passkey</span>
               </button>
+
+              <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+                No account? Ask an administrator. Administrators who are locked out can run{" "}
+                <span className="font-mono text-[#21201e]">nodeus admin create</span> on the server.
+              </p>
 
               {import.meta.env.DEV && onDevPreviewLogin && (
                 <div className="flex items-center justify-between gap-2 border-t border-[#d7d7db] pt-3 text-[11px] text-[#6e6a62]">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bot,
   Cable,
+  CircleHelp,
   PencilLine,
   FileBarChart2,
   FileDiff,
@@ -48,6 +49,7 @@ interface ShellProps {
   mfaRequired?: boolean;
   mfaEnrolled?: boolean;
   onSignOut?: () => void;
+  onOpenGuide: () => void;
   authOfflineBanner?: boolean;
   siteName?: string;
   isSandbox?: boolean;
@@ -138,6 +140,7 @@ export function Shell({
   mfaRequired = false,
   mfaEnrolled = false,
   onSignOut,
+  onOpenGuide,
   authOfflineBanner = false,
   siteName = "Primary Site",
   isSandbox = false,
@@ -240,6 +243,7 @@ export function Shell({
                 return (
                   <button
                     key={id}
+                    data-tour={`nav-${id}`}
                     type="button"
                     onClick={() => handleSelectNav(id)}
                     aria-current={active ? "page" : undefined}
@@ -399,6 +403,7 @@ export function Shell({
 
           <div
             ref={searchBoxRef}
+            data-tour="search"
             className="relative flex-1 min-w-[110px] sm:min-w-[200px] max-w-md mx-auto"
           >
             <div className="relative flex items-center">
@@ -524,6 +529,18 @@ export function Shell({
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">{aiLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              data-tour="guide"
+              onClick={onOpenGuide}
+              title="Show the guide"
+              aria-label="Show the guide"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-white px-2 py-1.5 text-[11px] font-medium text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#21201e] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+            >
+              <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">Guide</span>
             </button>
           </div>
         </header>

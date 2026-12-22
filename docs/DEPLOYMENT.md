@@ -50,7 +50,12 @@ nodeus start --bind-lan --domain nodeus.company.com
 - **`nodeus restore-verify <archive>`**: verifies decryption, GCM auth tag, SHA-256 checksum, and SQLite `PRAGMA integrity_check` without touching the live database.
 - **`nodeus upgrade`**: backs up, rebuilds from the current checkout, and goes back to the previous images if `/api/health` fails. Backup, upgrade and MFA reset need Nodeus to be running.
 
-## 6. Emergency MFA Recovery (Physical Host Only)
+## 6. Administrator Recovery (Physical Host Only)
+```bash
+nodeus admin create
+```
+Asks for an email and password, then makes an administrator. For an existing account it sets the new password and signs out its sessions; MFA stays on.
+
 ```bash
 nodeus admin reset-mfa --email admin@company.com
 ```

@@ -78,6 +78,12 @@ Inside the `ideabase-lab` distro, after `sh start.sh`:
 sh lab/nodeus.sh up -d --build     # http://localhost:3000
 ```
 
+Make your own administrator, or set a new password for one (it asks for the password in the terminal):
+
+```sh
+sh lab/nodeus.sh exec nodeus-gateway node dist-server/server/ops/create-admin.js
+```
+
 Subnet to scan `172.20.20.0/27`, first switch `172.20.20.11`, login `nodeus_ro` with `LAB_SSH_PASSWORD`; `netops` with the same password may change things. For the AI, set `AI_MODE=local`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` and `AI_REASONING_EFFORT=none` in `.env`.
 
 Console setup without a switch: run `await import("/lab-sim/browser.mjs")` in the browser console on the Nodeus page, then press Connect. `lab/sim/run.sh` puts the result on the lab network. A port description of `simulate-fault` cuts that switch's uplink, to see the automatic undo.

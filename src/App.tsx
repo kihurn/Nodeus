@@ -2,9 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { WorkspaceEmptyState } from "./components/onboarding/WorkspaceEmptyState";
 import type { AuthSecurityStatus } from "./components/SecuritySettingsSection";
+import { GuidedTour } from "./components/GuidedTour";
 import { Shell } from "./components/Shell";
 import { useSimulatedLiveStream } from "./hooks/useSimulatedLiveStream";
 import { apiFetch, authClient, recordClientAuditEvent } from "./lib/auth-client";
+import { tourSteps } from "./lib/tour";
 import type {
   CollectorConnectionInfo,
   OnboardingStatusResponse,
@@ -87,6 +89,7 @@ type DemoService = Awaited<ReturnType<typeof loadDemoDataService>>;
 export function App() {
   const [authGate, setAuthGate] = useState<AuthGateState>({ mode: "checking" });
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const [tourOpen, setTourOpen] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const [demoServiceRef, setDemoServiceRef] = useState<DemoService | null>(null);
   const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatusResponse | null>(null);
@@ -515,7 +518,13 @@ export function App() {
     return (
       <AuthView
         needsBootstrap={authGate.mode === "bootstrap"}
-        onAuthenticated={checkAuthState}
+        onAuthenticated={async () => {
+          await checkAuthState();
+          // Opens after every sign-in for now, not on a page reload. For new users only, check a
+          // "seen" flag per user here.
+          setActiveTab("overview");
+          setTourOpen(true);
+        }}
         onDevPreviewLogin={import.meta.env.DEV ? handleDevPreviewLogin : undefined}
       />
     );
@@ -550,6 +559,7 @@ export function App() {
     onboardingStatus?.mapPack === "sunway_campus";
 
   return (
+    <>
     <Shell
       activeTab={activeTab}
       onSelectTab={handleSelectTab}
@@ -572,6 +582,7 @@ export function App() {
       mfaRequired={securityStatus?.mfaRequired ?? false}
       mfaEnrolled={securityStatus?.mfaEnrolled ?? false}
       onSignOut={securityStatus ? () => void handleSignOut() : undefined}
+      onOpenGuide={() => setTourOpen(true)}
       authOfflineBanner={authGate.mode === "offline-dev"}
       siteName={onboardingStatus?.profile.siteName ?? "Primary Site"}
       isSandbox={isSandbox}
@@ -820,5 +831,20 @@ export function App() {
       )}
       </Suspense>
     </Shell>
+    {/* Outside Shell: Shell remounts its children on every page change */}
+    {tourOpen && (
+      <GuidedTour
+        steps={tourSteps(
+          securityStatus?.role ?? null,
+          Boolean(securityStatus?.mfaRequired && !securityStatus.mfaEnrolled),
+        )}
+        onOpenTab={setActiveTab}
+        onClose={() => {
+          setTourOpen(false);
+          setActiveTab("overview");
+        }}
+      />
+    )}
+    </>
   );
 }
