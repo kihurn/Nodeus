@@ -89,7 +89,7 @@ Subnet to scan `172.20.20.0/27`, first switch `172.20.20.11`, login `nodeus_ro` 
 
 Console setup without a switch: run `await import("/lab-sim/browser.mjs")` in the browser console on the Nodeus page, then press Connect. `lab/sim/run.sh` puts the result on the lab network. A port description of `simulate-fault` cuts that switch's uplink, to see the automatic undo.
 
-For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`).
+For Docker: `npm ci --ignore-scripts && npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`).
 
 ## Notes
 

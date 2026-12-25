@@ -13,7 +13,7 @@ sudo usermod -aG docker "$USER"
 ```
 In the Nodeus folder:
 ```bash
-npm ci && npm run cli:build
+npm ci --ignore-scripts && npm run cli:build   # nothing is compiled here: Docker does that
 sudo npm link          # makes the nodeus command
 nodeus start           # first start also creates the secrets in ~/.nodeus
 nodeus admin create    # your own administrator
