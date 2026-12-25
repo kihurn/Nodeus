@@ -15,7 +15,8 @@ import type {
   StateChangeEvent,
   SwitchDevice,
 } from "../types/nodeus";
-import { BUILDING_DIRECTORY, parseUniformHostname } from "../utils/hostnameParser";
+import { SEP } from "../shared/switch-groups";
+import { BUILDING_DIRECTORY, floorLabel, parseUniformHostname } from "../utils/hostnameParser";
 
 const NOW = Date.now();
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -70,6 +71,7 @@ function buildDevice(seed: DeviceSeed): SwitchDevice {
     model: seed.model,
     osVersion: seed.osVersion,
     uplinkParentId: seed.parent,
+    group: BUILDING_DIRECTORY[buildingCode] + SEP + floorLabel(floor),
     stateType: "hard",
     retryCount: down ? "3/3" : "0/3",
     isFlapping: status === "degraded",

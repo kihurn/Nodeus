@@ -1,18 +1,10 @@
 import type { TopologyGlyphKind } from "../components/NetworkDeviceIcon";
 import type { DeviceRole, EffectiveDeviceStatus, SwitchDevice } from "../types/nodeus";
 import { compareGroups, groupPath, inGroup, parentGroup, withParents } from "../shared/switch-groups";
-import {
-  BUILDING_DIRECTORY,
-  FLOOR_VALUES,
-  floorLabel,
-  ROLE_LABELS,
-  ROLE_PLURAL_LABELS,
-} from "../utils/hostnameParser";
+import { ROLE_LABELS, ROLE_PLURAL_LABELS } from "../utils/hostnameParser";
 
-/** What the page is opened on. Empty is the whole campus. floor "" means "no floor on record". */
+/** What the page is opened on. Empty is the whole campus. */
 export interface TopologyScope {
-  building?: string;
-  floor?: string;
   role?: DeviceRole;
   /** A switch group and all groups inside it. "" means "in no group" */
   group?: string;
@@ -51,7 +43,7 @@ const ROLE_ORDER = UPPER_ROWS.flat();
 /** More of one role than this in an upper row becomes one tile */
 const FOLD_OVER = 4;
 
-/** The tile that stands for the place the page is opened on */
+/** The tile that stands for the level the page is opened on */
 export const HERE = "here";
 
 export const NO_GROUP = "No group";
@@ -124,28 +116,26 @@ function fold(devices: SwitchDevice[]): TopologyTile[] {
 
 export function inScope(d: SwitchDevice, scope: TopologyScope): boolean {
   return (
-    (scope.building === undefined || d.location.buildingCode === scope.building) &&
-    (scope.floor === undefined || (d.location.floor as string) === scope.floor) &&
     (scope.role === undefined || d.role === scope.role) &&
     (scope.group === undefined || inGroup(d.group, scope.group))
   );
 }
 
 /**
- * One level of the network: buildings, then floors, then switches. Or groups, the groups inside them, then switches.
+ * One level of the network: groups, the groups inside them, then switches.
  * The number of tiles depends on the level, not on how many switches there are.
  */
 export function buildTopology(
   all: SwitchDevice[],
   scope: TopologyScope,
-  { problemsOnly = false, limit = 60, byGroup = false } = {},
+  { problemsOnly = false, limit = 60 } = {},
 ): TopologyPicture {
   const byId = new Map(all.map((d) => [d.id, d]));
   const scoped = all.filter((d) => inScope(d, scope));
   const shown = problemsOnly ? scoped.filter(isProblem) : scoped;
 
   let tiles: TopologyTile[];
-  if (scope.role !== undefined || scope.floor !== undefined || scope.group !== undefined) {
+  if (scope.role !== undefined || scope.group !== undefined) {
     // A group shows the groups directly inside it, then its own switches
     let own = shown;
     let inner: TopologyTile[] = [];
@@ -156,7 +146,7 @@ export function buildTopology(
         .sort(([a], [b]) => compareGroups(a, b))
         .map(([group, list]) => groupTile(`group:${group}`, groupPath(group)[level], list, { group }));
     }
-    // Access points can be ten times the switches, so a floor shows them as one tile
+    // Access points can be ten times the switches, so a group shows them as one tile
     const aps = scope.role === undefined ? own.filter((d) => d.role === "ap") : [];
     const single = aps.length > 1 ? own.filter((d) => d.role !== "ap") : [...own];
     tiles = single
@@ -169,19 +159,10 @@ export function buildTopology(
       tiles.unshift(groupTile("role:ap", ROLE_PLURAL_LABELS.ap, aps, { ...scope, role: "ap" }, "ap"));
     }
     tiles.unshift(...inner);
-  } else if (scope.building !== undefined) {
-    tiles = [...groupBy(shown, (d) => d.location.floor as string)]
-      .sort(([a], [b]) => rank(FLOOR_VALUES, a) - rank(FLOOR_VALUES, b) || byName(a, b))
-      .map(([floor, list]) => groupTile(`floor:${floor}`, floorLabel(floor), list, { ...scope, floor }));
-  } else if (byGroup) {
+  } else {
     tiles = [...groupBy(shown, (d) => groupPath(d.group ?? "")[0] ?? "")]
       .sort(([a], [b]) => Number(!a) - Number(!b) || compareGroups(a, b))
       .map(([group, list]) => groupTile(`group:${group}`, group || NO_GROUP, list, { group }));
-  } else {
-    const known = Object.keys(BUILDING_DIRECTORY);
-    tiles = [...groupBy(shown, (d) => d.location.buildingCode as string)]
-      .sort(([a, x], [b, y]) => rank(known, a) - rank(known, b) || byName(x[0].location.building, y[0].location.building))
-      .map(([code, list]) => groupTile(`building:${code}`, list[0].location.building, list, { building: code }));
   }
 
   const tileOf = new Map<string, string>();
@@ -218,17 +199,11 @@ export function buildTopology(
     t.uplinks = [...links];
   }
 
-  // A place that nothing on record feeds still gets a tile of its own to group its contents under
+  // A level that nothing on record feeds still gets a tile of its own to group its contents under
   if (upper.length === 0 && tiles.length > 0 && scope.role === undefined) {
-    const here =
-      scope.group !== undefined
-        ? (groupPath(scope.group).pop() ?? NO_GROUP)
-        : scope.floor !== undefined
-          ? floorLabel(scope.floor)
-          : scoped[0].location.building;
+    const here = campus ? "Campus" : (groupPath(scope.group ?? "").pop() ?? NO_GROUP);
     const above = parentGroup(scope.group ?? "");
-    const back = scope.floor !== undefined ? { building: scope.building } : above ? { group: above } : {};
-    upper = [[groupTile(HERE, campus ? "Campus" : here, scoped, back)]];
+    upper = [[groupTile(HERE, here, scoped, above ? { group: above } : {})]];
   }
   [...upper, tiles].forEach((row, i, rows) => {
     for (const t of row) if (i > 0 && t.uplinks.length === 0) t.groupedUnder = rows[i - 1][0].id;

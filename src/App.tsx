@@ -139,6 +139,7 @@ export function App() {
   const displayDevices = isDemoActive ? simulated.devices : devices;
 
   // Navigation context passed from Overview / Global Search
+  const [topologyGroup, setTopologyGroup] = useState<string | null>(null);
   const [selectedBuildingCode, setSelectedBuildingCode] = useState<BuildingCode | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<CampusFloor | null>(null);
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<DeviceStatus | "all">("all");
@@ -458,6 +459,7 @@ export function App() {
 
   const clearContext = () => {
     setSelectedBuildingCode(null);
+    setTopologyGroup(null);
     setSelectedFloor(null);
     setSelectedStatusFilter("all");
     setSelectedRoleFilter("all");
@@ -482,9 +484,9 @@ export function App() {
     setActiveTab("devices");
   };
 
-  const handleOpenTopologyBuilding = (buildingCode: BuildingCode) => {
+  const handleOpenTopology = (group?: string) => {
     clearContext();
-    setSelectedBuildingCode(buildingCode);
+    setTopologyGroup(group ?? null);
     setActiveTab("topology");
   };
 
@@ -662,7 +664,7 @@ export function App() {
             devices={displayDevices}
             isLiveStream={isDemoActive ? simulated.isSimulated : true}
             onNavigateTab={handleSelectTab}
-            onOpenTopologyBuilding={handleOpenTopologyBuilding}
+            onOpenTopology={handleOpenTopology}
             onFilterDevicesByStatus={handleFilterDevicesByStatus}
             onSelectBuildingFloor={handleSelectBuildingFloor}
             onSelectDevice={handleSelectDevice}
@@ -678,7 +680,7 @@ export function App() {
           allowSunwayMap={allowSunwayMap}
           devices={displayDevices}
           onSelectDevice={handleSelectDevice}
-          onOpenTopology={() => setActiveTab("topology")}
+          onOpenTopology={() => handleOpenTopology()}
         />
       )}
 
@@ -836,7 +838,9 @@ export function App() {
             devices={displayDevices}
             aiGateway={displayOverview.aiGateway}
             simulationActive={simulationState.active}
-            focusedBuildingCode={selectedBuildingCode}
+            focusedGroup={topologyGroup}
+            groups={isDemoActive ? undefined : switchGroups}
+            groupActions={groupActions}
             onSelectDevice={handleSelectDevice}
           />
         ))}

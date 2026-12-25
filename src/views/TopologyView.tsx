@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight, GitBranch, X } from "lucide-react";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
+import { useAppInfo } from "../components/AppContext";
+import { GroupButtons, type GroupActions } from "../components/SwitchGroups";
 import { UnreachableTracePanel } from "../components/UnreachableTracePanel";
 import {
   buildTopology,
@@ -16,14 +18,19 @@ import {
   type TopologyTile,
 } from "../services/topology";
 import { groupPath, withParents } from "../shared/switch-groups";
-import type { AiGatewayConfig, BuildingCode, EffectiveDeviceStatus, SwitchDevice } from "../types/nodeus";
-import { floorLabel, ROLE_PLURAL_LABELS } from "../utils/hostnameParser";
+import type { SwitchGroup } from "../services/liveDataAdapter";
+import type { AiGatewayConfig, EffectiveDeviceStatus, SwitchDevice } from "../types/nodeus";
+import { ROLE_PLURAL_LABELS } from "../utils/hostnameParser";
 
 interface TopologyViewProps {
   devices: SwitchDevice[];
   aiGateway: AiGatewayConfig;
   simulationActive: boolean;
-  focusedBuildingCode?: BuildingCode | null;
+  /** Group to open the page on */
+  focusedGroup?: string | null;
+  /** Absent in demo mode, where groups cannot change */
+  groups?: SwitchGroup[];
+  groupActions: GroupActions;
   onSelectDevice: (deviceId: string) => void;
 }
 
@@ -69,11 +76,13 @@ export function TopologyView({
   devices,
   aiGateway,
   simulationActive,
-  focusedBuildingCode,
+  focusedGroup,
+  groups,
+  groupActions,
   onSelectDevice,
 }: TopologyViewProps) {
-  const [scope, setScope] = useState<TopologyScope>({});
-  const [byGroup, setByGroup] = useState(false);
+  const [scope, setScope] = useState<TopologyScope>(focusedGroup == null ? {} : { group: focusedGroup });
+  const { canOperate } = useAppInfo();
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -88,12 +97,7 @@ export function TopologyView({
     setPointed(null);
   };
 
-  // Only when a building is opened: a poll must not reset the level the user chose
-  useEffect(() => {
-    if (!focusedBuildingCode) return;
-    setByGroup(false);
-    open({ building: focusedBuildingCode });
-  }, [focusedBuildingCode]);
+  const grouped = devices.some((d) => d.group);
 
   useLayoutEffect(() => {
     const el = canvasRef.current;
@@ -102,11 +106,11 @@ export function TopologyView({
     const watch = new ResizeObserver(() => setWidth(el.clientWidth));
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [grouped]);
 
   const picture = useMemo(
-    () => buildTopology(devices, scope, { problemsOnly, limit, byGroup }),
-    [devices, scope, problemsOnly, limit, byGroup],
+    () => buildTopology(devices, scope, { problemsOnly, limit }),
+    [devices, scope, problemsOnly, limit],
   );
   const { placed, links, strokes, tileWidth, height } = useMemo(() => placeTiles(picture, width), [picture, width]);
   const problems = useMemo(
@@ -118,15 +122,7 @@ export function TopologyView({
   const focus = pointed ?? selectedId;
   const lit = focus ? links.filter((l) => l.from === focus || l.to === focus) : [];
 
-  const buildingName =
-    scope.building === undefined
-      ? ""
-      : (devices.find((d) => d.location.buildingCode === scope.building)?.location.building ?? scope.building);
   const path: Array<{ label: string; scope: TopologyScope }> = [{ label: "Campus", scope: {} }];
-  if (scope.building !== undefined) path.push({ label: buildingName, scope: { building: scope.building } });
-  if (scope.floor !== undefined) {
-    path.push({ label: floorLabel(scope.floor), scope: { building: scope.building, floor: scope.floor } });
-  }
   if (scope.group !== undefined) {
     for (const group of withParents(scope.group)) {
       path.push({ label: groupPath(group).pop() ?? NO_GROUP, scope: { group } });
@@ -138,6 +134,28 @@ export function TopologyView({
     if (tile.open) open(tile.open);
     else if (tile.deviceId) setSelectedId(tile.deviceId === selectedId ? null : tile.deviceId);
   };
+
+  if (!grouped) {
+    return (
+      <section className="nodeus-stagger space-y-4 rounded-lg border border-[#d7d7db] bg-white px-6 py-12 text-center nodeus-card-depth">
+        <GitBranch className="mx-auto h-6 w-6 text-[#54514b]" aria-hidden="true" />
+        <div className="mx-auto max-w-md space-y-1.5">
+          <h2 className="text-sm font-semibold text-[#0e0e10]">Group your switches to see the topology</h2>
+          <p className="text-xs leading-relaxed text-[#54514b]">
+            The topology is drawn from your groups.{" "}
+            {canOperate && groups
+              ? "Auto group makes them from the switch names. You can change them later in Devices."
+              : "Ask an engineer to make them in Devices."}
+          </p>
+        </div>
+        {canOperate && groups && (
+          <div className="flex flex-wrap justify-center gap-2">
+            <GroupButtons devices={devices} groups={groups} actions={groupActions} />
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -172,26 +190,6 @@ export function TopologyView({
               Core Drop Simulation Active
             </span>
           )}
-          {devices.some((d) => d.group) && (
-            <div role="group" aria-label="Arrange by" className="flex rounded-md border border-[#c4c4ca] bg-[#e9e9eb] p-0.5">
-              {[false, true].map((v) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  aria-pressed={byGroup === v}
-                  onClick={() => {
-                    setByGroup(v);
-                    open({});
-                  }}
-                  className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                    byGroup === v ? "bg-[#ffffff] text-[#0e0e10] shadow-sm" : "text-[#54514b] hover:text-[#0e0e10]"
-                  }`}
-                >
-                  {v ? "Groups" : "Places"}
-                </button>
-              ))}
-            </div>
-          )}
           <button
             type="button"
             aria-pressed={problemsOnly}
@@ -217,7 +215,7 @@ export function TopologyView({
           <div ref={canvasRef} className="relative" style={{ height }}>
             {width > 0 && (
               <>
-                <svg key={JSON.stringify([scope, byGroup])} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
+                <svg key={JSON.stringify(scope)} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
                   {strokes.map((s) => (
                     <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
                       <path d={s.d} stroke="#f0f0f1" strokeWidth={4} />

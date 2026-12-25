@@ -28,9 +28,9 @@ export function WorkspaceEmptyState({
     },
     topology: {
       Icon: GitBranch,
-      title: "Topology awaits your first uplink crawl",
+      title: "No topology yet",
       description:
-        "Parent-child hierarchies and LLDP/CDP links appear automatically once discovered devices are approved into live inventory.",
+        "Scan the network and approve the switches, then group them. The topology is drawn from your groups.",
       primaryLabel: "Start Network Scan",
     },
     drift: {

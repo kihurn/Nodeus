@@ -21,7 +21,7 @@ interface OverviewViewProps {
   overview: OverviewSummary;
   devices: SwitchDevice[];
   onNavigateTab: (tab: NavTab) => void;
-  onOpenTopologyBuilding?: (buildingCode: BuildingCode) => void;
+  onOpenTopology: (group?: string) => void;
   onFilterDevicesByStatus: (status: DeviceStatus | "all") => void;
   onSelectBuildingFloor: (buildingCode: BuildingCode, floor?: CampusFloor) => void;
   onSelectDevice: (deviceId: string) => void;
@@ -43,7 +43,7 @@ export function OverviewView({
   overview,
   devices,
   onNavigateTab,
-  onOpenTopologyBuilding,
+  onOpenTopology,
   onFilterDevicesByStatus,
   onSelectBuildingFloor,
   onSelectDevice,
@@ -226,7 +226,7 @@ export function OverviewView({
           <div className="px-5 py-3.5 border-b border-[#d7d7db] flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[#0e0e10]">Campus Topology</h2>
-              <p className="text-[11px] text-[#6e6a62]">Core and buildings, problems first</p>
+              <p className="text-[11px] text-[#6e6a62]">Core and groups, problems first</p>
             </div>
             <button
               type="button"
@@ -240,15 +240,7 @@ export function OverviewView({
           <div className="px-3 py-3 sm:px-4 flex-1 flex items-center">
             <TopologyMiniPreview
               devices={devices}
-              buildings={sortedBuildings}
-              onOpenTopology={() => onNavigateTab("topology")}
-              onSelectBuilding={(code) => {
-                if (onOpenTopologyBuilding) {
-                  onOpenTopologyBuilding(code);
-                } else {
-                  onNavigateTab("topology");
-                }
-              }}
+              onOpenTopology={onOpenTopology}
             />
           </div>
         </div>
