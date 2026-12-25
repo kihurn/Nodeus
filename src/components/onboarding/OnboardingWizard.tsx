@@ -440,7 +440,7 @@ export function OnboardingWizard({
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-[#0e0e10]">Guided Setup Wizard</h2>
             <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#71717a] border border-[#e8e8ec] bg-[#fafafa] rounded px-1.5 py-0.5">
-              {isSandbox ? "Sandbox" : "Live · Blank Start"}
+              {isSandbox ? "Sandbox" : "Live"}
             </span>
           </div>
           <p className="text-xs text-[#52525b]">

@@ -721,6 +721,10 @@ export function App() {
               setActiveTab("devices");
             }}
           />
+        ) : securityStatus?.role === "viewer" && !isSandbox ? (
+          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+            Only engineers can scan for switches.
+          </p>
         ) : (
           <OnboardingWizard
             status={onboardingStatus}

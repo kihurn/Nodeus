@@ -178,7 +178,7 @@ export function PlaceholderView({
               </h2>
               <StatusLabel
                 status={aiOnline ? "ai" : "disabled"}
-                label={aiOnline ? "AI Gateway Online" : "AI off"}
+                label={aiOnline ? "AI set up" : "AI off"}
                 compact
               />
             </div>
