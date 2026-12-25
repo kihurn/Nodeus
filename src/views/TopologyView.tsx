@@ -15,6 +15,7 @@ import {
   type TopologyScope,
   type TopologyTile,
 } from "../services/topology";
+import { groupPath, withParents } from "../shared/switch-groups";
 import type { AiGatewayConfig, BuildingCode, EffectiveDeviceStatus, SwitchDevice } from "../types/nodeus";
 import { floorLabel, ROLE_PLURAL_LABELS } from "../utils/hostnameParser";
 
@@ -126,7 +127,11 @@ export function TopologyView({
   if (scope.floor !== undefined) {
     path.push({ label: floorLabel(scope.floor), scope: { building: scope.building, floor: scope.floor } });
   }
-  if (scope.group !== undefined) path.push({ label: scope.group || NO_GROUP, scope: { group: scope.group } });
+  if (scope.group !== undefined) {
+    for (const group of withParents(scope.group)) {
+      path.push({ label: groupPath(group).pop() ?? NO_GROUP, scope: { group } });
+    }
+  }
   if (scope.role !== undefined) path.push({ label: ROLE_PLURAL_LABELS[scope.role], scope });
 
   const pick = (tile: TopologyTile) => {
@@ -141,7 +146,7 @@ export function TopologyView({
           {path.map((step, i) => {
             const last = i === path.length - 1;
             return (
-              <span key={step.label} className="inline-flex items-center gap-1">
+              <span key={i} className="inline-flex items-center gap-1">
                 {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />}
                 <button
                   type="button"

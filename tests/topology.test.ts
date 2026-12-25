@@ -36,6 +36,11 @@ describe("topology levels", () => {
     const labs = buildTopology(devices, { group: "Labs" }, { byGroup: true });
     assert.deepEqual(labs.tiles.map((t) => t.id), ["c", "b"]);
     assert.deepEqual(labs.upper[0].map((t) => t.id), ["core"]);
+    const nested = [dev("n1", { group_name: "HQ" }), dev("n2", { group_name: "HQ · L2" }), dev("n3", { group_name: "HQ · L2 · Lab" })];
+    assert.deepEqual(buildTopology(nested, {}, { byGroup: true }).tiles.map((t) => [t.title, t.devices.length]), [["HQ", 3]]);
+    const hq = buildTopology(nested, { group: "HQ" }, { byGroup: true });
+    assert.deepEqual(hq.tiles.map((t) => [t.title, t.devices.length, t.open?.group]), [["L2", 2, "HQ · L2"], ["n1", 1, undefined]]);
+    assert.deepEqual(buildTopology(nested, { group: "HQ · L2" }).tiles.map((t) => t.title), ["Lab", "n2"]);
     assert.deepEqual(buildTopology(devices, { group: "" }, { byGroup: true }).tiles.map((t) => t.id), ["a"]);
   });
 

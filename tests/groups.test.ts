@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, it } from "node:test";
-import { nameParts, planAutoGroups } from "../src/shared/switch-groups";
+import { compareGroups, nameParts, planAutoGroups } from "../src/shared/switch-groups";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-groups-test-"));
 process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
@@ -41,6 +41,13 @@ it("reads the place out of a switch name and drops the switch number", () => {
 
 it("auto groups by name, again without changes, and leaves moves made by hand alone", () => {
   const plan = auto();
+  assert.deepEqual(plan.tree.map((t) => [t.group, t.size]), [
+    ["HQ", 5], ["HQ · Level 2", 3], ["HQ · Level LG", 2], ["LAB", 2], ["LAB · Block B", 2],
+  ]);
+  // One switch is not a group: it stays one level up
+  assert.deepEqual(auto(3).moves.map((m) => [m.group, m.deviceIds.length]), [
+    ["HQ · Level 2", 1], ["HQ · Level 2 · West wing", 2], ["HQ · Level LG", 2], ["LAB · Block B", 2],
+  ]);
   assert.deepEqual(plan.moves.map((m) => [m.group, m.deviceIds.length]), [
     ["HQ · Level 2", 3], ["HQ · Level LG", 2], ["LAB · Block B", 2],
   ]);
@@ -59,6 +66,7 @@ it("auto groups by name, again without changes, and leaves moves made by hand al
 it("renames and deletes a group without touching its switches", () => {
   const before = rows().length;
   const lab = listGroups().find((g) => g.name === "LAB · Block B")!;
+  assert.ok(listGroups().some((g) => g.name === "LAB"), "the group above is made too");
   assert.throws(() => renameGroup(lab.id, "exam HALLS"), /already a group/);
   assert.throws(() => createGroup("  ", []), /name/);
   assert.equal(renameGroup(lab.id, " Lab  block "), "Lab block");
@@ -69,6 +77,32 @@ it("renames and deletes a group without touching its switches", () => {
   assert.equal(deleteGroup(lab.id), null);
   assert.throws(() => moveToGroups([{ group: "New", deviceIds: [] }, { group: "x" }]));
   assert.ok(!listGroups().some((g) => g.name === "New"), "all or nothing");
+});
+
+it("moves a group with everything inside it, and deletes it upwards", () => {
+  const find = (name: string) => listGroups().find((g) => g.name === name);
+  const wing = idOf("hq-level_2-west_wing_02");
+  createGroup("hq · level 2 · Racks", [wing]);
+  assert.equal(groupOf("hq-level_2-west_wing_02"), "HQ · Level 2 · Racks", "the groups above keep their spelling");
+  const level = find("HQ · Level 2")!;
+  assert.throws(() => renameGroup(level.id, "HQ · Level 2 · Racks · Deep"), /inside itself/);
+  assert.throws(() => renameGroup(level.id, "HQ · Level LG"), /already a group/);
+  assert.throws(() => renameGroup(level.id, "a · b · c · d · e · f"), /6 levels/);
+  assert.equal(renameGroup(level.id, "Annex · Second"), "Annex · Second");
+  assert.equal(groupOf("hq-level_2-west_wing_02"), "Annex · Second · Racks");
+  assert.ok(find("HQ") && !find("HQ · Level 2 · Racks"));
+  deleteGroup(find("Annex · Second · Racks")!.id);
+  assert.equal(groupOf("hq-level_2-west_wing_02"), "Annex · Second");
+  deleteGroup(find("Annex")!.id);
+  assert.ok(!listGroups().some((g) => g.name.startsWith("Annex")));
+  assert.equal(groupOf("hq-level_2-west_wing_02"), undefined);
+});
+
+it("sorts a group before what is inside it, and by number", () => {
+  assert.deepEqual(
+    ["A · Level 10", "A-2", "A · Level 2 · X", "A", "A · Level 2"].sort(compareGroups),
+    ["A", "A · Level 2", "A · Level 2 · X", "A · Level 10", "A-2"],
+  );
 });
 
 it("keeps a switch in its group through a scan and its undo", () => {

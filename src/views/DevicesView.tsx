@@ -4,7 +4,7 @@ import { AcknowledgeModal } from "../components/AcknowledgeModal";
 import { useAppInfo } from "../components/AppContext";
 import { MaintenanceForm } from "../components/MaintenanceForm";
 import { Modal } from "../components/Modal";
-import { DRAG_TYPE, GroupDialog, SwitchGroups, type GroupActions } from "../components/SwitchGroups";
+import { DRAG_TYPE, GroupDialog, GroupOptions, SwitchGroups, type GroupActions } from "../components/SwitchGroups";
 import { ActionError, useAction } from "../hooks/useAction";
 import { DeviceInspectorDrawer } from "../components/DeviceInspectorDrawer";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
@@ -12,6 +12,7 @@ import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
 import { MiniRttSparkline } from "../components/TelemetryCharts";
 import type { SwitchGroup } from "../services/liveDataAdapter";
 import { NO_GROUP } from "../services/topology";
+import { compareGroups, inGroup } from "../shared/switch-groups";
 import type {
   BuildingCode,
   CampusFloor,
@@ -79,7 +80,7 @@ const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
 
 export function DevicesView({
   devices,
-  groups,
+  groups: unsorted,
   groupActions,
   selectedBuildingCode,
   selectedFloor,
@@ -106,6 +107,7 @@ export function DevicesView({
   const [maintTarget, setMaintTarget] = useState<SwitchDevice | null>(null);
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
   const { canOperate } = useAppInfo();
+  const groups = useMemo(() => unsorted && [...unsorted].sort((a, b) => compareGroups(a.name, b.name)), [unsorted]);
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [newGroupFor, setNewGroupFor] = useState<string[] | null>(null);
@@ -152,7 +154,7 @@ export function DevicesView({
   const filteredDevices = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return devices.filter((d) => {
-      if (groupFilter !== null && (d.group ?? "") !== groupFilter) return false;
+      if (groupFilter !== null && !inGroup(d.group, groupFilter)) return false;
       if (effectiveBuilding !== "all" && d.location.buildingCode !== effectiveBuilding) return false;
       if (effectiveFloor !== "all" && d.location.floor !== effectiveFloor) return false;
       if (effectiveRole !== "all" && d.role !== effectiveRole) return false;
@@ -693,9 +695,7 @@ export function DevicesView({
           >
             <option value="" disabled>Move to…</option>
             <option value="new">New group…</option>
-            {groups.map((g) => (
-              <option key={g.id} value={`g:${g.name}`}>{g.name}</option>
-            ))}
+            <GroupOptions groups={groups} prefix="g:" />
             <option value="none">{NO_GROUP}</option>
           </select>
           <button type="button" onClick={() => setPicked(new Set())} className="font-medium text-[#d7d7db] hover:text-white">
@@ -707,6 +707,8 @@ export function DevicesView({
       {newGroupFor && (
         <GroupDialog
           deviceIds={newGroupFor}
+          groups={groups ?? []}
+          inside={groupFilter ?? ""}
           actions={groupActions}
           onClose={() => setNewGroupFor(null)}
           onDone={() => {
