@@ -3,12 +3,7 @@ import type { SwitchDevice } from "../types/nodeus";
 import { switchesForMap } from "../services/summaries";
 import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, RefreshCw } from "lucide-react";
 
-type MapViewerMode = "campus" | "college-floors";
-
-const VIEWER_URLS: Record<MapViewerMode, string> = {
-  campus: "/campus-map/campus/index.html",
-  "college-floors": "/campus-map/3d/index.html",
-};
+const MAP_URL = "/campus-map/campus/index.html";
 
 interface MapLoadFailure {
   url: string;
@@ -31,13 +26,11 @@ export function CampusMapView({
   onSelectDevice,
   onOpenTopology,
 }: CampusMapViewProps) {
-  const [mode, setMode] = useState<MapViewerMode>("campus");
   const [failure, setFailure] = useState<MapLoadFailure | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const frameReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const activeUrl = VIEWER_URLS[mode];
   const onMap = useMemo(() => switchesForMap(devices), [devices]);
 
   useEffect(() => {
@@ -46,12 +39,12 @@ export function CampusMapView({
     setFailure(null);
     frameReadyRef.current = false;
 
-    void fetch(activeUrl, { method: "GET", cache: "no-store" })
+    void fetch(MAP_URL, { method: "GET", cache: "no-store" })
       .then((res) => {
         if (cancelled) return;
         if (!res.ok) {
           setFailure({
-            url: activeUrl,
+            url: MAP_URL,
             statusCode: res.status,
             reason: `HTTP ${res.status} ${res.statusText || "Error"}`,
           });
@@ -60,7 +53,7 @@ export function CampusMapView({
         const contentType = res.headers.get("content-type") || "";
         if (!contentType.includes("text/html")) {
           setFailure({
-            url: activeUrl,
+            url: MAP_URL,
             statusCode: res.status,
             reason: `Unexpected content-type (${contentType || "unknown"})`,
           });
@@ -69,7 +62,7 @@ export function CampusMapView({
       .catch((err: unknown) => {
         if (cancelled) return;
         setFailure({
-          url: activeUrl,
+          url: MAP_URL,
           reason: err instanceof Error ? err.message : "Network request failed",
         });
       });
@@ -77,7 +70,7 @@ export function CampusMapView({
     return () => {
       cancelled = true;
     };
-  }, [activeUrl, reloadNonce, allowSunwayMap]);
+  }, [reloadNonce, allowSunwayMap]);
 
   // Listen for nodeus:ready from campus/index.html and detect stalled/blocked renders
   useEffect(() => {
@@ -142,7 +135,7 @@ export function CampusMapView({
       const doc = win?.document;
       if (!win || !doc) {
         setFailure({
-          url: activeUrl,
+          url: MAP_URL,
           reason: "Iframe document is inaccessible (blocked by preview sandbox/proxy rules)",
         });
         return;
@@ -151,14 +144,14 @@ export function CampusMapView({
       // Capture runtime script/module/WebGL errors inside the embedded viewer
       win.addEventListener("error", (ev) => {
         setFailure({
-          url: activeUrl,
+          url: MAP_URL,
           reason: ev.message || "3D viewer runtime error (WebGL or ES module load failed)",
         });
       });
       win.addEventListener("unhandledrejection", (ev) => {
         const msg = ev.reason instanceof Error ? ev.reason.message : String(ev.reason || "Module/fetch error");
         setFailure({
-          url: activeUrl,
+          url: MAP_URL,
           reason: `3D viewer failed: ${msg}`,
         });
       });
@@ -172,11 +165,8 @@ export function CampusMapView({
           } else if (!frameReadyRef.current) {
             setFailure((prev) =>
               prev ?? {
-                url: activeUrl,
-                reason:
-                  mode === "college-floors"
-                    ? "3D canvas did not initialize (external Three.js CDN or WebGL may be blocked in this preview)"
-                    : "3D canvas did not initialize inside preview iframe",
+                url: MAP_URL,
+                reason: "3D canvas did not initialize inside preview iframe",
               },
             );
           }
@@ -186,7 +176,7 @@ export function CampusMapView({
       }, 2500);
     } catch {
       setFailure({
-        url: activeUrl,
+        url: MAP_URL,
         reason: "Blocked by iframe sandbox or cross-origin proxy rules",
       });
     }
@@ -194,62 +184,11 @@ export function CampusMapView({
 
   return (
     <div className="space-y-3">
-      {/* Minimal top view switcher + direct New Tab link */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-inset p-1"
-            role="tablist"
-            aria-label="Campus 3D viewer mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "campus"}
-              onClick={() => setMode("campus")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                mode === "campus"
-                  ? "bg-ink text-white font-semibold"
-                  : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              Campus
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "college-floors"}
-              onClick={() => setMode("college-floors")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                mode === "college-floors"
-                  ? "bg-ink text-white font-semibold"
-                  : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              College floors
-            </button>
-          </div>
-
-          {/* On its own, the campus viewer has no live switches and would show samples */}
-          {mode === "college-floors" && (
-            <a
-              href={activeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-inset transition-colors whitespace-nowrap"
-            >
-              <span>Open 3D Map in New Tab</span>
-              <ExternalLink className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            </a>
-          )}
-        </div>
-
-        {mode === "campus" && onMap.missing.length > 0 && (
-          <span className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
-            {onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have
-          </span>
-        )}
-      </div>
+      {onMap.missing.length > 0 && (
+        <p className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
+          {onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have
+        </p>
+      )}
 
       {/* Visible error banner if endpoint or iframe render fails */}
       {failure && (
@@ -279,7 +218,7 @@ export function CampusMapView({
               <span>Retry</span>
             </button>
             <a
-              href={activeUrl}
+              href={MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors"
@@ -293,14 +232,14 @@ export function CampusMapView({
 
       <iframe
         ref={iframeRef}
-        key={`${activeUrl}-${reloadNonce}`}
-        src={activeUrl}
+        key={reloadNonce}
+        src={MAP_URL}
         sandbox="allow-scripts allow-same-origin"
-        title={mode === "campus" ? "Sunway Campus 3D Map" : "Sunway College Floors 3D Map"}
+        title="Sunway Campus 3D Map"
         onLoad={handleIframeLoad}
         onError={() =>
           setFailure({
-            url: activeUrl,
+            url: MAP_URL,
             reason: "Iframe failed to load",
           })
         }
