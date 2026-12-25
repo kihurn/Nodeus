@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write data/nodeus-import.json from data/sunway.json: the file the Nodeus setup page loads.
+"""Write data/nodeus-import.json from data/sunway.json: the switches and access points the Nodeus setup page loads.
 
 Run after merge_csv.py. Links are left out: some are guesses, and a scan reads the real ones.
 Stdlib only. The output stays in data/ (not in Git).
@@ -19,12 +19,16 @@ def main():
         name = s.get("name", "")
         switches.append({"hostname": name or s["ip"], "ip": s["ip"], "model": s["model"], "building": building,
                          "floor": level.split(" ")[0], "role": "core" if "core" in name else "access"})
+    place = {s["ip"]: s for s in switches}
+    aps = [{"mac": a["mac"], "name": a["name"], "ip": a["ip"], "switchIp": a["switch_ip"],
+            "building": place[a["switch_ip"]]["building"],
+            "floor": a["level"] or place[a["switch_ip"]]["floor"]} for a in data["aps"]]  # the AP's level, else its switch's
     nets = ipaddress.collapse_addresses({ipaddress.ip_network(f"{s['ip']}/24", strict=False) for s in switches})
     out = {"siteName": "Sunway", "map": True, "cidrs": [str(n) for n in nets],
-           "seedIps": [s["ip"] for s in switches if s["role"] == "core"][:3], "switches": switches}
+           "seedIps": [s["ip"] for s in switches if s["role"] == "core"][:3], "switches": switches, "aps": aps}
     path = os.path.join(DATA, "nodeus-import.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=1)
-    print(f"{len(switches)} switches, {len(out['cidrs'])} subnets, {len(out['seedIps'])} core switches to start from")
+    print(f"{len(switches)} switches, {len(aps)} access points, {len(out['cidrs'])} subnets, {len(out['seedIps'])} core switches to start from")
 
 
 if __name__ == "__main__":

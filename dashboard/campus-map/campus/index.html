@@ -12,26 +12,28 @@ body{background:#F0F0EF;color:#16181B;height:100vh;overflow:hidden;font:500 11px
 header{position:absolute;left:20px;top:12px;z-index:2;display:flex;gap:14px;align-items:center}
 h1{font:inherit;display:flex;align-items:center;gap:2px}
 #title button{border:0;background:none;padding:8px 6px;color:#5c5f64}
-#title button:hover,#title button:focus-visible{color:#1F5EFF}
+#title button:hover,#title button:focus-visible{color:#8a5a00}
 #title span{padding:8px 6px}
 #title i{color:#a3a6ab;font-style:normal}
 #levels{position:absolute;left:20px;bottom:20px;z-index:2;display:flex;flex-direction:column;gap:2px}
 #levels{max-height:calc(100vh - 90px);overflow:auto}
 #levels[hidden]{display:none}
 #levels button{padding:4px 0;width:58px;border-radius:3px;font-size:11px}
-#levels button[aria-current]{background:#1F5EFF;border-color:#1F5EFF;color:#fff}
+#levels button[aria-current]{background:#fcbd1c;border-color:#fcbd1c;color:#16181B}
 #tip{position:fixed;z-index:3;pointer-events:none;background:#16181B;color:#fff;border-radius:4px;padding:4px 8px;max-width:260px;text-transform:none;white-space:pre-line}
 button{transition:color .15s,border-color .15s,background-color .15s;font:inherit;text-transform:uppercase;letter-spacing:inherit;background:#fff;color:inherit;border:1px solid #cfcfca;border-radius:6px;padding:8px 14px;cursor:pointer}
-button:hover,button:focus-visible,button.on{border-color:#1F5EFF;color:#1F5EFF}
-button:focus-visible{outline:2px solid #1F5EFF;outline-offset:2px}
+button:hover,button:focus-visible,button.on{border-color:#d99a00;color:#8a5a00}
+button:focus-visible{outline:2px solid #16181B;outline-offset:2px}
 .tag{box-shadow:0 1px 3px rgba(22,24,27,.12);pointer-events:auto;padding:3px 8px;min-width:34px}
-#side{position:absolute;right:12px;top:12px;bottom:36px;z-index:2;width:270px;display:flex;flex-direction:column;gap:8px;pointer-events:none;text-transform:none}
+#side{position:absolute;right:12px;top:12px;bottom:52px;z-index:2;width:270px;display:flex;flex-direction:column;gap:8px;pointer-events:none;text-transform:none}
 #side>*{box-shadow:0 2px 10px rgba(22,24,27,.07);pointer-events:auto;background:#fff;border:1px solid #cfcfca;border-radius:6px;padding:10px 14px;line-height:1.7}
 #list{overflow:auto;min-height:0}
+#list summary{cursor:pointer;text-transform:uppercase}
+#list summary p{text-transform:none;color:#5a5d62}
 #side h2{font:inherit;text-transform:uppercase;margin:6px 0 2px}
 #side h2:first-child{margin-top:0}
 #side li{list-style:none;overflow-wrap:anywhere}
-#list button:hover{background:#eef2ff}
+#list button:hover{background:#fff4d6}
 #list button{border:0;background:none;padding:1px 4px;text-transform:none;text-align:left;width:100%}
 #detail dt{float:left;clear:left;width:86px;color:#5a5d62}
 #detail dd{margin-left:86px;overflow-wrap:anywhere}
@@ -47,9 +49,13 @@ button:focus-visible{outline:2px solid #1F5EFF;outline-offset:2px}
 .tag.bad{border-color:#c0392b;color:#c0392b}
 .tag.bad::after{content:"";position:absolute;inset:-1px;border:2px solid #c0392b;border-radius:inherit;opacity:0;pointer-events:none;animation:ring 1.6s ease-out infinite}
 @keyframes ring{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.18,1.6)}}
+#heat{margin-top:auto;flex:none}
+#heat i{display:block;height:10px;border-radius:2px;margin:4px 0 2px}
+#heat .ends{display:flex;justify-content:space-between}
+#heat p{color:#5a5d62}
 .note{color:#5a5d62;text-shadow:0 0 3px #fff,0 0 3px #fff}
 .room{font-size:9px;letter-spacing:0;line-height:1.15;text-align:center;white-space:pre;color:#2b2d31;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
-footer{position:absolute;right:12px;bottom:8px;z-index:2;color:#5a5d62;font-size:11px}
+footer{text-transform:none;position:absolute;right:12px;bottom:8px;z-index:2;color:#5a5d62;font-size:11px}
 @media (max-width:699px){
   body #side{width:180px;top:56px;bottom:64px}
   #levels{bottom:52px;max-height:calc(100vh - 116px)}
@@ -66,12 +72,12 @@ footer{position:absolute;right:12px;bottom:8px;z-index:2;color:#5a5d62;font-size
 </script>
 </head>
 <body>
-<header><button id="back">← Back</button><h1 id="title">Campus</h1></header>
+<header><button id="back">← Back</button><h1 id="title">Campus</h1><button id="home" hidden>Reset view</button></header>
 <nav id="levels" aria-label="Floors" hidden></nav>
 <div id="tip" hidden></div>
 <div id="view"></div>
-<aside id="side"><div id="detail" hidden></div><div id="list" hidden></div></aside>
-<footer>Footprints © OpenStreetMap contributors · shapes without a plan are provisional<span id="sample" hidden> · switches are sample data, not real</span></footer>
+<aside id="side"><div id="detail" hidden></div><div id="list" hidden></div><div id="heat" hidden></div></aside>
+<footer>Drag to move · right-drag to turn · scroll to zoom<br>Footprints © OpenStreetMap contributors · shapes without a plan are provisional<span id="sample" hidden> · switches are sample data, not real</span></footer>
 
 <script type="module">
 import * as THREE from 'three';
@@ -116,6 +122,11 @@ const camera = new THREE.PerspectiveCamera(30, 1, 1, 8000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI / 2.05;
+// like any map: drag moves it, the right button (or two fingers) turns it, the wheel zooms to the pointer
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.screenSpacePanning = false;
+controls.zoomToCursor = true;
 scene.add(new THREE.HemisphereLight(0xffffff, 0xe6e7ea, 2.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.25);
 sun.position.set(-40, 440, 320);
@@ -129,7 +140,7 @@ scene.add(sun);
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...extra });
 const M = {
   // pushed back a hair so the storey lines drawn on the walls stay visible
-  block: mat(0xDCDDE0, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), far: mat(0xDFDFDF), context: mat(0xE4E4E3), plate: mat(0xE4E5E7), hot: mat(0xB9CBFF), ground: mat(0xEBEBEA),
+  block: mat(0xDCDDE0, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), far: mat(0xDFDFDF), context: mat(0xE4E4E3), plate: mat(0xE4E5E7), hot: mat(0xE39A3B), ground: mat(0xEBEBEA),
   wall: mat(0xB4B7BC), core: mat(0xA3A6AB), slab: mat(0xF3F3F0), step: mat(0xD6D8DC), low: mat(0xE2E3DF),
 };
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x8d9096 });
@@ -317,45 +328,63 @@ function portico({ rect: [x0, z0, x1, z1], height, columns = 4, flat }, parent) 
 
 // ---------- devices: switches and access points ----------
 let marks = [];   // markers of the current view: userData.device
-let feed = null;  // the dashboard's last message: { buildings: {id: {floor: [{name, status}]}}, origin }
+// the dashboard's last message: { buildings: {id: {floor: [{name, status}]}}, origin }. Nodeus also sends `aps` in the
+// same shape, and with each device its id and, once it is on the map, its spot and x/y (plan px)
+let feed = null;
+let mode = {};    // from Nodeus: { heat, placing, spot, panel }: show Wi-Fi coverage, the kind of device ('switch' or 'ap') that waits for a click on the plan, marker to point out, its own panel lies over the list
 const same = (v, ...names) => names.some((n) => n.toLowerCase() === String(v).toLowerCase());
 function switchesOn(b, f) {
   if (feed) return (feed.buildings[b.id]?.[f.name] ?? []).map((d) => ({ ...d, kind: 'switch', building: b.id, floor: f.name }));
   return switches.devices.filter((d) => same(d.building, b.id, b.name) && same(d.floor, f.name, `Level ${f.name}`))
     .map((d) => ({ ...d, kind: 'switch', sample: switches.sample }));
 }
-// APs come from the drawings only: nothing monitors them, so they have no live status
-const apsOn = (b, f) => aps.devices.filter((d) => d.building === b.id && d.floor === f.name);
+// Without Nodeus, APs come from the drawings only, with no live status
+const apsOn = (b, f) => feed?.aps ? (feed.aps[b.id]?.[f.name] ?? []).map((d) => ({ ...d, kind: 'ap', building: b.id, floor: f.name })) : aps.devices.filter((d) => d.building === b.id && d.floor === f.name);
 const state3 = (d) => (d.status === 'up' || d.status === 'down' ? d.status : 'unknown');
 const TROUBLE = ['down', 'unreachable', 'degraded'];   // worst first
 const troubled = (list) => list.filter((d) => TROUBLE.includes(d.status)).sort((a, b) => TROUBLE.indexOf(a.status) - TROUBLE.indexOf(b.status));
 
 // a switch is a dark rack with a status panel, an access point a white ceiling disc with a status light
-const markGeo = { switch: new THREE.BoxGeometry(2.6, 1.6, 1.9), ap: new THREE.CylinderGeometry(0.8, 0.8, 0.35, 28) };
-const lightGeo = { switch: new THREE.BoxGeometry(2.1, 0.2, 1.4), ap: new THREE.CylinderGeometry(0.32, 0.38, 0.2, 18) };
+// a device fills one square of the grid it is placed on
+const STEP = 2;   // metres
+const markGeo = { switch: new THREE.BoxGeometry(1.7, 1.1, 1.3), ap: new THREE.CylinderGeometry(0.75, 0.75, 0.35, 28) };
+const lightGeo = { switch: new THREE.BoxGeometry(1.3, 0.2, 0.9), ap: new THREE.CylinderGeometry(0.32, 0.38, 0.2, 18) };
 const markEdge = { switch: new THREE.EdgesGeometry(markGeo.switch), ap: new THREE.EdgesGeometry(markGeo.ap, 30) };
 const bodyMat = { switch: mat(0x3a3d43), ap: mat(0xffffff) }, markLine = new THREE.LineBasicMaterial({ color: 0x3a3d43 });
-const ringGeo = new THREE.RingGeometry(1.7, 2.3, 32).rotateX(-Math.PI / 2);
+const ringGeo = new THREE.RingGeometry(1.1, 1.5, 32).rotateX(-Math.PI / 2);
+const frameGeo = new THREE.RingGeometry(1.15, STEP / Math.SQRT2, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);   // the outline of one square
+const pickRing = new THREE.MeshBasicMaterial({ color: 0xFCBD1C, transparent: true, opacity: 0.9, depthWrite: false });
+const emptyMat = mat(0xffffff, { transparent: true, opacity: 0.35 });   // a spot with no device in it
+const lightY = (kind) => (kind === 'switch' ? 0.6 : 0.22);
 const markMat = { up: mat(0x1a9c4a), down: mat(0xc0392b), unknown: mat(0x6b6e73) };
 const ringMat = new THREE.MeshBasicMaterial({ color: 0x1a9c4a, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 let rings = [];
-const shared = new Set([ringGeo, ...[markGeo, lightGeo, markEdge].flatMap(Object.values)]);   // reused by every view, never disposed
+const shared = new Set([ringGeo, frameGeo, ...[markGeo, lightGeo, markEdge].flatMap(Object.values)]);   // reused by every view, never disposed
 function pulse(now) {
   const k = still() ? 0.3 : (now % 1600) / 1600;
   ringMat.opacity = 0.7 * (1 - k);
   for (const r of rings) r.scale.setScalar(1 + k * 1.5);
 }
+const PX = 0.147;   // metres per plan px
+// the yellow square that says: this one
+function circle(m, on) {
+  if (on && !m.userData.circle) { m.userData.circle = new THREE.Mesh(frameGeo, pickRing); m.userData.circle.position.y = 0.05; m.add(m.userData.circle); }
+  if (m.userData.circle) m.userData.circle.visible = on;
+}
+const markY = (f) => (f.plan ? 4 : 0.2);
 // a marker for every device with a known x/y (plan px)
 function mark(list, y, parent) {
   for (const d of list) {
     if (d.x == null) continue;
-    const m = new THREE.Mesh(markGeo[d.kind], bodyMat[d.kind]);
+    const m = new THREE.Mesh(markGeo[d.kind], d.status === 'empty' ? emptyMat : bodyMat[d.kind]);
     const light = new THREE.Mesh(lightGeo[d.kind], markMat[state3(d)]);
-    light.position.y = d.kind === 'switch' ? 0.85 : 0.22;
-    m.add(light, new THREE.LineSegments(markEdge[d.kind], markLine));
-    m.position.set(d.x * 0.147 - 71.7, y + 0.5, d.y * 0.147 - 118.4);
-    m.userData = { device: d, name: `${d.name} · ${state3(d) === 'unknown' ? 'status not reported' : d.status}` };
+    light.position.y = lightY(d.kind);
+    if (d.status !== 'empty') m.add(light);
+    m.add(new THREE.LineSegments(markEdge[d.kind], markLine));
+    m.position.set(d.x * PX - 71.7, y + 0.5, d.y * PX - 118.4);
+    m.userData = { device: d, name: `${d.name} · ${d.status === 'empty' ? 'no device here' : d.status === 'unreachable' ? 'unreachable' : state3(d) === 'unknown' ? 'status not reported' : d.status}` };
     if (state3(d) === 'up') { const r = new THREE.Mesh(ringGeo, ringMat); r.position.y = 0.3; m.add(r); rings.push(r); }
+    if (d.spot && d.spot === mode.spot) circle(m, true);
     parent.add(m); marks.push(m);
   }
 }
@@ -371,9 +400,9 @@ function row(d) {
   const li = el('li'), btn = el('button');
   btn.append(el('span', null, `dot ${TROUBLE.includes(d.status) ? d.status : state3(d)}`), d.name);
   btn.onclick = () => showDetail(d);
-  const point = (k) => { for (const m of marks) if (m.userData.device.name === (d.title ?? d.name)) m.scale.setScalar(k); };
-  btn.onpointerenter = btn.onfocus = () => point(1.9);   // show on the plan which one this row is
-  btn.onpointerleave = btn.onblur = () => point(1);
+  const point = (on) => { for (const m of marks) if (m.userData.device.name === (d.title ?? d.name)) circle(m, on || (!!d.spot && d.spot === mode.spot)); };
+  btn.onpointerenter = btn.onfocus = () => point(true);   // show on the plan which one this row is
+  btn.onpointerleave = btn.onblur = () => point(false);
   li.append(btn);
   return li;
 }
@@ -392,9 +421,13 @@ function showList() {
   const parts = [];
   const oneFloor = (bd, f) => {
     const sw = switchesOn(bd, f), ap = apsOn(bd, f);
-    parts.push(el('h2', `${bd.name} · ${f.name}`));
-    parts.push(...section(sw.length ? `Switches (${sw.length})${sw[0].x == null ? ' · position not recorded' : ''}` : 'No switches recorded', sw));
-    parts.push(...section(ap.length ? `Access points (${ap.length})` : 'No access points on the drawings', ap));
+    const fold = el('details'), head = el('summary', `${bd.name} · ${f.name}`), bad = troubled([...sw, ...ap]).length;
+    head.append(el('p', `${sw.length} switches · ${ap.length} access points${bad ? ` · ${bad} with a problem` : ''}`));
+    fold.open = listOpen();
+    fold.ontoggle = () => { if (fold.open === listOpen()) return; try { localStorage.setItem('campus.list', fold.open ? 'open' : ''); } catch { /* not remembered */ } refit(); };
+    fold.append(head, ...section(sw.length ? `Switches (${sw.length})${sw.every((d) => d.x == null) ? ' · position not recorded' : ''}` : 'No switches recorded', sw));
+    fold.append(...section(ap.length ? `Access points (${ap.length})` : feed?.aps ? 'No access points recorded' : 'No access points on the drawings', ap));
+    parts.push(fold);
   };
   if (b && floor) oneFloor(b, floor);
   else if (b && stack?.sel != null) parts.push(...summary(`${b.name} · ${b.floors[stack.sel].name}`, switchesOn(b, b.floors[stack.sel])));
@@ -413,14 +446,16 @@ function showList() {
   const top = box.scrollTop;
   box.replaceChildren(...parts);
   box.scrollTop = top;
-  box.hidden = !parts.length;
+  box.hidden = !parts.length || !!mode.panel;
 }
+// the long list of a floor stays folded until it is asked for
+const listOpen = () => { try { return localStorage.getItem('campus.list') === 'open'; } catch { return false; } };
 let chosen = null;
 function showDetail(d) {
   const box = document.getElementById('detail');
   // under the dashboard, it shows the details in its own panel: send the name and nothing else
-  const send = d && feed && (d.kind !== 'ap' || d.listed);
-  if (send) parent.postMessage({ type: 'nodeus:select', name: d.title ?? d.name }, feed.origin);
+  const send = d && feed && (d.kind !== 'ap' || d.listed || feed.aps);
+  if (send) parent.postMessage({ type: 'nodeus:select', name: d.title ?? d.name, kind: d.kind, id: d.id, spot: d.spot }, feed.origin);
   chosen = send ? null : d;
   box.hidden = !chosen;
   if (!chosen) return;
@@ -454,7 +489,7 @@ function placeMarks() {
   const { b, floor } = state;
   for (const m of marks) m.removeFromParent();
   marks = []; rings = [];
-  if (b && floor) mark([...switchesOn(b, floor), ...apsOn(b, floor)], floor.plan ? 4 : 0.2, stage);
+  if (b && floor) mark([...switchesOn(b, floor), ...apsOn(b, floor)], markY(floor), stage);
   else if (b && stack) {
     stack.floors.forEach((s, i) => {
       const first = marks.length;
@@ -467,14 +502,23 @@ function placeMarks() {
 }
 addEventListener('message', (e) => {
   if (e.source !== parent || parent === window) return;
-  const { type, v, buildings } = e.data ?? {};
+  const { type, v, buildings, aps } = e.data ?? {};
+  if (type === 'nodeus:mode') {
+    const panelChanged = !!mode.panel !== !!e.data.panel || !!mode.heat !== !!e.data.heat;
+    mode = e.data;
+    renderer.domElement.style.cursor = '';
+    placeMarks(); showHeat(); showGrid();
+    if (panelChanged) { showList(); refit(); }
+    return;
+  }
   if (type !== 'nodeus:switches' || v !== 1 || !buildings) return;
-  const next = { buildings, origin: e.origin };
+  const next = { buildings, aps, origin: e.origin };
   const unchanged = JSON.stringify(next) === JSON.stringify(feed);
   feed = next;
   if (unchanged) return;   // re-posted every few seconds: do not flicker the panel
-  placeMarks(); labelStack(); showList();
+  placeMarks(); labelStack(); showList(); showHeat();
 });
+const tell = (message) => { if (parent !== window) parent.postMessage(message, location.origin); };
 
 // ---------- level 2: one building, floors apart ----------
 // thick plates close together; the floor under the pointer opens up as the others move away
@@ -558,7 +602,7 @@ function moveStack(dt) {
 
 // ---------- level 3: one floor from above ----------
 async function showFloor(b, f, token) {
-  const top = { az: 0, el: 89.9, fov: 8, box: box3([b.poly], 0, 3) };
+  const top = { az: 0, el: 89.9, fov: 8, box: box3([b.poly], 0, 3), polys: [b.poly] };
   const app = appFloors[b.id]?.[f.name];
   let failed = false;
   if (f.plan) await Promise.all([f.plan.rooms, f.plan.src].filter(Boolean).map(loadPlan)).catch(() => { failed = true; });
@@ -570,6 +614,7 @@ async function showFloor(b, f, token) {
     const [a, , c, d] = bounds(app.polys.flat());
     tag('no plan yet · provisional shape from campus app', [(a + c) / 2, 0.1, d + 7], null, 'note');
     top.box = box3([...app.polys, [[a, d + 9]]], 0, 3);
+    top.polys = app.polys;
     return top;
   }
   if (!f.plan || failed) {
@@ -583,7 +628,14 @@ async function showFloor(b, f, token) {
   if (token !== current) return null;
   const slabs = buildFloor(b, rooms, data, f.plan);
   const { scale, offset: [ox, oy] } = f.plan;
-  top.box = box3(slabs.map((s) => s.poly.map(([x, y]) => [x * scale + ox, y * scale + oy])), 0, 3);
+  top.polys = slabs.map((s) => s.poly.map(([x, y]) => [x * scale + ox, y * scale + oy]));
+  top.box = box3(top.polys, 0, 3);
+  const mine = (v) => v.b === b.id, rect = ([x1, y1, x2, y2]) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+  const edges = (poly, loss) => poly.map(([x, y], i) => {
+    const [u, v] = poly[(i + 1) % poly.length];
+    return [x * scale + ox, y * scale + oy, u * scale + ox, v * scale + oy, loss];
+  });
+  top.walls = [...rooms.rooms.filter(mine).flatMap((r) => edges(r.poly, WALL)), ...data.cores.filter(mine).flatMap((c) => edges(c.poly ?? rect(c.r), SHAFT))];
   return top;
 }
 
@@ -670,6 +722,140 @@ const inside = ([x, y], p) => p.reduce((hit, [ax, ay], i) => {
   return (ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !hit : hit;
 }, false);
 
+// ---------- Wi-Fi coverage of the open floor ----------
+// An estimate: a typical 5 GHz access point, about -40 dBm at 1 m, and what each wall and lift shaft on the plan takes away.
+// shortcut: the same figures for every access point; use the model's own power once the list names models, or the controller's readings
+const WALL = 5, SHAFT = 12, WEAKEST = -70;   // dB lost, and the last signal worth having: calls and video want -67 or better
+const REACH = 10 ** ((-40 - WEAKEST) / 30);   // metres in the open
+// one yellow, deeper where the signal is stronger
+const SCALE = [[-45, [176, 106, 0]], [-55, [235, 160, 0]], [-63, [252, 195, 45]], [WEAKEST, [255, 226, 130]]];
+function heatColor(s) {
+  const i = SCALE.findIndex(([at]) => s >= at);
+  if (i <= 0) return SCALE[i ? SCALE.length - 1 : 0][1];
+  const [hi, a] = SCALE[i - 1], [lo, b] = SCALE[i], t = (hi - s) / (hi - lo);
+  return a.map((v, k) => Math.round(v + (b[k] - v) * t));
+}
+// dBm from one access point, { at, walls }, at a place
+function signal({ at: [ax, ay], walls }, x, y) {
+  const dx = x - ax, dy = y - ay, d = Math.hypot(dx, dy);
+  if (d > REACH) return -Infinity;
+  const hits = [];   // [how far along, dB]
+  for (const [px, py, qx, qy, loss] of walls) {
+    const ex = qx - px, ey = qy - py, cross = dx * ey - dy * ex;
+    if (!cross) continue;
+    const t = ((px - ax) * ey - (py - ay) * ex) / cross, u = ((px - ax) * dy - (py - ay) * dx) / cross;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) hits.push([t * d, loss]);
+  }
+  // rooms side by side each bring their own outline: lines closer than half a metre are one wall
+  let lost = 0, last = -1;
+  for (const [far, loss] of hits.sort((a, b) => a[0] - b[0])) { if (far - last > 0.5) { lost += loss; last = far; } }
+  return -40 - 30 * Math.log10(Math.max(d, 1)) - lost;
+}
+const CELL = 0.25, FINE = 5;   // metres per worked-out point; picture dots per point
+let heat = null;   // { mesh, sources: [{ at: [x, y] metres, walls }] }
+// the ray must be aimed. The height is the markers', so a device lands under the pointer also when the view is tilted
+function onPlan() {
+  const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(markY(state.floor) + 0.5)), new THREE.Vector3());
+  return at && [at.x, at.z];
+}
+const inFloor = (p) => framing.polys.some((poly) => inside(p, poly));
+const strongest = ([x, y]) => Math.max(-Infinity, ...heat.sources.map((s) => signal(s, x, y)));
+function showHeat() {
+  if (heat) { heat.mesh.removeFromParent(); heat.mesh.geometry.dispose(); heat.mesh.material.map.dispose(); heat.mesh.material.dispose(); heat = null; }
+  const box = document.getElementById('heat'), { b, floor } = state;
+  box.hidden = !(mode.heat && b && floor && framing?.polys);
+  if (box.hidden) return;
+  const placed = apsOn(b, floor).filter((d) => d.x != null);
+  const off = placed.filter((d) => ['down', 'unreachable', 'empty'].includes(d.status)).length, unknown = placed.filter((d) => d.status === 'unknown').length;
+  if (!placed.length) return void box.replaceChildren(el('p', 'No access points are placed on this floor yet, so there is no coverage to show.'));
+  const walls = framing.walls ?? [];
+  const sources = placed.filter((d) => !['down', 'unreachable', 'empty'].includes(d.status)).map((d) => {
+    const at = [d.x * PX - 71.7, d.y * PX - 118.4];
+    const near = (a, b, i) => Math.min(a, b) < at[i] + REACH && Math.max(a, b) > at[i] - REACH;
+    return { at, walls: walls.filter(([px, py, qx, qy]) => near(px, qx, 0) && near(py, qy, 1)) };
+  });
+  const [x0, y0, x1, y1] = bounds(framing.polys.flat()), w = Math.ceil((x1 - x0) / CELL), h = Math.ceil((y1 - y0) / CELL);
+  const best = new Float32Array(w * h).fill(-Infinity);
+  const cell = (v, max) => Math.min(max, Math.max(0, Math.round(v / CELL)));
+  for (const s of sources) {
+    const [ax, ay] = s.at;
+    for (let j = cell(ay - REACH - y0, h); j < cell(ay + REACH - y0, h); j++) for (let i = cell(ax - REACH - x0, w); i < cell(ax + REACH - x0, w); i++) {
+      best[j * w + i] = Math.max(best[j * w + i], signal(s, x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL));
+    }
+  }
+  const paper = (width, height) => { const c = Object.assign(document.createElement('canvas'), { width, height }); return [c, c.getContext('2d')]; };
+  const [small, sg] = paper(w, h), dots = sg.createImageData(w, h);
+  best.forEach((v, n) => {
+    dots.data.set(heatColor(v), n * 4);
+    dots.data[n * 4 + 3] = 255 * Math.min(1, Math.max(0, (v - WEAKEST) / 5));   // fades out instead of stopping
+  });
+  sg.putImageData(dots, 0, 0);
+  // enlarged smoothly and cut to the floor's real outline, so no steps show
+  const [canvas, g] = paper(w * FINE, h * FINE);
+  g.imageSmoothingQuality = 'high';
+  g.beginPath();
+  for (const poly of framing.polys) { poly.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((x - x0) / CELL * FINE, (y - y0) / CELL * FINE)); g.closePath(); }
+  g.clip();
+  g.drawImage(small, 0, 0, canvas.width, canvas.height);
+  heat = { sources };
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  heat.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * CELL, h * CELL).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.8, depthWrite: false }));
+  heat.mesh.position.set(x0 + w * CELL / 2, markY(floor) - 0.05, y0 + h * CELL / 2);
+  stage.add(heat.mesh);
+  const bar = el('i'), ends = el('div', null, 'ends');
+  bar.style.background = `linear-gradient(90deg, ${SCALE.map(([at, c]) => `rgb(${c}) ${(SCALE[0][0] - at) * 4}%`).join(', ')})`;
+  ends.append(el('span', 'strong, -45 dBm'), el('span', `weak, ${WEAKEST}`));
+  box.replaceChildren(el('div', 'Wi-Fi coverage (estimate)'),
+    bar, ends,
+    el('p', `An estimate, not measured: a typical access point, ${walls.length ? 'with the walls on the plan' : 'no plan, so no walls counted'}. No colour: too weak for calls.`
+      + (off ? ` ${off} not working, left out.` : '') + (unknown ? ` ${unknown} not checked yet, taken as working.` : '')));
+}
+
+// ---------- placing a device: a grid to snap to, and a see-through device that shows where it will land ----------
+// the placed device's own model, see-through, in a yellow square so it also shows on a pale floor
+const seeThrough = { transparent: true, opacity: 0.5, depthWrite: false };
+const ghostMat = { switch: mat(0x3a3d43, seeThrough), ap: mat(0xffffff, seeThrough) }, ghostLight = mat(0x6b6e73, seeThrough);
+let grid = null;   // { nodes: [[x, y] metres], group, ghost }
+function showGrid() {
+  if (grid) { grid.group.removeFromParent(); grid.lines.geometry.dispose(); grid.lines.material.dispose(); grid = null; }
+  if (!mode.placing || !state.floor || !framing?.polys) return;
+  const nodes = [], [x0, y0, x1, y1] = bounds(framing.polys.flat());
+  for (let x = x0 + STEP / 2; x < x1; x += STEP) for (let y = y0 + STEP / 2; y < y1; y += STEP) if (inFloor([x, y])) nodes.push([x, y]);
+  const y = markY(state.floor), group = new THREE.Group(), kind = mode.placing;
+  const half = STEP / 2, corner = (a, b) => new THREE.Vector3(a, y + 0.1, b);
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(nodes.flatMap(([a, b]) => {
+    const [nw, ne, se, sw] = [corner(a - half, b - half), corner(a + half, b - half), corner(a + half, b + half), corner(a - half, b + half)];
+    return [nw, ne, ne, se, se, sw, sw, nw];
+  })), new THREE.LineBasicMaterial({ color: 0xB07400, transparent: true, opacity: 0.22 }));
+  const ghost = new THREE.Mesh(markGeo[kind], ghostMat[kind]), light = new THREE.Mesh(lightGeo[kind], ghostLight), ring = new THREE.Mesh(frameGeo, pickRing);
+  light.position.y = lightY(kind);
+  ghost.add(new THREE.LineSegments(markEdge[kind], markLine), light, ring);
+  ghost.position.y = y + 0.5; ghost.visible = false;
+  group.add(lines, ghost); stage.add(group);
+  grid = { nodes, group, lines, ghost };
+}
+// where the device goes for this pointer: the nearest free square, or with Alt held exactly under the pointer
+function landing(e) {
+  aim(e);
+  const p = onPlan();
+  if (!p) return null;
+  if (e.altKey) return inFloor(p) ? p : null;
+  const taken = marks.filter((m) => m.userData.device.spot !== mode.spot).map((m) => m.position);
+  let best = null, near = STEP * 1.5;
+  for (const n of grid.nodes) {
+    const d = Math.hypot(n[0] - p[0], n[1] - p[1]);
+    if (d < near && !taken.some((t) => Math.hypot(t.x - n[0], t.z - n[1]) < STEP / 2)) { best = n; near = d; }
+  }
+  return best;
+}
+function ghostAt(p) {
+  if (!grid) return;
+  grid.ghost.visible = !!p;
+  if (p) { grid.ghost.position.x = p[0]; grid.ghost.position.z = p[1]; }
+}
+
 // room names: biggest rooms claim space first; a name that does not fit is left to the hover title
 function declutter() {
   const taken = [], at = new THREE.Vector3(), px = (v) => { const q = v.clone().project(camera); return [(q.x + 1) * view.clientWidth / 2, (1 - q.y) * view.clientHeight / 2]; };
@@ -702,7 +888,9 @@ function declutter() {
 const rad = THREE.MathUtils.degToRad;
 const dirOf = (az, el) => new THREE.Vector3(Math.cos(rad(el)) * Math.sin(rad(az)), Math.sin(rad(el)), Math.cos(rad(el)) * Math.cos(rad(az)));
 // centre the box on screen and pick the distance that fills about 84%
-const panel = () => (state.b ? document.getElementById('side').offsetWidth + 12 : 0);
+const panel = () => ((mode.panel || (mode.heat && state.floor)) && innerWidth > 640 ? 312 : state.b && !(state.floor && !listOpen()) ? document.getElementById('side').offsetWidth + 12 : 0);
+// after a panel opens or closes; a view the user moved stays where it is
+const refit = () => { if (framing && !moved) fly(fit(framing)); };
 function fit({ box, pts, az, el, fov }) {
   const pan = panel();
   const cam = new THREE.PerspectiveCamera(fov, Math.max(view.clientWidth - pan, 120) / view.clientHeight, 1, 8000);
@@ -789,7 +977,7 @@ async function route() {
   stage?.traverse((o) => o.geometry && !shared.has(o.geometry) && o.geometry.dispose());
   stage = new THREE.Group(); scene.add(stage); anims = [];
   if (pose) { tween = null; shift(...move); }
-  tags = []; picks = []; named = []; marks = []; rings = []; stack = null; hovered = null;
+  tags = []; picks = []; named = []; marks = []; rings = []; heat = null; grid = null; stack = null; hovered = null;
   showDetail(null);
   document.getElementById('list').hidden = true;
   document.body.classList.toggle('inside', !!b);
@@ -816,14 +1004,15 @@ async function route() {
   document.getElementById('back').hidden = !area && !b;
   const next = !b ? showCampus(area) : !floor ? showBuilding(b) : await showFloor(b, floor, token);
   if (token !== current || !next) return;
-  framing = next; moved = false;
-  placeMarks(); labelStack(); showList();
+  framing = next; moved = false; document.getElementById('home').hidden = true;
+  placeMarks(); labelStack(); showList(); showHeat(); showGrid();
+  tell({ type: 'nodeus:view', building: b?.id ?? null, name: b?.name ?? null, floor: floor?.name ?? null });
   fly(fit(framing));
   document.body.dataset.ready = '1';
 }
 const up = () => { const { b, floor } = state; location.hash = floor ? b.id : (b && areaOf(b.id)?.id) ?? ''; };
 document.getElementById('back').onclick = up;
-addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (chosen) showDetail(null); else if (state.b || state.area) up(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (mode.placing) tell({ type: 'nodeus:cancel' }); else if (chosen) showDetail(null); else if (state.b || state.area) up(); });
 addEventListener('hashchange', route);
 
 // ---------- hover and click on blocks ----------
@@ -849,12 +1038,15 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const over = markAt(e);
   if (stack) { stackHover(e); tip(over?.userData.name, e); return; }
   const m = hit(e);
+  if (grid) ghostAt(over ? null : landing(e));
+  if (mode.placing && state.floor && !over) { tip(''); renderer.domElement.style.cursor = 'crosshair'; return; }
   if (over) { tip(over.userData.name, e); renderer.domElement.style.cursor = 'pointer'; return; }
   if (state.floor) { tip(''); renderer.domElement.style.cursor = ''; }
   if (!state.b && m && hovered !== m.userData.go) { hovered = m.userData.go; showList(); }
   if (named.length) {   // hit() has just aimed the ray
     const room = ray.intersectObjects(named, false)[0]?.object.userData.label;
-    tip(room && !room.visible ? room.element.textContent : '', e);
+    const p = heat && onPlan(), level = p && inFloor(p) ? strongest(p) : -Infinity;
+    tip([room && !room.visible && room.element.textContent, level >= WEAKEST && `about ${Math.round(level)} dBm`].filter(Boolean).join('\n'), e);
     return;
   }
   if (hot.includes(m) || (!m && !hot.length)) return;
@@ -870,6 +1062,13 @@ renderer.domElement.addEventListener('pointerleave', (e) => {
 renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.button) return;
+  const at = markAt(e)?.userData.device.spot;
+  if (mode.placing && state.floor && !(at && at !== mode.spot)) {   // a click on another marker opens that one, never stacks on it
+    const p = grid && landing(e);
+    if (p) tell({ type: 'nodeus:point', building: state.b.id, floor: state.floor.name, x: (p[0] + 71.7) / PX, y: (p[1] + 118.4) / PX });
+    else tip('Outside this floor', e);
+    return;
+  }
   const over = markAt(e);
   if (over) return showDetail(over.userData.device);
   if (stack) {
@@ -881,7 +1080,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (m) location.hash = m.userData.go;
 });
 // the user takes the camera over by dragging or zooming; a plain click must not stop a flight halfway
-const grab = () => { moved = true; tween = null; };
+const home = document.getElementById('home');
+const grab = () => { moved = true; tween = null; home.hidden = false; };
+home.onclick = () => { moved = false; home.hidden = true; refit(); };
 renderer.domElement.addEventListener('wheel', grab, { passive: true });
 renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) grab(); });
 

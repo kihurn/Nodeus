@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "./db.js";
+import { recordAccessPointPings, watchedAccessPointIps } from "./campus-spots.js";
 import { validateSeedIp } from "./discovery/cidr-guard.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
 import { leavingGroups } from "./groups.js";
@@ -384,6 +385,8 @@ export class Collector {
     this.pinging = true;
     try {
       // The worker refuses a whole round if one address in it is not private
+      const accessPoints = watchedAccessPointIps();
+      if (accessPoints.length) recordAccessPointPings(await this.worker.ping(accessPoints));
       const devices = listManagedDevices().filter((d) => d.polling_enabled && validateSeedIp(d.mgmt_ip).ok);
       if (!devices.length) return;
       recordPings(devices, await this.worker.ping([...new Set(devices.map((d) => d.mgmt_ip))]));

@@ -15,6 +15,7 @@ import {
 } from "./db.js";
 import { parseHostnameByMode } from "./hostname-parser.js";
 import { verifyOrPinSshHostKey } from "./tofu.js";
+import { accessPointIps, watchAccessPoints } from "../campus-spots.js";
 import { findImported, watchImported } from "./switch-list.js";
 
 export type ZeroResultDiagnosticCode =
@@ -679,6 +680,7 @@ export async function executeDiscoveryScan(input: {
   }
   progress.aliveCount = aliveIps.length;
   watchImported(aliveIps);
+  watchAccessPoints(aliveIps);
   progress.stages[0].status = failedSubnets.length === input.cidrs.length ? "failed" : "done";
   progress.stages[0].detail = `Probed ${progress.hostsProbed} addresses · ${progress.aliveCount} alive across ${progress.completedSubnets.length}/${input.cidrs.length} subnets`;
 
@@ -702,10 +704,15 @@ export async function executeDiscoveryScan(input: {
   if (isJobHalted(jobId)) {
     return { job: getScanJob(jobId)!, candidates: [], progress, diagnostics };
   }
+  // The switch login is never tried on an access point
+  const accessPoints = accessPointIps();
+  const switchIps = aliveIps.filter((ip) => !accessPoints.has(ip));
   // Several switches report the same neighbor: log in to each address once
   const neighbors = [
     ...new Map(
-      (await input.transport.crawlNeighbors(input.seedIps, aliveIps)).map((n) => [n.mgmtIp, n]),
+      (await input.transport.crawlNeighbors(input.seedIps, switchIps))
+        .filter((n) => !accessPoints.has(n.mgmtIp))
+        .map((n) => [n.mgmtIp, n]),
     ).values(),
   ];
   progress.lldpNeighborsFound = neighbors.length;

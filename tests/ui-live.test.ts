@@ -7,7 +7,8 @@ import {
   toSwitchDevice,
   type ManagedDeviceApiRow,
 } from "../src/services/liveDataAdapter";
-import { buildBuildingSummaries, buildTrace, switchesForMap } from "../src/services/summaries";
+import { buildBuildingSummaries, buildTrace } from "../src/services/summaries";
+import { campusFeed, NO_SPOTS, unplaced } from "../src/services/campusMap";
 import type { CampusLogEntry } from "../src/types/nodeus";
 import { bucketEvents } from "../src/utils/eventBuckets";
 
@@ -169,13 +170,35 @@ describe("2 hour event volume", () => {
 });
 
 describe("3D campus map", () => {
+  const mapDevices = [
+    toSwitchDevice(row("a", "up", { building: "University Building", floor: "12" })),
+    toSwitchDevice(row("b", "down", { building: "SET", floor: "1" })),
+    toSwitchDevice(row("c", "unknown", { building: "nb", floor: null })),
+  ];
   it("places switches by building and floor, and names the ones it has no place for", () => {
-    const { buildings, missing } = switchesForMap([
-      toSwitchDevice(row("a", "up", { building: "University Building", floor: "12" })),
-      toSwitchDevice(row("b", "down", { building: "SET", floor: "1" })),
-      toSwitchDevice(row("c", "unknown", { building: "nb", floor: null })),
-    ]);
-    assert.deepEqual(buildings, { nub: { "12": [{ name: "a", status: "up" }] } });
+    const { buildings, missing } = campusFeed(mapDevices, NO_SPOTS);
+    assert.deepEqual(buildings, { nub: { "12": [{ id: "a", name: "a", status: "up" }] } });
     assert.deepEqual(missing, ["b", "c"]);
+  });
+
+  it("puts a placed device where its spot is, and shows a spot without a device as empty", () => {
+    const at = { building: "fet", floor: "1", x: 5, y: 6 };
+    const ap = { id: "ap1", mac: "aa:bb:cc:00:00:01", name: "hq-ap_01", ip: null, building: "North Building", floor: "2", switchName: null, status: "up" };
+    const places = {
+      spots: [
+        { id: "s1", kind: "switch" as const, ...at, label: "b", deviceId: "b" },
+        { id: "s2", kind: "ap" as const, ...at, label: "gone", deviceId: null },
+      ],
+      aps: [ap],
+    };
+    const feed = campusFeed(mapDevices, places);
+    assert.deepEqual(feed.buildings.fet["1"], [{ id: "b", name: "b", status: "down", spot: "s1", x: 5, y: 6 }]);
+    assert.deepEqual(feed.missing, ["c"]);
+    assert.deepEqual(feed.aps, {
+      nb: { "2": [{ id: "ap1", name: "hq-ap_01", status: "up" }] },
+      fet: { "1": [{ name: "gone", status: "empty", spot: "s2", x: 5, y: 6 }] },
+    });
+    assert.deepEqual(unplaced("switch", mapDevices, places, "nub", "12").map((d) => [d.id, d.here]), [["a", true], ["c", false]]);
+    assert.deepEqual(unplaced("ap", mapDevices, places, "nb", "2").map((d) => d.here), [true]);
   });
 });

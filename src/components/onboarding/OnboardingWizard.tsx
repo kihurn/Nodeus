@@ -250,6 +250,7 @@ export function OnboardingWizard({
         error?: string;
         added?: number;
         known?: number;
+        accessPoints?: number;
         problems?: string[];
       };
       if (!res.ok) throw new Error(data.error || `Import failed (HTTP ${res.status}).`);
@@ -263,7 +264,7 @@ export function OnboardingWizard({
       const refused = data.problems ?? [];
       setNotice({
         kind: refused.length ? "error" : "ok",
-        text: `${data.added} switches added, ${data.known} already known. They stay "Not checked" until a scan finds them.${
+        text: `${data.added} switches${data.accessPoints ? ` and ${data.accessPoints} access points` : ""} added, ${data.known} already known. They stay "Not checked" until a scan finds them.${
           refused.length ? ` ${refused.length} refused: ${refused.slice(0, 3).join(" ")}` : ""
         }`,
       });

@@ -91,7 +91,7 @@ export const VENDOR_NAMES: Record<string, string> = {
   linux: "Lab",
 };
 
-function buildingCodeOf(name: string | null): BuildingCode {
+export function buildingCodeOf(name: string | null): BuildingCode {
   // Known names map to the campus codes; any other building keeps its own code
   const n = (name ?? "").trim().toLowerCase();
   const known = Object.entries(BUILDING_DIRECTORY).find(([c, label]) => c === n || label.toLowerCase() === n);

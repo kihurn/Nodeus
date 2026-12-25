@@ -679,6 +679,7 @@ export function App() {
         <CampusMapView
           allowSunwayMap={allowSunwayMap}
           devices={displayDevices}
+          live={!isDemoActive}
           onSelectDevice={handleSelectDevice}
           onOpenTopology={() => handleOpenTopology()}
         />

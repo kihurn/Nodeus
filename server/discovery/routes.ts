@@ -45,6 +45,7 @@ import {
   UnattachedLiveScanTransport,
   type ScanTransport,
 } from "./scan-engine.js";
+import { importAccessPoints } from "../campus-spots.js";
 import { importSwitchList } from "./switch-list.js";
 import { listSshHostKeys, reTrustSshHostKey } from "./tofu.js";
 
@@ -787,7 +788,9 @@ export function registerDiscoveryRoutes<
     (req: DiscoveryAuthedRequest, res) => {
       const user = req.nodeusUser!;
       try {
-        const result = importSwitchList((req.body as { switches?: unknown } | undefined)?.switches);
+        const body = (req.body ?? {}) as { switches?: unknown; aps?: unknown };
+        const result = importSwitchList(body.switches);
+        const aps = body.aps ? importAccessPoints(body.aps) : null;
         recordAuditEvent({
           actorUserId: user.id,
           actorEmail: user.email,
@@ -797,7 +800,7 @@ export function registerDiscoveryRoutes<
           outcome: "success",
           metadata: { added: result.added, known: result.known, refused: result.problems.length },
         });
-        res.json({ ok: true, ...result });
+        res.json({ ok: true, ...result, accessPoints: aps?.added ?? 0, problems: [...result.problems, ...(aps?.problems ?? [])] });
       } catch (err) {
         res.status(400).json({ error: err instanceof Error ? err.message : "Could not read the switch list." });
       }

@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, MapPin, RefreshCw, Wifi } from "lucide-react";
+import { useAppInfo } from "../components/AppContext";
+import { PlacePanel, SpotPanel } from "../components/MapSpots";
+import { ActionError, useAction } from "../hooks/useAction";
+import { apiJson } from "../lib/auth-client";
+import { campusFeed, NO_SPOTS, unplaced, type CampusSpots, type SpotKind } from "../services/campusMap";
 import type { SwitchDevice } from "../types/nodeus";
-import { switchesForMap } from "../services/summaries";
-import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, RefreshCw } from "lucide-react";
 
 const MAP_URL = "/campus-map/campus/index.html";
 
@@ -13,6 +17,8 @@ interface MapLoadFailure {
 
 export interface CampusMapViewProps {
   allowSunwayMap?: boolean;
+  /** False for the sample data, which has no places */
+  live?: boolean;
   devices?: SwitchDevice[];
   onSelectDevice?: (deviceId: string) => void;
   onOpenTopology?: () => void;
@@ -22,6 +28,7 @@ const NO_DEVICES: SwitchDevice[] = [];
 
 export function CampusMapView({
   allowSunwayMap = false,
+  live = false,
   devices = NO_DEVICES,
   onSelectDevice,
   onOpenTopology,
@@ -31,7 +38,71 @@ export function CampusMapView({
   const frameReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const onMap = useMemo(() => switchesForMap(devices), [devices]);
+  const { canOperate } = useAppInfo();
+  const [places, setPlaces] = useState<CampusSpots | null>(null);
+  const [heat, setHeat] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState<SpotKind>("switch");
+  /** The floor open in the viewer */
+  const [view, setView] = useState<{ building: string; floor: string; name: string } | null>(null);
+  const [chosen, setChosen] = useState<string | undefined>();
+  const [spotId, setSpotId] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+  const action = useAction();
+  const canEdit = live && canOperate && places !== null;
+
+  const load = useCallback(async () => {
+    setPlaces(await apiJson<CampusSpots>("/api/map"));
+  }, []);
+  useEffect(() => {
+    if (!allowSunwayMap || !live) return;
+    // A round that fails keeps what is on screen; the page says elsewhere that the server is away
+    const run = () => void load().catch(() => undefined);
+    run();
+    const timer = window.setInterval(run, 30_000);
+    return () => window.clearInterval(timer);
+  }, [allowSunwayMap, live, load]);
+
+  const known = places ?? NO_SPOTS;
+  const onMap = useMemo(() => campusFeed(devices, known), [devices, known]);
+  const spot = known.spots.find((s) => s.id === spotId);
+  const listKind = spot?.kind ?? kind;
+  const waiting = useMemo(
+    () => unplaced(listKind, devices, known, view?.building ?? "", view?.floor ?? ""),
+    [listKind, devices, known, view],
+  );
+  const panel = editing || Boolean(spot);
+  const placing = Boolean(chosen || (moving && spot));
+  useEffect(() => {
+    if (!placing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setChosen(undefined);
+      setMoving(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [placing]);
+
+  const placeAt = async (at: { building: string; floor: string; x: number; y: number }) => {
+    if (moving && spot) {
+      setMoving(false);
+      await action.run(async () => {
+        await apiJson(`/api/map/spots/${spot.id}`, { method: "PATCH", body: { x: at.x, y: at.y } });
+        await load();
+      });
+    } else if (chosen) {
+      // The next one on this floor is chosen by itself: a floor can have dozens
+      const here = waiting.filter((d) => d.here);
+      const next = here[here.findIndex((d) => d.id === chosen) + 1]?.id;
+      setChosen(undefined);
+      const ok = await action.run(async () => {
+        await apiJson("/api/map/spots", { method: "POST", body: { ...at, kind, deviceId: chosen } });
+        await load();
+      });
+      setChosen(ok ? next : chosen);
+    }
+  };
 
   useEffect(() => {
     if (!allowSunwayMap) return;
@@ -72,28 +143,58 @@ export function CampusMapView({
     };
   }, [reloadNonce, allowSunwayMap]);
 
+  const tellMap = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, window.location.origin);
+
   // Listen for nodeus:ready from campus/index.html and detect stalled/blocked renders
   useEffect(() => {
-    const frame = () => iframeRef.current?.contentWindow;
-    // Names and status only. Sent when empty too: that clears the map's own sample switches.
-    const send = () =>
-      frame()?.postMessage({ type: "nodeus:switches", v: 1, buildings: onMap.buildings }, window.location.origin);
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== frame() || !event.data || typeof event.data !== "object") return;
-      const { type, name } = event.data as { type?: string; name?: unknown };
+      if (event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
+      const data = event.data as {
+        type?: string; name?: string; building?: string; floor?: string; x?: number; y?: number; kind?: SpotKind; id?: string; spot?: string;
+      };
+      const { type } = data;
       if (type === "nodeus:ready") {
         frameReadyRef.current = true;
         send();
+        sendMode();
+      }
+      if (type === "nodeus:view") {
+        setView(data.building && data.floor ? { building: data.building, floor: data.floor, name: data.name ?? data.building } : null);
+        setChosen(undefined);
+        setSpotId(null);
+        setMoving(false);
+      }
+      if (type === "nodeus:cancel") {
+        setChosen(undefined);
+        setMoving(false);
+      }
+      if (type === "nodeus:point" && data.building && data.floor && typeof data.x === "number" && typeof data.y === "number") {
+        void placeAt({ building: data.building, floor: data.floor, x: data.x, y: data.y });
       }
       if (type === "nodeus:select") {
-        const hit = devices.find((d) => d.hostname === name);
-        if (hit) onSelectDevice?.(hit.id);
+        // A switch opens its details; while editing, and for access points and empty spots, the spot itself opens
+        const device = data.kind === "ap" ? undefined : devices.find((d) => (data.id ? d.id === data.id : d.hostname === data.name));
+        if (data.spot && (editing || !device)) {
+          setSpotId(data.spot);
+          setChosen(undefined);
+          setMoving(false);
+        } else if (device) onSelectDevice?.(device.id);
       }
     };
     window.addEventListener("message", onMessage);
-    if (frameReadyRef.current) send();
     return () => window.removeEventListener("message", onMessage);
-  }, [devices, onMap, onSelectDevice]);
+  });
+
+  const send = () =>
+    // Names, status and places only. Sent when empty too: that clears the map's own sample switches.
+    tellMap({ type: "nodeus:switches", v: 1, buildings: onMap.buildings, aps: live ? onMap.aps : undefined });
+  const sendMode = () => tellMap({ type: "nodeus:mode", heat, placing: placing && listKind, spot: spotId, panel });
+  useEffect(() => {
+    if (frameReadyRef.current) send();
+  }, [onMap]);
+  useEffect(() => {
+    if (frameReadyRef.current) sendMode();
+  }, [heat, placing, listKind, spotId, panel]);
 
   if (!allowSunwayMap) {
     return (
@@ -184,11 +285,47 @@ export function CampusMapView({
 
   return (
     <div className="space-y-3">
-      {onMap.missing.length > 0 && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
-          {onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have
+          {onMap.missing.length > 0 &&
+            `${onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have`}
         </p>
-      )}
+        {live && (
+          <div className="flex gap-2">
+            {[
+              { label: "Wi-Fi coverage", Icon: Wifi, on: heat, set: () => setHeat(!heat) },
+              ...(canEdit
+                ? [{
+                    label: editing ? "Done editing" : "Edit locations",
+                    Icon: MapPin,
+                    on: editing,
+                    set: () => {
+                      setEditing(!editing);
+                      setChosen(undefined);
+                      setSpotId(null);
+                      setMoving(false);
+                    },
+                  }]
+                : []),
+            ].map(({ label, Icon, on, set }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                onClick={set}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  on ? "border-ink bg-ink text-white hover:bg-ink-hover" : "border-strong bg-surface text-ink hover:bg-inset"
+                }`}
+              >
+                <Icon className="h-3 w-3" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {heat && !view && <p className="text-xs text-ink-soft">Open a floor to see its Wi-Fi coverage.</p>}
+      <ActionError error={action.error} />
 
       {/* Visible error banner if endpoint or iframe render fails */}
       {failure && (
@@ -230,21 +367,64 @@ export function CampusMapView({
         </div>
       )}
 
-      <iframe
-        ref={iframeRef}
-        key={reloadNonce}
-        src={MAP_URL}
-        sandbox="allow-scripts allow-same-origin"
-        title="Sunway Campus 3D Map"
-        onLoad={handleIframeLoad}
-        onError={() =>
-          setFailure({
-            url: MAP_URL,
-            reason: "Iframe failed to load",
-          })
-        }
-        className="w-full h-[calc(100svh-140px)] min-h-[600px] border border-strong rounded-lg bg-surface"
-      />
+      <div className="relative flex flex-col gap-3">
+        {panel && (
+          <aside
+            aria-label="Places on the map"
+            className={`w-full rounded-lg border border-hairline bg-surface p-5 nodeus-card-depth lg:absolute lg:right-3 lg:top-3 lg:z-10 lg:w-72 lg:overflow-y-auto ${
+              heat ? "lg:max-h-[calc(100%-15rem)]" : "lg:max-h-[calc(100%-5rem)]"
+            }`}
+          >
+            {spot ? (
+              <SpotPanel
+                key={spot.id}
+                spot={spot}
+                ap={known.aps.find((a) => a.id === spot.deviceId)}
+                device={devices.find((d) => d.id === spot.deviceId)}
+                spares={waiting}
+                canOperate={canEdit}
+                editing={editing}
+                moving={moving}
+                onMove={() => setMoving(!moving)}
+                onChanged={load}
+                onOpenDevice={(id) => onSelectDevice?.(id)}
+                onClose={() => {
+                  setSpotId(null);
+                  setMoving(false);
+                }}
+              />
+            ) : (
+              <PlacePanel
+                place={view && `${view.name} · ${view.floor}`}
+                kind={kind}
+                onKind={(k) => {
+                  setKind(k);
+                  setChosen(undefined);
+                }}
+                list={waiting}
+                chosen={chosen}
+                onChoose={(id) => setChosen(id === chosen ? undefined : id)}
+                onImported={load}
+              />
+            )}
+          </aside>
+        )}
+        <iframe
+          ref={iframeRef}
+          key={reloadNonce}
+          src={MAP_URL}
+          sandbox="allow-scripts allow-same-origin"
+          title="Sunway Campus 3D Map"
+          onLoad={handleIframeLoad}
+          onError={() =>
+            setFailure({
+              url: MAP_URL,
+              reason: "Iframe failed to load",
+            })
+          }
+          className="w-full h-[calc(100svh-140px)] min-h-[600px] border border-strong rounded-lg bg-surface"
+        />
+      </div>
     </div>
   );
 }

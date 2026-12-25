@@ -14,6 +14,7 @@ import {
   setMaintenance,
   type Collector,
 } from "./collector.js";
+import { addSpot, fillSpot, importAccessPoints, listCampusSpots, moveSpot, removeSpot, spotHistory, SpotError } from "./campus-spots.js";
 import { diffLines, listBackups, listVersions, oxidizedConfigured, readVersion, requestBackup } from "./configs.js";
 import { createGroup, deleteGroup, GroupError, listGroups, moveToGroups, renameGroup } from "./groups.js";
 import { netboxConfigured, netboxState, retireInNetbox, syncNetbox } from "./netbox.js";
@@ -117,17 +118,17 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
     res.json({ ok: true });
   });
 
-  // --- Switch groups ---
-  const groupChange =
-    (action: string, change: (req: Request) => string | null) => (req: Request, res: Response) => {
+  // --- Changes that name their target for the audit log ---
+  const audited =
+    (missing: string, action: string, change: (req: Request) => string | null) => (req: Request, res: Response) => {
       let target: string | null;
       try {
         target = change(req);
       } catch (err) {
-        if (err instanceof GroupError) return void res.status(400).json({ error: err.message });
+        if (err instanceof GroupError || err instanceof SpotError) return void res.status(400).json({ error: err.message });
         throw err;
       }
-      if (target === null) return void res.status(404).json({ error: "No such group." });
+      if (target === null) return void res.status(404).json({ error: missing });
       const user = userOf(req);
       recordAuditEvent({
         actorUserId: user.id,
@@ -139,6 +140,9 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
       });
       res.json({ ok: true });
     };
+
+  // --- Switch groups ---
+  const groupChange = audited.bind(null, "No such group.");
   app.post("/api/managed/groups", ...engineer, groupChange("group_created", (req) => createGroup(req.body?.name, req.body?.deviceIds)));
   app.post("/api/managed/groups/move", ...engineer, groupChange("group_switches_moved", (req) => {
     const moved = moveToGroups(req.body?.moves);
@@ -147,6 +151,37 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
   }));
   app.patch("/api/managed/groups/:id", ...engineer, groupChange("group_renamed", (req) => renameGroup(String(req.params.id), req.body?.name)));
   app.delete("/api/managed/groups/:id", ...engineer, groupChange("group_deleted", (req) => deleteGroup(String(req.params.id))));
+
+  // --- Places on the campus map ---
+  const spotChange = audited.bind(null, "That place is no longer on the map.");
+  const spotId = (req: Request) => String(req.params.id);
+  app.get("/api/map", auth, (_req: Request, res: Response) => void res.json(listCampusSpots()));
+  app.get("/api/map/spots/:id/history", auth, (req: Request, res: Response) => {
+    const showIdentity = userOf(req).role !== "viewer";
+    res.json({ history: spotHistory(spotId(req)).map((h) => (showIdentity ? h : { ...h, by: null })) });
+  });
+  app.post("/api/map/spots", ...engineer, spotChange("map_spot_added", (req) => addSpot(req.body ?? {}, userOf(req).email)));
+  app.post("/api/map/spots/:id/device", ...engineer, spotChange("map_spot_device_changed", (req) => fillSpot(spotId(req), req.body ?? {}, userOf(req).email)));
+  app.patch("/api/map/spots/:id", ...engineer, spotChange("map_spot_moved", (req) => moveSpot(spotId(req), req.body ?? {}, userOf(req).email)));
+  app.delete("/api/map/spots/:id", ...engineer, spotChange("map_spot_removed", (req) => removeSpot(spotId(req))));
+  app.post("/api/map/aps", ...engineer, (req: Request, res: Response) => {
+    let result: ReturnType<typeof importAccessPoints>;
+    try {
+      result = importAccessPoints(req.body?.aps);
+    } catch (err) {
+      return void res.status(400).json({ error: (err as Error).message });
+    }
+    const user = userOf(req);
+    recordAuditEvent({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "access_points_imported",
+      target: `${result.added} access points`,
+      ipAddress: deps.getClientIp(req),
+      outcome: "success",
+    });
+    res.json({ ok: true, ...result });
+  });
 
   app.post("/api/managed/devices/:id/:action", ...engineer, async (req: Request, res: Response) => {
     const id = String(req.params.id);
