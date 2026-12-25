@@ -26,13 +26,16 @@ function bezierPath(x1: number, y1: number, x2: number, y2: number): string {
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
-function statusStroke(status: DeviceStatus): string {
+type NodeStatus = DeviceStatus | "unknown";
+
+function statusStroke(status: NodeStatus): string {
+  if (status === "unknown") return "#9a968e";
   if (status === "down") return "#dc2626";
   if (status === "degraded") return "#d97706";
   return "#059669";
 }
 
-function edgeColor(status: DeviceStatus): string {
+function edgeColor(status: NodeStatus): string {
   if (status === "down") return "#fca5a5";
   if (status === "degraded") return "#fcd34d";
   return "#c4c4ca";
@@ -50,7 +53,7 @@ export function TopologyMiniPreview({
 
   const { wanY, coreNodes, buildingNodes } = useMemo(() => {
     const cores = devices.filter((d) => d.role === "core");
-    const activeCores = cores.length > 0 ? cores.slice(0, 2) : devices.slice(0, 2);
+    const activeCores = cores.slice(0, 2);
 
     const coreY = 104;
     const coreSpacing = activeCores.length === 1 ? 0 : 210;
@@ -61,11 +64,13 @@ export function TopologyMiniPreview({
         hostname: dev.hostname,
         ip: dev.ip,
         buildingCode: dev.location.buildingCode,
-        status: (dev.effectiveStatus === "down"
+        status: (dev.effectiveStatus === "down" || dev.effectiveStatus === "unreachable"
           ? "down"
           : dev.effectiveStatus === "degraded"
             ? "degraded"
-            : "up") as DeviceStatus,
+            : dev.effectiveStatus === "unknown" || dev.effectiveStatus === "prepared"
+              ? "unknown"
+              : "up") as NodeStatus,
         x: centerX + offset,
         y: coreY,
       };
@@ -111,9 +116,8 @@ export function TopologyMiniPreview({
     };
   }, [devices, buildings]);
 
-  const wanStatus: DeviceStatus = coreNodes.some((c) => c.status === "down")
-    ? "degraded"
-    : "up";
+  // Nothing checks the WAN side
+  const wanStatus: NodeStatus = "unknown";
 
   return (
     <div
@@ -180,7 +184,7 @@ export function TopologyMiniPreview({
         )}
 
         {/* Edges: Core -> Buildings */}
-        {buildingNodes.map((b) => {
+        {coreNodes.length > 0 && buildingNodes.map((b) => {
           const d = bezierPath(b.parentX, b.parentY, b.x, b.y - 26);
           return (
             <g key={`b-edge-${b.code}`}>
@@ -214,13 +218,6 @@ export function TopologyMiniPreview({
             fill="#ffffff"
             stroke="#c4c4ca"
             strokeWidth={1.3}
-          />
-          <circle
-            cx={20}
-            cy={18}
-            r={3.5}
-            fill={statusStroke(wanStatus)}
-            className={wanStatus === "degraded" ? "nodeus-svg-warn-breath" : ""}
           />
           <circle cx={20} cy={18} r={3.5} fill={statusStroke(wanStatus)} />
           <text
@@ -349,10 +346,7 @@ export function TopologyMiniPreview({
                   <circle cx={14} cy={18} r={3} fill="#d97706" />
                 </g>
               ) : (
-                <g>
-                  <circle cx={14} cy={18} r={3} fill="#059669" />
-                  <circle cx={14} cy={18} r={3} fill="#059669" />
-                </g>
+                <circle cx={14} cy={18} r={3} fill={statusStroke(b.status)} />
               )}
 
               <text
@@ -373,7 +367,7 @@ export function TopologyMiniPreview({
                 fontFamily="JetBrains Mono, monospace"
               >
                 {b.count} {b.count === 1 ? "node" : "nodes"} ·{" "}
-                {isDown ? "down" : isDeg ? "degraded" : "up"}
+                {isDown ? "down" : isDeg ? "degraded" : b.status === "unknown" ? "not checked" : "up"}
               </text>
             </g>
           );

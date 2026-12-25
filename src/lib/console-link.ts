@@ -15,6 +15,9 @@ const PROMPT = /(?:^|\n)\s*(?:<[\w.-]+>|\[[~*]?[\w./-]+\])\s*$/;
 const YES_NO = /\[Y\/N\]:?\s*$/i;
 const DEFAULT_VALUE = /default = \d+\]:?\s*$/i;
 
+/** Set while leaving the page would break something; the message asks the user first. */
+export const leaveGuard = { message: "" };
+
 export class ConsoleError extends Error {}
 
 export class ConsoleLink {

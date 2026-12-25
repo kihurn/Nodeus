@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, X } from "lucide-react";
+import { ActionError, useAction } from "../hooks/useAction";
+import { useAppInfo } from "./AppContext";
+import { Modal } from "./Modal";
 
 interface AcknowledgeModalProps {
   targetLabel: string;
-  initialOwner?: string;
-  initialNote?: string;
   onConfirm: (owner: string, note: string) => Promise<void> | void;
   onClose: () => void;
 }
@@ -17,52 +18,36 @@ const QUICK_NOTES = [
 
 export function AcknowledgeModal({
   targetLabel,
-  initialOwner = "NOC Engineer",
-  initialNote = "",
   onConfirm,
   onClose,
 }: AcknowledgeModalProps) {
-  const [owner, setOwner] = useState(initialOwner);
-  const [note, setNote] = useState(initialNote || "SFP replacement dispatched");
-  const [submitting, setSubmitting] = useState(false);
+  const [owner, setOwner] = useState(useAppInfo().userName);
+  const [note, setNote] = useState("");
+  const action = useAction();
+  const submitting = action.busy;
   const formRef = useRef<HTMLFormElement>(null);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !submitting) {
-        e.preventDefault();
-        formRef.current?.requestSubmit();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, submitting]);
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    try {
-      await onConfirm(owner, note);
-      onClose();
-    } finally {
-      setSubmitting(false);
-    }
+    if (await action.run(() => onConfirm(owner, note))) onClose();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#21201e]/35 backdrop-blur-[1px] p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Acknowledge ${targetLabel}`}
+    <Modal
+      label={`Acknowledge ${targetLabel}`}
+      onClose={onClose}
+      className="flex items-center justify-center bg-[#21201e]/35 backdrop-blur-[1px] p-4"
     >
       <form
         ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !submitting) {
+            e.preventDefault();
+            formRef.current?.requestSubmit();
+          }
+        }}
         className="nodeus-pop-in w-full max-w-md rounded-lg border border-[#c4c4ca] bg-[#ffffff] p-5 shadow-xl space-y-4"
       >
         <div className="flex items-start justify-between gap-3">
@@ -128,6 +113,8 @@ export function AcknowledgeModal({
           </div>
         </div>
 
+        <ActionError error={action.error} />
+
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span className="font-mono text-[10px] text-[#6e6a62]">
             {isMac ? "Esc Close · ⌘↵ Submit" : "Esc Close · Ctrl+Enter Submit"}
@@ -151,6 +138,6 @@ export function AcknowledgeModal({
           </div>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

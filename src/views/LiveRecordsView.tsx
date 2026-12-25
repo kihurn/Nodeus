@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
+import { useAppInfo } from "../components/AppContext";
 import { apiJson } from "../lib/auth-client";
 import { formatRelativeTime } from "../utils/time";
 
@@ -21,6 +22,7 @@ export interface NetboxState {
 /** Where the record (NetBox) and the real switch disagree. */
 export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: string) => void }) {
   const [state, setState] = useState<NetboxState | null>(null);
+  const { canOperate } = useAppInfo();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,10 +58,11 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
         <div>
           <h2 className="text-base font-semibold text-[#21201e]">Record against reality</h2>
           <p className="text-xs text-[#6e6a62]">
-            NetBox site {state.site}, compared {formatRelativeTime(state.at ?? "")}. Nodeus never
+            NetBox site {state.site}, {state.at ? `compared ${formatRelativeTime(state.at)}` : "not compared yet"}. Nodeus never
             overwrites NetBox: correct the record there, or fix the switch.
           </p>
         </div>
+        {canOperate && (
         <button
           type="button"
           onClick={() => void sync()}
@@ -68,9 +71,14 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {busy ? "Comparing..." : "Compare now"}
         </button>
+        )}
       </div>
       {problem && <p role="alert" className="px-5 py-3 text-xs text-[#b91c1c]">{problem}</p>}
-      {state.differences.length === 0 ? (
+      {state.differences.length === 0 && (!state.at || problem) ? (
+        <p className="px-5 py-6 text-xs text-[#54514b]">
+          {problem ? "The record could not be compared." : "No comparison yet."}
+        </p>
+      ) : state.differences.length === 0 ? (
         <p className="flex items-center gap-2 px-5 py-6 text-xs text-[#54514b]">
           <CheckCircle2 className="h-4 w-4 text-[#059669]" aria-hidden="true" /> Every device matches its
           record.

@@ -10,6 +10,8 @@ import {
   Terminal,
 } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
+import { useAppInfo } from "../components/AppContext";
+import { ActionError, useAction } from "../hooks/useAction";
 import { StatusLabel } from "../components/StatusLabel";
 import { apiFetch } from "../lib/auth-client";
 import type { AiGatewayConfig, AiIncident } from "../types/nodeus";
@@ -57,11 +59,17 @@ export function PlaceholderView({
 }: PlaceholderViewProps) {
   const [ackTarget, setAckTarget] = useState<AiIncident | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const { canOperate } = useAppInfo();
+  const action = useAction();
   const [runningIncidentId, setRunningIncidentId] = useState<string | null>(null);
   const [diagnoses, setDiagnoses] = useState<Record<string, LiveDiagnosisResult>>({});
 
   const aiOnline =
     aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
+
+  const noAnswer = aiOnline
+    ? "The AI did not answer. The checks on the left still run."
+    : "AI is off. The checks on the left still run.";
 
   const activeIncident = selectedIncidentId
     ? incidents.find((i) => i.id === selectedIncidentId) ?? incidents[0]
@@ -116,7 +124,7 @@ export function PlaceholderView({
               data.fallbackReason ||
               data.message ||
               data.error ||
-              "AI is off. The checks on the left still run.",
+              noAnswer,
             latencyMs: 0,
             model: null,
             scrubSummary: null,
@@ -132,9 +140,7 @@ export function PlaceholderView({
           diagnosis: data.diagnosis ?? null,
           fallbackReason:
             data.fallbackReason ??
-            (data.status === "ok"
-              ? null
-              : "AI is off. The checks on the left still run."),
+            (data.status === "ok" ? null : noAnswer),
           latencyMs: data.latencyMs ?? 0,
           model: data.model ?? null,
           scrubSummary: data.scrubSummary ?? null,
@@ -146,7 +152,7 @@ export function PlaceholderView({
         [inc.id]: {
           status: "fallback",
           diagnosis: null,
-          fallbackReason: "AI is off. The checks on the left still run.",
+          fallbackReason: noAnswer,
           latencyMs: 0,
           model: null,
           scrubSummary: null,
@@ -212,12 +218,14 @@ export function PlaceholderView({
         </div>
       </section>
 
+      <ActionError error={action.error} />
+
       {/* Incident Cards */}
       {incidents.length === 0 ? (
         <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-10 text-center space-y-2">
           <p className="text-sm font-medium text-[#21201e]">No active incidents</p>
           <p className="text-xs text-[#6e6a62]">
-            All campus devices are reachable or muted inside a scheduled maintenance window.
+            No device is down or slow. Devices not checked yet are not counted.
           </p>
         </section>
       ) : (
@@ -272,7 +280,7 @@ export function PlaceholderView({
                       }
                       compact
                     />
-                    {!isAck ? (
+                    {!canOperate ? null : !isAck ? (
                       <button
                         type="button"
                         onClick={() => setAckTarget(inc)}
@@ -284,7 +292,7 @@ export function PlaceholderView({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => void onClearIncidentAck(inc.id)}
+                        onClick={() => void action.run(() => onClearIncidentAck(inc.id))}
                         className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#21201e] transition-colors"
                       >
                         Clear Ack
@@ -412,7 +420,9 @@ export function PlaceholderView({
                             </p>
                             <p className="text-xs text-[#6e6a62] leading-relaxed">
                               {liveDiag?.fallbackReason ||
-                                "AI is off. The checks on the left still run."}
+                                (aiOnline
+                                  ? canOperate ? "Not asked yet. Press Ask AI." : "Your role cannot ask the AI."
+                                  : "AI is off. The checks on the left still run.")}
                             </p>
                           </div>
                         )}
@@ -424,6 +434,7 @@ export function PlaceholderView({
                         )}
 
                         <div className="flex flex-wrap items-center gap-2.5">
+                          {canOperate && (
                           <button
                             type="button"
                             disabled={isRunning}
@@ -435,6 +446,7 @@ export function PlaceholderView({
                               {isRunning ? "Asking..." : "Ask AI"}
                             </span>
                           </button>
+                          )}
                           <button
                             type="button"
                             onClick={onConfigureAi}

@@ -2,6 +2,8 @@ import { floorLabel, floorShort } from "../utils/hostnameParser";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
+import { useAppInfo } from "../components/AppContext";
+import { ActionError, useAction } from "../hooks/useAction";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
 import { CampusLatencyAreaChart } from "../components/TelemetryCharts";
 import { TopologyMiniPreview } from "../components/TopologyMiniPreview";
@@ -30,10 +32,11 @@ interface OverviewViewProps {
   isLiveStream?: boolean;
 }
 
-const STATUS_RANK: Record<DeviceStatus, number> = {
+const STATUS_RANK: Record<DeviceStatus | "unknown", number> = {
   down: 0,
   degraded: 1,
-  up: 2,
+  unknown: 2,
+  up: 3,
 };
 
 export function OverviewView({
@@ -50,13 +53,19 @@ export function OverviewView({
   onConfigureAi,
   isLiveStream = false,
 }: OverviewViewProps) {
-  const [ackModalOpen, setAckModalOpen] = useState(false);
+  /** The incident the dialog was opened for: the top one can change while it is open */
+  const [ackTarget, setAckTarget] = useState<{ id: string; hostname: string } | null>(null);
+  const { canOperate } = useAppInfo();
+  const action = useAction();
   const [rttFlashKey, setRttFlashKey] = useState(0);
   const nowMs = Date.now();
 
   useEffect(() => {
     setRttFlashKey((k) => k + 1);
   }, [overview.lastPollIso]);
+
+  const notChecked = devices.filter((d) => d.effectiveStatus === "unknown").length;
+  const prepared = devices.filter((d) => d.effectiveStatus === "prepared").length;
 
   const topInc = overview.topIncident;
   const topDevice = useMemo(
@@ -116,6 +125,13 @@ export function OverviewView({
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
               {overview.totalDevices}
             </p>
+            {notChecked + prepared > 0 && (
+              <p className="text-[10px] text-[#6e6a62]">
+                {[notChecked && `${notChecked} not checked`, prepared && `${prepared} ready to deploy`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
           </button>
 
           <button
@@ -172,8 +188,10 @@ export function OverviewView({
               key={rttFlashKey}
               className="mt-1 inline-block font-mono text-2xl font-semibold tabular-nums text-[#21201e] nodeus-value-flash"
             >
-              {overview.avgRttMs}
-              <span className="ml-0.5 text-xs font-medium text-[#6e6a62]">ms</span>
+              {overview.avgRttMs ?? "—"}
+              {overview.avgRttMs !== null && (
+                <span className="ml-0.5 text-xs font-medium text-[#6e6a62]">ms</span>
+              )}
             </p>
           </button>
 
@@ -287,7 +305,9 @@ export function OverviewView({
                   ? "bg-[#dc2626] nodeus-status-down"
                   : b.status === "degraded"
                     ? "bg-[#d97706] nodeus-status-degraded"
-                    : "bg-[#059669]";
+                    : b.status === "unknown"
+                      ? "bg-[#9a968e]"
+                      : "bg-[#059669]";
 
               return (
                 <div
@@ -317,13 +337,15 @@ export function OverviewView({
                           ? "border-red-200 bg-red-50 text-[#b91c1c]"
                           : f.status === "degraded"
                             ? "border-amber-300/80 bg-amber-50 text-[#b45309]"
+                            : f.status === "unknown"
+                            ? "border-dashed border-[#c4c4ca] bg-white text-[#6e6a62] hover:border-[#6e6a62]"
                             : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:border-[#c4c4ca]";
                       return (
                         <button
                           key={f.floor}
                           type="button"
                           onClick={() => onSelectBuildingFloor(b.buildingCode, f.floor)}
-                          title={`${b.building} ${floorLabel(f.floor)}: ${f.deviceCount} ${f.deviceCount === 1 ? "switch" : "switches"}`}
+                          title={`${b.building} ${floorLabel(f.floor)}: ${f.deviceCount} ${f.deviceCount === 1 ? "switch" : "switches"}${f.status === "unknown" ? ", not checked yet" : ""}`}
                           className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums transition-colors ${cls}`}
                         >
                           {floorShort(f.floor)}
@@ -377,14 +399,16 @@ export function OverviewView({
                   </div>
                 ) : (
                   <p className="text-[11px] text-[#6e6a62]">
-                    AI summary unavailable in standalone mode — core rule telemetry active.{" "}
-                    <button
-                      type="button"
-                      onClick={onConfigureAi}
-                      className="text-[#21201e] underline underline-offset-2 hover:text-[#54514b]"
-                    >
-                      Configure AI
-                    </button>
+                    {!aiOnline ? "AI is off. Rule checks still run." : canOperate ? "No AI answer yet. Open Incident Details to ask." : "No AI answer."}{" "}
+                    {!aiOnline && (
+                      <button
+                        type="button"
+                        onClick={onConfigureAi}
+                        className="text-[#21201e] underline underline-offset-2 hover:text-[#54514b]"
+                      >
+                        Configure AI
+                      </button>
+                    )}
                   </p>
                 )}
               </div>
@@ -405,10 +429,10 @@ export function OverviewView({
                 >
                   Incident Details
                 </button>
-                {topInc.acknowledgement?.acknowledged ? (
+                {!canOperate ? null : topInc.acknowledgement?.acknowledged ? (
                   <button
                     type="button"
-                    onClick={() => void onClearIncidentAck(topInc.id)}
+                    onClick={() => void action.run(() => onClearIncidentAck(topInc.id))}
                     className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#54514b]" aria-hidden="true" />
@@ -417,7 +441,7 @@ export function OverviewView({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setAckModalOpen(true)}
+                    onClick={() => setAckTarget({ id: topInc.id, hostname: topInc.rootCauseHostname })}
                     className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap"
                   >
                     Acknowledge
@@ -425,12 +449,20 @@ export function OverviewView({
                 )}
               </div>
             </div>
-          ) : (
+          ) : devices.every((d) => ["up", "maintenance", "prepared"].includes(d.effectiveStatus)) &&
+            devices.some((d) => d.effectiveStatus === "up") ? (
             <div className="p-5 flex items-center gap-2.5 text-xs text-[#54514b]">
               <ShieldCheck className="h-4 w-4 text-[#059669]" aria-hidden="true" />
               <span>All monitored campus nodes are healthy.</span>
             </div>
+          ) : (
+            <p className="p-5 text-xs text-[#54514b]">
+              No incidents. Some devices are not checked yet or cannot be reached.
+            </p>
           )}
+          <div className="px-5 pb-3 empty:hidden">
+            <ActionError error={action.error} />
+          </div>
         </div>
       </section>
 
@@ -457,7 +489,16 @@ export function OverviewView({
                 className="w-full px-5 py-2.5 text-left flex flex-wrap items-center justify-between gap-3 hover:bg-[#f0f0f1] transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <StatusLabel status={ev.newStatus} compact past />
+                  {ev.newStatus ? (
+                    <StatusLabel status={ev.newStatus} compact past />
+                  ) : (
+                    <StatusLabel
+                      status={ev.severity === "critical" || ev.severity === "warning" ? ev.severity : "disabled"}
+                      label={ev.severity}
+                      compact
+                      past
+                    />
+                  )}
                   <span className="font-mono text-xs font-medium text-[#21201e] truncate">
                     {ev.hostname}
                   </span>
@@ -481,11 +522,11 @@ export function OverviewView({
         </div>
       </section>
 
-      {ackModalOpen && topInc && (
+      {ackTarget && (
         <AcknowledgeModal
-          targetLabel={topInc.rootCauseHostname}
-          onConfirm={(owner, note) => onAcknowledgeIncident(topInc.id, owner, note)}
-          onClose={() => setAckModalOpen(false)}
+          targetLabel={ackTarget.hostname}
+          onConfirm={(owner, note) => onAcknowledgeIncident(ackTarget.id, owner, note)}
+          onClose={() => setAckTarget(null)}
         />
       )}
     </div>

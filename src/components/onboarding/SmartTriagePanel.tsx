@@ -61,6 +61,7 @@ interface SmartTriagePanelProps {
   batches: DiscoveryBatchItem[];
   approvalPolicy: "auto_high_confidence" | "manual_all";
   isSandbox: boolean;
+  isAdmin: boolean;
   onChangeApprovalPolicy: (policy: "auto_high_confidence" | "manual_all") => Promise<void>;
   onRefresh: () => Promise<void>;
 }
@@ -80,6 +81,7 @@ export function SmartTriagePanel({
   batches,
   approvalPolicy,
   isSandbox,
+  isAdmin,
   onChangeApprovalPolicy,
   onRefresh,
 }: SmartTriagePanelProps) {
@@ -339,14 +341,15 @@ export function SmartTriagePanel({
             <p className="text-[11px] text-[#52525b]">
               High confidence requires score &ge;90%, read-only SSH verification, and zero duplicate
               serial/IP conflicts.
+              {!isAdmin && " Only an admin can change this policy."}
             </p>
           </div>
           <div className="inline-flex rounded-md border border-[#e8e8ec] bg-white p-0.5 text-[11px]">
             <button
               type="button"
-              disabled={isSandbox || busy}
+              disabled={isSandbox || busy || !isAdmin}
               onClick={() => void onChangeApprovalPolicy("auto_high_confidence")}
-              className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
+              className={`disabled:cursor-not-allowed rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
                 approvalPolicy === "auto_high_confidence"
                   ? "bg-[#0e0e10] text-white"
                   : "text-[#52525b] hover:text-[#0e0e10]"
@@ -356,9 +359,9 @@ export function SmartTriagePanel({
             </button>
             <button
               type="button"
-              disabled={isSandbox || busy}
+              disabled={isSandbox || busy || !isAdmin}
               onClick={() => void onChangeApprovalPolicy("manual_all")}
-              className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
+              className={`disabled:cursor-not-allowed rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
                 approvalPolicy === "manual_all"
                   ? "bg-[#0e0e10] text-white"
                   : "text-[#52525b] hover:text-[#0e0e10]"

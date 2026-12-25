@@ -181,13 +181,17 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                       </div>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onSelectDevice(entry.deviceId)}
-                        className="font-mono font-semibold text-[#21201e] hover:text-[#b45309] hover:underline decoration-[#c4c4ca] decoration-2 underline-offset-2 text-left"
-                      >
-                        {entry.hostname}
-                      </button>
+                      {entry.deviceId ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectDevice(entry.deviceId)}
+                          className="font-mono font-semibold text-[#21201e] hover:text-[#b45309] hover:underline decoration-[#c4c4ca] decoration-2 underline-offset-2 text-left"
+                        >
+                          {entry.hostname}
+                        </button>
+                      ) : (
+                        <span className="font-mono font-semibold text-[#21201e]">{entry.hostname}</span>
+                      )}
                       <div className="text-[10px] text-[#6e6a62]">
                         {entry.buildingCode.toUpperCase()} · {floorShort(entry.floor)}
                       </div>

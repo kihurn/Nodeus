@@ -20,11 +20,15 @@ export interface BackupNode {
   name: string;
   status: string;
   at: string | null;
+  /** Last run, whether or not the config changed */
+  runAt: string | null;
 }
 
 export async function listBackups(): Promise<BackupNode[]> {
-  const nodes = await ox<Array<{ name: string; status: string; mtime?: string }>>("/nodes.json");
-  return nodes.map((n) => ({ name: n.name, status: n.status, at: toIso(n.mtime) }));
+  const nodes = await ox<Array<{ name: string; status: string; mtime?: string; last?: { end?: string } }>>(
+    "/nodes.json",
+  );
+  return nodes.map((n) => ({ name: n.name, status: n.status, at: toIso(n.mtime), runAt: toIso(n.last?.end) }));
 }
 
 export interface ConfigVersion {
@@ -49,10 +53,17 @@ export async function readVersion(name: string, oid: string): Promise<string[]> 
 }
 
 export async function requestBackup(name: string): Promise<void> {
-  await fetch(`${URL_BASE}/node/next/${encodeURIComponent(name)}`, {
-    redirect: "manual",
-    signal: AbortSignal.timeout(20_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${URL_BASE}/node/next/${encodeURIComponent(name)}`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new UpstreamError("The backup service (Oxidized) does not answer.");
+  }
+  // A redirect is Oxidized's normal "accepted"
+  if (res.status >= 400) throw new UpstreamError(`The backup service answered HTTP ${res.status}.`);
 }
 
 /** Oxidized reads its device list from NetBox only when told to. */

@@ -1082,6 +1082,7 @@ export function OnboardingWizard({
               batches={batches}
               approvalPolicy={status?.profile.approvalPolicy ?? "auto_high_confidence"}
               isSandbox={isSandbox}
+              isAdmin={isAdmin}
               onChangeApprovalPolicy={async (policy) => {
                 await persistProfile({ approvalPolicy: policy });
               }}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Cable, Check, CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { apiJson } from "../lib/auth-client";
-import { askForPort, ConsoleLink, serialSupported } from "../lib/console-link";
+import { askForPort, ConsoleLink, serialSupported, leaveGuard } from "../lib/console-link";
 import {
   buildStagingPlan,
   checkStaging,
@@ -83,6 +83,17 @@ export function AddSwitchView({
   const screen = useRef<HTMLPreElement>(null);
 
   useEffect(() => () => void link.current?.close(), []);
+  const applying = busy && stage === "applying";
+  useEffect(() => {
+    if (!applying) return;
+    leaveGuard.message = "The switch is still being set up. Leaving now stops it half way. Leave?";
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      leaveGuard.message = "";
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [applying]);
   useEffect(() => {
     screen.current?.scrollTo(0, screen.current.scrollHeight);
   }, [terminal]);

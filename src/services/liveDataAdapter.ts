@@ -1,5 +1,5 @@
 import { BUILDING_DIRECTORY } from "../utils/hostnameParser";
-import { buildBuildingSummaries, buildRoleSummaries } from "./summaries";
+import { buildBuildingSummaries, buildRoleSummaries, worstIncident } from "./summaries";
 import type {
   AiGatewayConfig,
   AiIncident,
@@ -207,7 +207,11 @@ export function buildLiveIncidents(devices: SwitchDevice[], since: Map<string, s
           : `Response time ${d.ping.latencyMs} ms on ${d.ip}.`,
         interfaceErrorsSummary: errors.length
           ? errors.map((i) => `${i.name}: ${i.inputErrors} errors`).join(", ")
-          : "no port errors at the last SSH check",
+          : !d.ssh.lastRoutinePollAt
+            ? "no SSH check yet"
+            : d.ssh.reachable
+              ? "no port errors at the last SSH check"
+              : "no port errors at the last successful SSH check",
         acknowledgement: d.acknowledgement,
         remediationPreview: {
           command: down ? "Check power, then the uplink cable" : "Check the uplink for errors or overload",
@@ -262,7 +266,7 @@ export function buildLiveOverview(
     maintenanceCount: count("maintenance"),
     suppressedAlertsCount: count("unreachable") + count("maintenance"),
     acknowledgedCount: devices.filter((d) => d.acknowledgement).length,
-    avgRttMs: rtts.length ? round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : 0,
+    avgRttMs: rtts.length ? round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : null,
     activeAlertsCount: incidents.filter((i) => !i.acknowledgement).length,
     pendingDiscoveryCount,
     lastPollIso: devices.map((d) => d.ping.lastPolledAt).sort().pop() ?? "",
@@ -285,7 +289,7 @@ export function buildLiveOverview(
       lossPct: round(p.loss_pct),
     })),
     recentStateChanges: events,
-    topIncident: incidents[0] ?? null,
+    topIncident: worstIncident(incidents),
     collectors: [],
   };
 }
@@ -366,11 +370,9 @@ export function toStateChanges(logs: CampusLogEntry[], devices: SwitchDevice[]):
       buildingCode: l.buildingCode,
       building: l.building,
       floor: l.floor,
-      previousStatus: "up",
-      newStatus: l.severity === "critical" ? "down" : l.severity === "warning" ? "degraded" : "up",
+      severity: l.severity,
       stateType: "hard",
       latencyMs: byId.get(l.deviceId)?.ping.latencyMs ?? null,
-      packetLossPct: 0,
       message: l.message,
     }));
 }

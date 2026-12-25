@@ -256,13 +256,15 @@ export interface StateChangeEvent {
   buildingCode: BuildingCode;
   building: string;
   floor: CampusFloor;
-  previousStatus: DeviceStatus;
-  newStatus: EffectiveDeviceStatus;
+  previousStatus?: DeviceStatus;
+  /** Sample data only: live events carry a severity, not a state */
+  newStatus?: EffectiveDeviceStatus;
+  severity?: "info" | "warning" | "critical";
   stateType: "soft" | "hard";
   retryCount?: string;
   isFlapping?: boolean;
   latencyMs: number | null;
-  packetLossPct: number;
+  packetLossPct?: number;
   message: string;
 }
 
@@ -284,7 +286,7 @@ export interface FloorHealthSummary {
   downCount: number;
   unreachableCount: number;
   maintenanceCount: number;
-  status: DeviceStatus;
+  status: DeviceStatus | "unknown";
 }
 
 export interface BuildingHealthSummary {
@@ -296,7 +298,7 @@ export interface BuildingHealthSummary {
   downCount: number;
   unreachableCount: number;
   maintenanceCount: number;
-  status: DeviceStatus;
+  status: DeviceStatus | "unknown";
   floors: FloorHealthSummary[];
 }
 
@@ -317,7 +319,8 @@ export interface OverviewSummary {
   maintenanceCount: number;
   suppressedAlertsCount: number;
   acknowledgedCount: number;
-  avgRttMs: number;
+  /** null until a switch has answered a ping */
+  avgRttMs: number | null;
   activeAlertsCount: number;
   pendingDiscoveryCount: number;
   lastPollIso: string;

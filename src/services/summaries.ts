@@ -1,4 +1,5 @@
 import type {
+  AiIncident,
   BuildingCode,
   BuildingHealthSummary,
   DeviceRole,
@@ -32,17 +33,22 @@ const FLOOR_ORDER: Record<string, number> = {
   "5": 6,
 };
 
-function worstStatus(statuses: DeviceStatus[]): DeviceStatus {
-  if (statuses.includes("down")) return "down";
-  if (statuses.includes("degraded")) return "degraded";
-  return "up";
+/** A switch that is not deployed yet does not make a building healthy or unchecked, unless it is all there is. */
+function worstStatus(devices: SwitchDevice[]): DeviceStatus | "unknown" {
+  const states = devices.map((d) => d.effectiveStatus).filter((s) => s !== "prepared");
+  if (states.includes("down") || states.includes("unreachable")) return "down";
+  if (states.includes("degraded")) return "degraded";
+  return states.length === 0 || states.includes("unknown") ? "unknown" : "up";
 }
 
-function effectiveToBuildingStatus(dev: SwitchDevice): DeviceStatus {
-  if (dev.effectiveStatus === "maintenance") return "up";
-  if (dev.effectiveStatus === "down" || dev.effectiveStatus === "unreachable") return "down";
-  if (dev.effectiveStatus === "degraded") return "degraded";
-  return "up";
+/** The incident to show first: not acknowledged, then critical, then the most switches affected. */
+export function worstIncident(incidents: AiIncident[]): AiIncident | null {
+  const rank = (i: AiIncident) => (i.acknowledgement ? 2 : 0) + (i.severity === "critical" ? 0 : 1);
+  return (
+    [...incidents].sort(
+      (a, b) => rank(a) - rank(b) || b.affectedDeviceIds.length - a.affectedDeviceIds.length,
+    )[0] ?? null
+  );
 }
 
 export function buildBuildingSummaries(devices: SwitchDevice[]): BuildingHealthSummary[] {
@@ -72,7 +78,7 @@ export function buildBuildingSummaries(devices: SwitchDevice[]): BuildingHealthS
         downCount: fDevs.filter((x) => x.effectiveStatus === "down").length,
         unreachableCount: fDevs.filter((x) => x.effectiveStatus === "unreachable").length,
         maintenanceCount: fDevs.filter((x) => x.effectiveStatus === "maintenance").length,
-        status: worstStatus(fDevs.map(effectiveToBuildingStatus)),
+        status: worstStatus(fDevs),
       }));
 
     summaries.push({
@@ -84,12 +90,12 @@ export function buildBuildingSummaries(devices: SwitchDevice[]): BuildingHealthS
       downCount: list.filter((x) => x.effectiveStatus === "down").length,
       unreachableCount: list.filter((x) => x.effectiveStatus === "unreachable").length,
       maintenanceCount: list.filter((x) => x.effectiveStatus === "maintenance").length,
-      status: worstStatus(list.map(effectiveToBuildingStatus)),
+      status: worstStatus(list),
       floors,
     });
   }
 
-  const rank = { down: 0, degraded: 1, up: 2 };
+  const rank = { down: 0, degraded: 1, unknown: 2, up: 3 };
   return summaries.sort(
     (a, b) => rank[a.status] - rank[b.status] || a.building.localeCompare(b.building),
   );
@@ -123,6 +129,11 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
   const parent = target.uplinkParentId ? byId.get(target.uplinkParentId) : undefined;
 
   const steps: TraceCheckStep[] = [];
+  /** No ping result yet: say so instead of guessing */
+  const unchecked = (d: SwitchDevice) =>
+    d.effectiveStatus === "unknown" || d.effectiveStatus === "prepared";
+  const stateText = (d: SwitchDevice) =>
+    d.effectiveStatus === "prepared" ? "ready to deploy" : "not checked yet";
 
   if (target.effectiveStatus === "maintenance") {
     steps.push({
@@ -131,6 +142,14 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
       status: "info",
       summary: `Maintenance active (${target.maintenance?.durationLabel ?? "active"})`,
       detail: `Alerts suppressed (${target.maintenance?.reason ?? "scheduled maintenance"}).`,
+    });
+  } else if (unchecked(target)) {
+    steps.push({
+      stepNumber: 1,
+      title: "Ping",
+      status: "info",
+      summary: target.effectiveStatus === "prepared" ? "Ready to deploy" : "Not checked yet",
+      detail: `No ping result for ${target.ip}.`,
     });
   } else if (target.ping.status === "down" || target.effectiveStatus === "unreachable") {
     steps.push({
@@ -153,10 +172,13 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
       stepNumber: 1,
       title: "Ping",
       status: "pass",
-      summary: `Reachable · ${target.ping.latencyMs ?? 0} ms (0% loss)`,
+      summary: `Reachable · ${target.ping.latencyMs ?? "—"} ms (${target.ping.packetLossPct}% loss)`,
       detail: `Last ping to ${target.ip} was fine.`,
     });
   }
+
+  /** Down and unreachable switches are not read, so what Nodeus holds about them is old */
+  const lost = (d: SwitchDevice) => d.effectiveStatus === "down" || d.effectiveStatus === "unreachable";
 
   if (!parent) {
     steps.push({
@@ -182,6 +204,14 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
       summary: `${parent.hostname} degraded (${parent.ping.latencyMs ?? "—"} ms)`,
       detail: `Upstream parent shows ${parent.ping.packetLossPct}% packet loss.`,
     });
+  } else if (unchecked(parent) || parent.effectiveStatus === "maintenance") {
+    steps.push({
+      stepNumber: 2,
+      title: "Upstream Parent",
+      status: "info",
+      summary: `${parent.hostname} is ${parent.effectiveStatus === "maintenance" ? "in maintenance" : stateText(parent)}`,
+      detail: "Nodeus cannot say whether the uplink device answers.",
+    });
   } else {
     steps.push({
       stepNumber: 2,
@@ -201,13 +231,28 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
           n.neighborName.toLowerCase() === target.hostname.toLowerCase(),
       ),
   );
-  const localUplink = target.ssh.interfaces[0];
+  const localUplink = target.ssh.interfaces.find((iface) =>
+    target.ssh.lldpNeighbors.some(
+      (n) => n.localPort === iface.name && n.neighborName.toLowerCase() === parent?.hostname.toLowerCase(),
+    ),
+  );
   const highestErrorIface = [...target.ssh.interfaces].sort(
     (a, b) => b.crcErrors + b.inputErrors - (a.crcErrors + a.inputErrors),
   )[0];
 
+  // Live switches report no CRC count, so a zero is not shown as one
+  const crcText = (i: { crcErrors: number }) => (i.crcErrors ? `CRC: ${i.crcErrors} · ` : "");
+
   let upstreamPortLabel: string | undefined;
-  if (parent && parentPortMatch) {
+  if (unchecked(target)) {
+    steps.push({
+      stepNumber: 3,
+      title: "LLDP & SSH State",
+      status: "info",
+      summary: "No SSH check yet",
+      detail: `${target.hostname} is ${stateText(target)}.`,
+    });
+  } else if (parent && parentPortMatch) {
     upstreamPortLabel = parentPortMatch.name;
     const portBad =
       parentPortMatch.status !== "up" ||
@@ -216,34 +261,47 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
     steps.push({
       stepNumber: 3,
       title: "LLDP Port & Counters",
-      status: parentPortMatch.status !== "up" ? "fail" : portBad ? "warn" : "pass",
-      summary: `${parent.hostname} ${parentPortMatch.name}: ${parentPortMatch.status.toUpperCase()} (${parentPortMatch.speed})`,
-      detail: `CRC: ${parentPortMatch.crcErrors} · Input err: ${parentPortMatch.inputErrors}.`,
+      status: lost(parent) ? "info" : parentPortMatch.status !== "up" ? "fail" : portBad ? "warn" : "pass",
+      summary: `${lost(parent) ? "Last SSH read: " : ""}${parent.hostname} ${parentPortMatch.name}: ${parentPortMatch.status.toUpperCase()} (${parentPortMatch.speed})`,
+      detail: `${crcText(parentPortMatch)}Input err: ${parentPortMatch.inputErrors}.`,
     });
-  } else if (highestErrorIface && (highestErrorIface.crcErrors > 0 || highestErrorIface.status !== "up")) {
+  } else if (highestErrorIface && highestErrorIface.crcErrors + highestErrorIface.inputErrors > 0) {
     upstreamPortLabel = highestErrorIface.name;
     steps.push({
       stepNumber: 3,
       title: "Local Interface Counters",
-      status: highestErrorIface.status !== "up" ? "fail" : "warn",
-      summary: `${highestErrorIface.name}: ${highestErrorIface.status.toUpperCase()} · ${highestErrorIface.crcErrors} CRC`,
-      detail: `Input err: ${highestErrorIface.inputErrors} · CPU: ${target.ssh.cpuPct ?? "—"}%.`,
+      status: lost(target) ? "info" : highestErrorIface.status !== "up" ? "fail" : "warn",
+      summary: `${lost(target) ? "Last SSH read: " : ""}${highestErrorIface.name}: ${highestErrorIface.status.toUpperCase()}`,
+      detail: `${crcText(highestErrorIface)}Input err: ${highestErrorIface.inputErrors}.`,
     });
   } else {
     upstreamPortLabel = localUplink?.name;
     steps.push({
       stepNumber: 3,
       title: "LLDP & SSH State",
-      status: target.ssh.reachable ? "pass" : "warn",
-      summary: localUplink
+      status:
+        lost(target) || !target.ssh.lastRoutinePollAt
+          ? "info"
+          : localUplink && localUplink.status !== "up"
+            ? "fail"
+            : target.ssh.reachable
+              ? "pass"
+              : "warn",
+      summary: (lost(target) && target.ssh.lastRoutinePollAt ? "Last SSH read: " : "") + (localUplink
         ? `${localUplink.name}: ${localUplink.status.toUpperCase()} (${localUplink.speed})`
-        : "Cached snapshot",
+        : target.ssh.lastRoutinePollAt
+          ? `${target.ssh.interfaces.length} ports read, no errors`
+          : "No SSH check yet"),
       detail: `${target.ssh.lldpNeighbors.length} neighbors seen${target.ssh.configSummary ? ` · ${target.ssh.configSummary}` : ""}.`,
     });
   }
 
   let verdict: string;
-  if (target.effectiveStatus === "unreachable" && target.unreachableParentHostname) {
+  if (target.effectiveStatus === "unknown") {
+    verdict = `${target.hostname} has not been checked yet.`;
+  } else if (target.effectiveStatus === "prepared") {
+    verdict = `${target.hostname} is ready to deploy. It is not on the network yet.`;
+  } else if (target.effectiveStatus === "unreachable" && target.unreachableParentHostname) {
     verdict = `Restore upstream parent ${target.unreachableParentHostname} first; alerts on ${target.hostname} stay suppressed.`;
   } else if (target.effectiveStatus === "down" && parent && parentPortMatch && parentPortMatch.status !== "up") {
     verdict = `Likely fiber/SFP fault or power loss between ${parent.hostname} ${parentPortMatch.name} and ${target.hostname}.`;
@@ -259,8 +317,16 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
     verdict = `${target.hostname} is down but ${parent?.hostname ?? "its uplink"} answers. Check power and the uplink cable.`;
   } else if (target.effectiveStatus === "degraded") {
     verdict = `${target.hostname} answers slowly. Check the uplink for errors or overload.`;
+  } else if (!parent) {
+    verdict = `${target.hostname} answers pings.`;
+  } else if (unchecked(parent)) {
+    verdict = `${target.hostname} answers pings. Its uplink ${parent.hostname} is ${stateText(parent)}.`;
+  } else if (lost(parent)) {
+    verdict = `${target.hostname} answers pings, but its uplink ${parent.hostname} is recorded as ${parent.effectiveStatus}. Check the recorded uplink.`;
+  } else if (parent.effectiveStatus === "maintenance") {
+    verdict = `${target.hostname} answers pings. Its uplink ${parent.hostname} is in maintenance.`;
   } else {
-    verdict = `${target.hostname} and its path to ${parent?.hostname ?? "WAN"} are healthy.`;
+    verdict = `${target.hostname} and its uplink ${parent.hostname} answer pings.`;
   }
 
   return {

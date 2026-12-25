@@ -158,7 +158,11 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
             </div>
           </div>
 
-          {sideBySideRows.some((r) => r.prevKind === "removed" || r.currKind === "added") ? (
+          {snapshot.baselineTag === "—" ? (
+            <p className="px-6 py-12 text-center text-xs text-[#54514b]">
+              No earlier version selected, so there is nothing to compare.
+            </p>
+          ) : sideBySideRows.some((r) => r.prevKind === "removed" || r.currKind === "added") ? (
             <div className="overflow-x-auto">
               <div className="divide-y divide-[#d7d7db]/60 font-mono text-[11px] leading-relaxed">
                 {sideBySideRows.map((row, idx) => (

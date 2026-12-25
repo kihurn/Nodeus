@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import { ActionError, useAction } from "../hooks/useAction";
+import { useAppInfo } from "./AppContext";
+import { LiveDriftTab } from "./LiveDriftTab";
+import { MaintenanceForm } from "./MaintenanceForm";
+import { Modal } from "./Modal";
 import { createPortal } from "react-dom";
 import {
   Activity,
@@ -20,12 +25,10 @@ import {
   X,
 } from "lucide-react";
 import {
-  getRuntimeAiGateway,
   getRuntimeConfigSnapshots,
   getRuntimeDriftFindings,
 } from "../services/runtimeDataProvider";
 import type {
-  AiGatewayConfig,
   DriftFinding,
   SshTriggerType,
   SwitchConfigSnapshot,
@@ -60,7 +63,7 @@ interface DeviceInspectorDrawerProps {
   onToggleDeviceMaintenance: (
     deviceId: string,
     enabled: boolean,
-    durationLabel?: string,
+    hours?: number,
     reason?: string,
   ) => Promise<void>;
 }
@@ -98,15 +101,13 @@ export function DeviceInspectorDrawer({
   const [activeTab, setActiveTab] = useState<DrawerTab>("telemetry");
   const [runningDiag, setRunningDiag] = useState(false);
   const [togglingSnmp, setTogglingSnmp] = useState(false);
-  const [togglingMaint, setTogglingMaint] = useState(false);
-  const [maintDuration, setMaintDuration] = useState("2h remaining");
-  const [maintReason, setMaintReason] = useState("firmware upgrade");
+  const { canOperate, isLive, logs, aiGateway, sshInterval } = useAppInfo();
+  const action = useAction();
   const [showMaintPopover, setShowMaintPopover] = useState(false);
   const [showAckModal, setShowAckModal] = useState(false);
   const [showTracePanel, setShowTracePanel] = useState(false);
   const [snapshot, setSnapshot] = useState<SwitchConfigSnapshot | null>(null);
   const [deviceDrifts, setDeviceDrifts] = useState<DriftFinding[]>([]);
-  const [aiGateway, setAiGateway] = useState<AiGatewayConfig>(() => getRuntimeAiGateway());
   const [proposeModalData, setProposeModalData] = useState<{
     title: string;
     summary: string;
@@ -122,19 +123,12 @@ export function DeviceInspectorDrawer({
     setShowAckModal(false);
     setShowMaintPopover(false);
     setProposeModalData(null);
+    action.clear();
     setShowTracePanel(
       device?.effectiveStatus === "down" ||
         device?.effectiveStatus === "unreachable" ||
         device?.effectiveStatus === "degraded",
     );
-    setAiGateway(getRuntimeAiGateway());
-    if (device?.maintenance) {
-      setMaintDuration(device.maintenance.durationLabel);
-      setMaintReason(device.maintenance.reason);
-    } else {
-      setMaintDuration("2h remaining");
-      setMaintReason("firmware upgrade");
-    }
     if (!device) {
       setSnapshot(null);
       setDeviceDrifts([]);
@@ -152,16 +146,7 @@ export function DeviceInspectorDrawer({
     return () => {
       cancelled = true;
     };
-  }, [device?.id, device?.maintenance, device?.effectiveStatus]);
-
-  useEffect(() => {
-    if (!device) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [device, onClose]);
+  }, [device?.id]);
 
   if (!device) return null;
 
@@ -181,31 +166,26 @@ export function DeviceInspectorDrawer({
 
   const handleRunDiagnostic = async () => {
     setRunningDiag(true);
-    try {
-      await onRunDiagnostic(device.id);
-    } finally {
-      setRunningDiag(false);
-    }
+    await action.run(() => onRunDiagnostic(device.id));
+    setRunningDiag(false);
   };
 
   const handleSnmpToggle = async (next: boolean) => {
     setTogglingSnmp(true);
-    try {
-      await onToggleDeviceSnmp(device.id, next);
-    } finally {
-      setTogglingSnmp(false);
-    }
+    await action.run(() => onToggleDeviceSnmp(device.id, next));
+    setTogglingSnmp(false);
   };
 
-  const handleMaintToggle = async () => {
-    setTogglingMaint(true);
-    try {
-      await onToggleDeviceMaintenance(device.id, !isMaint, maintDuration, maintReason);
-      setShowMaintPopover(false);
-    } finally {
-      setTogglingMaint(false);
-    }
-  };
+  const neverPinged = device.effectiveStatus === "unknown" || device.effectiveStatus === "prepared";
+  const deviceEvents = logs.filter((l) => l.deviceId === device.id);
+  const isDown = device.effectiveStatus === "down" || device.effectiveStatus === "unreachable";
+  const sshState = isDown
+    ? ({ status: "down", label: "Device down" } as const)
+    : device.ssh.reachable
+      ? ({ status: "up", label: isLive ? "Last SSH check OK" : "SSH Reachable" } as const)
+      : device.ssh.lastRoutinePollAt || device.ssh.configSummary
+        ? ({ status: "down", label: isLive ? "SSH check failed" : "SSH Timeout" } as const)
+        : ({ status: "unknown", label: "Not checked" } as const);
 
   const handleCopy = (text: string) => {
     void navigator.clipboard?.writeText(text);
@@ -215,12 +195,7 @@ export function DeviceInspectorDrawer({
 
   // Portal: the page animation would otherwise trap this full-height panel inside the page
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex justify-end"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Inspect ${device.hostname}`}
-    >
+    <Modal label={`Inspect ${device.hostname}`} onClose={onClose} className="flex justify-end">
       <div
         className="fixed inset-0 bg-[#21201e]/30 backdrop-blur-[1px]"
         onClick={onClose}
@@ -298,13 +273,15 @@ export function DeviceInspectorDrawer({
                 <span className="font-semibold">Ack&apos;d by {device.acknowledgement.owner}:</span>{" "}
                 {device.acknowledgement.note}
               </span>
-              <button
-                type="button"
-                onClick={() => void onClearDeviceAck(device.id)}
-                className="text-[11px] font-medium text-[#54514b] hover:text-[#21201e] shrink-0"
-              >
-                Clear Ack
-              </button>
+              {canOperate && (
+                <button
+                  type="button"
+                  onClick={() => void action.run(() => onClearDeviceAck(device.id))}
+                  className="text-[11px] font-medium text-[#54514b] hover:text-[#21201e] shrink-0"
+                >
+                  Clear Ack
+                </button>
+              )}
             </div>
           )}
 
@@ -313,7 +290,7 @@ export function DeviceInspectorDrawer({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <div>
                 <span className="text-[#6e6a62]">Last Ping: </span>
-                <span className="font-mono font-medium text-[#059669] tabular-nums">
+                <span className="font-mono font-medium text-[#21201e] tabular-nums">
                   {formatRelativeTime(device.ping.lastPolledAt, nowMs)}
                 </span>
               </div>
@@ -323,21 +300,27 @@ export function DeviceInspectorDrawer({
                 <span className="font-mono font-medium text-[#21201e] tabular-nums">
                   {formatRelativeTime(device.ssh.lastRoutinePollAt, nowMs)}
                 </span>
-                <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${triggerMeta.tone}`}>
-                  {triggerMeta.label}
-                </span>
+                {!isLive && (
+                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${triggerMeta.tone}`}>
+                    {triggerMeta.label}
+                  </span>
+                )}
               </div>
-              <span className="text-[#c4c4ca] hidden sm:inline" aria-hidden="true">|</span>
-              <div>
-                <span className="text-[#6e6a62]">Inventory: </span>
-                <span className="font-mono text-[#54514b] tabular-nums">
-                  {formatRelativeTime(device.ssh.lastInventoryPollAt, nowMs)}
-                </span>
-              </div>
+              {!isLive && (
+                <>
+                  <span className="text-[#c4c4ca] hidden sm:inline" aria-hidden="true">|</span>
+                  <div>
+                    <span className="text-[#6e6a62]">Inventory: </span>
+                    <span className="font-mono text-[#54514b] tabular-nums">
+                      {formatRelativeTime(device.ssh.lastInventoryPollAt, nowMs)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {(device.effectiveStatus === "down" || device.effectiveStatus === "degraded") &&
+              {canOperate && (device.effectiveStatus === "down" || device.effectiveStatus === "degraded") &&
                 !isAck && (
                   <button
                     type="button"
@@ -349,13 +332,14 @@ export function DeviceInspectorDrawer({
                   </button>
                 )}
 
+              {canOperate && (
               <button
                 type="button"
-                disabled={togglingMaint}
+                disabled={action.busy}
                 aria-expanded={showMaintPopover}
                 onClick={() => {
                   if (isMaint) {
-                    void handleMaintToggle();
+                    void action.run(() => onToggleDeviceMaintenance(device.id, false));
                   } else {
                     setShowMaintPopover((prev) => !prev);
                   }
@@ -367,10 +351,11 @@ export function DeviceInspectorDrawer({
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isMaint ? "Exit Maintenance" : "Schedule Maintenance"}</span>
+                <span>{isMaint ? "End maintenance" : "Schedule Maintenance"}</span>
               </button>
+              )}
 
-              {onRetire ? (
+              {!canOperate ? null : onRetire ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -379,7 +364,7 @@ export function DeviceInspectorDrawer({
                         `Retire ${device.hostname}? Nodeus stops watching it and deletes its status history. NetBox keeps the record, marked as decommissioning.`,
                       )
                     ) {
-                      void onRetire(device.id);
+                      void action.run(() => onRetire(device.id));
                     }
                   }}
                   className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs font-medium text-[#b91c1c] hover:bg-red-50"
@@ -426,6 +411,7 @@ export function DeviceInspectorDrawer({
                 <span>{showTracePanel ? "Hide Trace" : "Trace"}</span>
               </button>
 
+              {canOperate && (
               <button
                 type="button"
                 onClick={() => void handleRunDiagnostic()}
@@ -435,6 +421,7 @@ export function DeviceInspectorDrawer({
                 <Play className={`h-3 w-3 ${runningDiag ? "animate-spin" : ""}`} aria-hidden="true" />
                 <span>{runningDiag ? "Running SSH..." : "Run Diagnostic"}</span>
               </button>
+              )}
             </div>
           </div>
 
@@ -449,78 +436,18 @@ export function DeviceInspectorDrawer({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-[#6e6a62]">Alerts muted</span>
-                <button
-                  type="button"
-                  onClick={() => setShowMaintPopover((prev) => !prev)}
-                  className="text-[11px] font-medium text-[#21201e] underline underline-offset-2 hover:text-[#54514b]"
-                >
-                  {showMaintPopover ? "Hide" : "Edit"}
-                </button>
               </div>
             </div>
           )}
 
-          {showMaintPopover && (
-            <div className="nodeus-pop-in rounded-lg border border-[#c4c4ca] bg-[#f0f0f1] p-3.5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-semibold text-[#21201e]">Maintenance Window</h3>
-                  <p className="text-[11px] text-[#6e6a62]">
-                    Mute alerts during planned hardware or firmware work.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowMaintPopover(false)}
-                  aria-label="Close maintenance form"
-                  className="rounded p-0.5 text-[#6e6a62] hover:text-[#21201e]"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-[#54514b] mb-1">
-                    Duration
-                  </label>
-                  <input
-                    type="text"
-                    value={maintDuration}
-                    onChange={(e) => setMaintDuration(e.target.value)}
-                    placeholder="2h remaining"
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 font-mono text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-[#54514b] mb-1">
-                    Reason
-                  </label>
-                  <input
-                    type="text"
-                    value={maintReason}
-                    onChange={(e) => setMaintReason(e.target.value)}
-                    placeholder="firmware upgrade"
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowMaintPopover(false)}
-                  className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#21201e]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={togglingMaint}
-                  onClick={() => void handleMaintToggle()}
-                  className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 transition-colors"
-                >
-                  {isMaint ? "Disable Maintenance" : "Enable Maintenance"}
-                </button>
-              </div>
+          <ActionError error={action.error} />
+
+          {showMaintPopover && !isMaint && canOperate && (
+            <div className="nodeus-pop-in rounded-lg border border-[#c4c4ca] bg-[#f0f0f1] p-3.5">
+              <MaintenanceForm
+                onStart={(hours, reason) => onToggleDeviceMaintenance(device.id, true, hours, reason)}
+                onClose={() => setShowMaintPopover(false)}
+              />
             </div>
           )}
 
@@ -531,7 +458,7 @@ export function DeviceInspectorDrawer({
                 { id: "telemetry", label: "Ping & Telemetry", Icon: Activity },
                 { id: "ssh", label: "Read-Only SSH", Icon: Terminal },
                 { id: "config-drift", label: "Config & Drift", Icon: FileDiff, count: deviceDrifts.length },
-                { id: "passive", label: "Syslog & Traps", Icon: ScrollText },
+                { id: "passive", label: isLive ? "Events" : "Syslog & Traps", Icon: ScrollText },
               ] as const
             ).map(({ id, label, Icon, ...rest }) => {
               const active = activeTab === id;
@@ -595,7 +522,7 @@ export function DeviceInspectorDrawer({
                     <div>
                       <span className="text-[#6e6a62]">Now: </span>
                       <span className="text-[#21201e] font-semibold">
-                        {device.ping.latencyMs !== null ? `${device.ping.latencyMs} ms` : "timeout"}
+                        {device.ping.latencyMs !== null ? `${device.ping.latencyMs} ms` : device.ping.history24.length ? "timeout" : "—"}
                       </span>
                     </div>
                     <div>
@@ -610,12 +537,14 @@ export function DeviceInspectorDrawer({
                       <span className="text-[#6e6a62]">Loss: </span>
                       <span
                         className={
-                          device.ping.packetLossPct > 0
-                            ? "text-[#dc2626] font-semibold"
-                            : "text-[#059669] font-medium"
+                          neverPinged || !device.ping.history24.length
+                            ? "text-[#54514b]"
+                            : device.ping.packetLossPct > 0
+                              ? "text-[#dc2626] font-semibold"
+                              : "text-[#059669] font-medium"
                         }
                       >
-                        {device.ping.packetLossPct}%
+                        {neverPinged || !device.ping.history24.length ? "—" : `${device.ping.packetLossPct}%`}
                       </span>
                     </div>
                   </div>
@@ -823,24 +752,26 @@ export function DeviceInspectorDrawer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-[#21201e]">
-                      Routine Read-Only SSH Session (10–15m staggered)
+                      {isLive ? `Read-only SSH facts (every ${sshInterval})` : "Routine Read-Only SSH Session (10–15m staggered)"}
                     </h3>
                     <p className="text-xs text-[#6e6a62] mt-0.5">
                       Last collected{" "}
                       <span className="font-mono text-[#21201e]">
                         {formatRelativeTime(device.ssh.lastRoutinePollAt, nowMs)}
-                      </span>{" "}
-                      · Trigger:{" "}
-                      <span className="font-mono text-[#54514b]">{device.ssh.lastTriggerType}</span>
+                      </span>
+                      {!isLive && (
+                        <>
+                          {" "}
+                          · Trigger:{" "}
+                          <span className="font-mono text-[#54514b]">{device.ssh.lastTriggerType}</span>
+                        </>
+                      )}
                     </p>
                   </div>
-                  <StatusLabel
-                    status={device.ssh.reachable ? "up" : "down"}
-                    label={device.ssh.reachable ? "SSH Reachable" : "SSH Timeout"}
-                    compact
-                  />
+                  <StatusLabel status={sshState.status} label={sshState.label} compact />
                 </div>
 
+                {!isLive && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3">
                     <p className="text-[11px] text-[#6e6a62] flex items-center gap-1.5">
@@ -872,6 +803,7 @@ export function DeviceInspectorDrawer({
                     </p>
                   </div>
                 </div>
+                )}
               </section>
 
               <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] overflow-hidden">
@@ -884,13 +816,17 @@ export function DeviceInspectorDrawer({
                   </span>
                 </div>
 
-                {/* Compact CRC Error Bars */}
+                {!isLive && (
                 <div className="border-b border-[#d7d7db] bg-[#f0f0f1]/80 px-4 py-3 space-y-1.5">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
                     CRC &amp; Input Error Distribution
                   </p>
                   <CrcErrorBars interfaces={device.ssh.interfaces} />
                 </div>
+                )}
+                {isLive && !device.ssh.lastRoutinePollAt && (
+                  <p className="px-4 py-3 text-xs text-[#6e6a62]">No SSH check yet.</p>
+                )}
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -899,7 +835,7 @@ export function DeviceInspectorDrawer({
                         <th className="py-2 px-4">Interface</th>
                         <th className="py-2 px-3">Status</th>
                         <th className="py-2 px-3">Speed</th>
-                        <th className="py-2 px-3 text-right">CRC</th>
+                        {!isLive && <th className="py-2 px-3 text-right">CRC</th>}
                         <th className="py-2 px-3 text-right">In Errors</th>
                         <th className="py-2 px-4">Description</th>
                       </tr>
@@ -926,6 +862,7 @@ export function DeviceInspectorDrawer({
                           <td className="py-2 px-3 font-mono text-[11px] text-[#54514b] tabular-nums">
                             {iface.speed}
                           </td>
+                          {!isLive && (
                           <td
                             className={`py-2 px-3 font-mono text-[11px] text-right tabular-nums ${
                               iface.crcErrors > 0 ? "text-[#d97706] font-semibold" : "text-[#6e6a62]"
@@ -933,6 +870,7 @@ export function DeviceInspectorDrawer({
                           >
                             {iface.crcErrors.toLocaleString()}
                           </td>
+                          )}
                           <td
                             className={`py-2 px-3 font-mono text-[11px] text-right tabular-nums ${
                               iface.inputErrors > 0 ? "text-[#d97706] font-semibold" : "text-[#6e6a62]"
@@ -950,6 +888,7 @@ export function DeviceInspectorDrawer({
                 </div>
               </section>
 
+              {!isLive && (
               <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[#21201e]">
@@ -1034,15 +973,16 @@ export function DeviceInspectorDrawer({
                   </div>
                 </div>
               </section>
+              )}
 
               <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-[#21201e]">
-                      Inventory (1–6h interval)
+                      {isLive ? `Neighbors (read every ${sshInterval})` : "Inventory (1–6h interval)"}
                     </h3>
                     <p className="text-xs text-[#6e6a62] mt-0.5">
-                      LLDP neighbors &amp; VLAN table ·{" "}
+                      {isLive ? "LLDP neighbors" : "LLDP neighbors & VLAN table"} ·{" "}
                       <span className="font-mono text-[#54514b]">
                         {formatRelativeTime(device.ssh.lastInventoryPollAt, nowMs)}
                       </span>
@@ -1053,7 +993,7 @@ export function DeviceInspectorDrawer({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className={`grid grid-cols-1 gap-4 ${isLive ? "" : "md:grid-cols-2"}`}>
                   <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] overflow-hidden">
                     <div className="border-b border-[#d7d7db] px-3 py-2 text-xs font-medium text-[#21201e] bg-[#ffffff]">
                       LLDP Neighbors ({device.ssh.lldpNeighbors.length})
@@ -1082,6 +1022,7 @@ export function DeviceInspectorDrawer({
                     )}
                   </div>
 
+                  {!isLive && (
                   <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] overflow-hidden">
                     <div className="border-b border-[#d7d7db] px-3 py-2 text-xs font-medium text-[#21201e] bg-[#ffffff]">
                       VLAN Summary ({device.ssh.vlanSummary.length})
@@ -1105,12 +1046,17 @@ export function DeviceInspectorDrawer({
                       </tbody>
                     </table>
                   </div>
+                  )}
                 </div>
               </section>
             </>
           )}
 
-          {activeTab === "config-drift" && (
+          {activeTab === "config-drift" && isLive && (
+            <LiveDriftTab key={device.id} device={device} />
+          )}
+
+          {activeTab === "config-drift" && !isLive && (
             <div className="space-y-5">
               <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1219,7 +1165,27 @@ export function DeviceInspectorDrawer({
             </div>
           )}
 
-          {activeTab === "passive" && (
+          {activeTab === "passive" && isLive && (
+            <section className="rounded-lg border border-[#d7d7db] bg-white p-4 space-y-2">
+              <h3 className="text-sm font-semibold text-[#21201e]">Events for this device</h3>
+              {deviceEvents.length === 0 ? (
+                <p className="text-xs text-[#6e6a62]">No events in the loaded logs.</p>
+              ) : (
+                <ul className="divide-y divide-[#d7d7db]/70">
+                  {deviceEvents.map((l) => (
+                    <li key={l.id} className="flex items-start justify-between gap-3 py-2 text-xs">
+                      <span className="text-[#21201e]">{l.message}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-[#6e6a62]">
+                        {l.severity} · {formatRelativeTime(l.timestamp, nowMs)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {activeTab === "passive" && !isLive && (
             <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -1288,7 +1254,7 @@ export function DeviceInspectorDrawer({
           onClose={() => setProposeModalData(null)}
         />
       )}
-    </div>,
+    </Modal>,
     document.body,
   );
 }

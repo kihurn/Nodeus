@@ -1,3 +1,4 @@
+import { bucketEvents } from "../utils/eventBuckets";
 import { useState, type MouseEvent } from "react";
 import type {
   CampusLatencyPoint,
@@ -346,8 +347,8 @@ export function CampusLatencyAreaChart({
         >
           <div className="text-[#6e6a62]">{hovered.label}</div>
           <div className="mt-0.5 flex items-center gap-2">
-            <span className="font-semibold text-[#b45309]">Avg {hovered.avgRttMs}</span>
-            <span className="text-[#21201e]">P95 {hovered.p95RttMs}</span>
+            <span className="font-semibold text-[#b45309]">Avg {hovered.lossPct === 100 ? "—" : hovered.avgRttMs}</span>
+            <span className="text-[#21201e]">P95 {hovered.lossPct === 100 ? "—" : hovered.p95RttMs}</span>
             {hovered.lossPct > 0 && (
               <span className="text-[#dc2626] font-medium">{hovered.lossPct}%</span>
             )}
@@ -363,23 +364,7 @@ interface EventVolumeBarsProps {
 }
 
 export function EventVolumeBars({ logs }: EventVolumeBarsProps) {
-  const buckets = Array.from({ length: 12 }, (_, idx) => {
-    const start = idx * 10;
-    return {
-      label: `-${120 - start}m`,
-      info: 0,
-      warning: 0,
-      critical: 0,
-    };
-  });
-
-  const nowMs = Date.now();
-  logs.forEach((entry) => {
-    const parsed = Date.parse(entry.timestamp.replace(" ", "T"));
-    const ageMin = Number.isNaN(parsed) ? 5 : Math.max(0, (nowMs - parsed) / 60000);
-    const bucketIdx = Math.min(11, Math.max(0, 11 - Math.floor(ageMin / 10)));
-    buckets[bucketIdx][entry.severity] += 1;
-  });
+  const buckets = bucketEvents(logs, Date.now());
 
   const maxTotal = Math.max(3, ...buckets.map((b) => b.info + b.warning + b.critical));
 

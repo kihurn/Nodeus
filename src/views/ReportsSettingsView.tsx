@@ -253,8 +253,8 @@ export function ReportsSettingsView({
         d.effectiveStatus,
         d.stateType,
         d.isFlapping ? "true" : "false",
-        d.ping.latencyMs ?? "timeout",
-        d.ping.packetLossPct,
+        d.ping.latencyMs ?? (d.ping.history24.length ? "timeout" : ""),
+        d.ping.history24.length ? d.ping.packetLossPct : "",
         d.ping.lastPolledAt,
         d.ssh.lastRoutinePollAt,
         d.ssh.lastTriggerType,
@@ -882,7 +882,7 @@ export function ReportsSettingsView({
               Fleet Polling Audit &amp; Export
             </h2>
             <p className="text-xs text-[#6e6a62] mt-0.5">
-              Per-device SNMPv3 overrides and CSV / JSON handover snapshots
+              {isLive ? "CSV / JSON handover snapshots" : "Per-device SNMPv3 overrides and CSV / JSON handover snapshots"}
             </p>
           </div>
 
@@ -917,7 +917,7 @@ export function ReportsSettingsView({
                 <th className="py-2.5 px-3">Last Ping</th>
                 <th className="py-2.5 px-3">Last SSH</th>
                 <th className="py-2.5 px-3">Inventory</th>
-                <th className="py-2.5 px-4 text-right">SNMPv3</th>
+                {!isLive && <th className="py-2.5 px-4 text-right">SNMPv3</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#d7d7db]/60 text-xs">
@@ -958,11 +958,12 @@ export function ReportsSettingsView({
                   </td>
                   <td className="py-2.5 px-3 font-mono text-[11px] text-[#21201e] tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
-                    <span className="ml-1.5 text-[#6e6a62]">({d.ssh.lastTriggerType})</span>
+                    {!isLive && <span className="ml-1.5 text-[#6e6a62]">({d.ssh.lastTriggerType})</span>}
                   </td>
                   <td className="py-2.5 px-3 font-mono text-[11px] text-[#6e6a62] tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ssh.lastInventoryPollAt, nowMs)}
                   </td>
+                  {!isLive && (
                   <td className="py-2.5 px-4 text-right whitespace-nowrap">
                     <button
                       type="button"
@@ -989,6 +990,7 @@ export function ReportsSettingsView({
                       )}
                     </button>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>

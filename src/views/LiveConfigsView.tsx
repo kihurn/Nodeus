@@ -1,29 +1,61 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { useAppInfo } from "../components/AppContext";
 import { ConfigDiffViewer } from "../components/ConfigDiffViewer";
 import { apiJson } from "../lib/auth-client";
-import type { ConfigDiffLine, SwitchDevice } from "../types/nodeus";
+import type { ConfigDiffLine, SwitchConfigSnapshot, SwitchDevice } from "../types/nodeus";
 import { formatRelativeTime } from "../utils/time";
 
-interface Backup {
+export interface Backup {
   name: string;
   status: string;
   at: string | null;
+  /** Last time the backup service ran, changed or not */
+  runAt?: string | null;
 }
-interface Version {
+export interface Version {
   oid: string;
   at: string;
 }
-interface Diff {
+export interface Diff {
   before: string[];
   after: string[];
   diff: ConfigDiffLine[];
+}
+
+export function toSnapshot(
+  device: SwitchDevice | undefined,
+  name: string,
+  diff: Diff,
+  from: string,
+  to: string,
+  versions: Version[],
+): SwitchConfigSnapshot {
+  const at = versions.find((v) => v.oid === to)?.at ?? "";
+  return {
+    deviceId: device?.id ?? "",
+    hostname: name,
+    ip: device?.ip ?? "",
+    building: "",
+    floor: "G",
+    vendor: "",
+    osVersion: "",
+    collectedAt: at,
+    lastChangedAt: at,
+    changedLinesCount: diff.diff.filter((l) => l.kind !== "context").length,
+    sha256Short: to.slice(0, 8),
+    baselineTag: from ? from.slice(0, 8) : "—",
+    previousSnapshot: diff.before,
+    currentSnapshot: diff.after,
+    diffLines: onlyNearChanges(diff.diff),
+  };
 }
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
+  const { canOperate } = useAppInfo();
   const [backups, setBackups] = useState<Backup[] | null>(null);
   const [configured, setConfigured] = useState(true);
   const [name, setName] = useState("");
@@ -32,33 +64,46 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
   const [to, setTo] = useState("");
   const [diff, setDiff] = useState<Diff | null>(null);
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  /** The device on screen now: a late answer for another one is ignored */
+  const current = useRef("");
+  current.current = name;
 
   const load = useCallback(async () => {
-    try {
-      const res = await apiJson<{ configured: boolean; backups: Backup[] }>("/api/configs");
-      setConfigured(res.configured);
-      setBackups(res.backups);
-      setName((n) => n || res.backups[0]?.name || "");
-    } catch (err) {
-      setBackups([]);
-      setNote((err as Error).message);
-    }
+    const res = await apiJson<{ configured: boolean; backups: Backup[] }>("/api/configs");
+    setConfigured(res.configured);
+    setBackups(res.backups);
+    setName((n) => n || res.backups[0]?.name || "");
+    return res.backups;
   }, []);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (canOperate) load().catch((err: Error) => setNote(err.message));
+  }, [load, canOperate]);
 
   const loadVersions = useCallback(async (device: string) => {
     try {
       const res = await apiJson<{ versions: Version[] }>(`/api/configs/${encodeURIComponent(device)}`);
+      if (current.current !== device) return;
       setVersions(res.versions);
       setTo(res.versions[0]?.oid ?? "");
       setFrom(res.versions[1]?.oid ?? "");
     } catch (err) {
-      setNote((err as Error).message);
+      if (current.current === device) setNote((err as Error).message);
     }
   }, []);
   useEffect(() => {
     if (name) void loadVersions(name);
   }, [name, loadVersions]);
+
+  const openDevice = (device: string) => {
+    if (device === name) return;
+    setName(device);
+    setNote("");
+    setVersions([]);
+    setFrom("");
+    setTo("");
+    setDiff(null);
+  };
 
   useEffect(() => {
     if (!name || !to) return setDiff(null);
@@ -73,17 +118,38 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
   }, [name, from, to]);
 
   const backupNow = async () => {
-    setNote("Backup requested. This takes a few seconds.");
+    const device = name;
+    const say = (text: string) => current.current === device && setNote(text);
+    setBusy(true);
+    say("Backup requested. Waiting for the backup service...");
     try {
-      await apiJson(`/api/configs/${encodeURIComponent(name)}/backup`, { method: "POST" });
-      await new Promise((r) => setTimeout(r, 9000));
-      await Promise.all([load(), loadVersions(name)]);
-      setNote("Backup finished.");
+      // Read fresh: a scheduled run since the page loaded must not count as this one
+      const ranBefore = (await load()).find((b) => b.name === device)?.runAt;
+      await apiJson(`/api/configs/${encodeURIComponent(device)}/backup`, { method: "POST" });
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const node = (await load()).find((b) => b.name === device);
+        if (node?.runAt && node.runAt !== ranBefore) {
+          if (current.current === device) await loadVersions(device);
+          say(node.status === "success" ? "Backup finished." : "Backup failed.");
+          return;
+        }
+      }
+      say("Backup requested. No new result yet: check again later.");
     } catch (err) {
-      setNote((err as Error).message);
+      say((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
+  if (!canOperate) {
+    return (
+      <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+        Your role cannot see config backups.
+      </p>
+    );
+  }
   if (!configured) {
     return (
       <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
@@ -100,6 +166,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
         <h2 className="border-b border-[#d7d7db] px-4 py-3 text-sm font-semibold text-[#21201e]">
           Config backups
         </h2>
+        {backups === null && <p className="p-4 text-xs text-[#6e6a62]">{note ? "Could not load backups." : "Loading..."}</p>}
         {backups?.length === 0 && (
           <p className="p-4 text-xs text-[#6e6a62]">No backups yet. New devices are picked up from NetBox.</p>
         )}
@@ -108,7 +175,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
             <li key={b.name}>
               <button
                 type="button"
-                onClick={() => setName(b.name)}
+                onClick={() => openDevice(b.name)}
                 aria-pressed={b.name === name}
                 className={`w-full px-4 py-3 text-left ${b.name === name ? "bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"}`}
               >
@@ -154,7 +221,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
           <button
             type="button"
             onClick={() => void backupNow()}
-            disabled={!name}
+            disabled={!name || busy}
             className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 font-medium text-white hover:bg-[#36332f] disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Back up now
@@ -164,23 +231,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
         {diff && (
           <ConfigDiffViewer
             key={`${name}${from}${to}`}
-            snapshot={{
-              deviceId: device?.id ?? "",
-              hostname: name,
-              ip: device?.ip ?? "",
-              building: "",
-              floor: "G",
-              vendor: "",
-              osVersion: "",
-              collectedAt: versions.find((v) => v.oid === to)?.at ?? "",
-              lastChangedAt: versions.find((v) => v.oid === to)?.at ?? "",
-              changedLinesCount: diff.diff.filter((l) => l.kind !== "context").length,
-              sha256Short: to.slice(0, 8),
-              baselineTag: from ? from.slice(0, 8) : "—",
-              previousSnapshot: diff.before,
-              currentSnapshot: diff.after,
-              diffLines: onlyNearChanges(diff.diff),
-            }}
+            snapshot={toSnapshot(device, name, diff, from, to, versions)}
           />
         )}
       </section>

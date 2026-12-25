@@ -1,5 +1,6 @@
-import { useEffect } from "react";
 import { Lock, ShieldAlert, Terminal, Undo2, X } from "lucide-react";
+
+import { Modal } from "./Modal";
 
 interface ProposeConfigModalProps {
   open: boolean;
@@ -24,36 +25,23 @@ export function ProposeConfigModal({
 }: ProposeConfigModalProps) {
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Change preview for ${hostname}`}
-    >
+    <Modal label={`Change preview for ${hostname}`} onClose={onClose} className="flex items-center justify-center p-4">
       <div
         className="fixed inset-0 bg-[#21201e]/35 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="nodeus-pop-in relative z-10 w-full max-w-2xl rounded-lg border border-[#c4c4ca] bg-[#ffffff] shadow-xl overflow-hidden">
+      <div
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+        className="nodeus-pop-in relative z-10 w-full max-w-2xl rounded-lg border border-[#c4c4ca] bg-[#ffffff] shadow-xl overflow-hidden">
         <div className="border-b border-[#d7d7db] px-5 py-4 flex items-start justify-between gap-4 bg-[#e9e9eb]/60">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -148,6 +136,6 @@ export function ProposeConfigModal({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

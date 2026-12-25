@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Filter, Search, Wrench, X } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
+import { useAppInfo } from "../components/AppContext";
+import { MaintenanceForm } from "../components/MaintenanceForm";
+import { Modal } from "../components/Modal";
+import { ActionError, useAction } from "../hooks/useAction";
 import { DeviceInspectorDrawer } from "../components/DeviceInspectorDrawer";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
@@ -34,7 +38,7 @@ interface DevicesViewProps {
   onToggleDeviceMaintenance: (
     deviceId: string,
     enabled: boolean,
-    durationLabel?: string,
+    hours?: number,
     reason?: string,
   ) => Promise<void>;
 }
@@ -88,7 +92,10 @@ export function DevicesView({
   const [roleFilter, setRoleFilter] = useState<DeviceRole | "all">(selectedRoleFilter);
   const [statusFilter, setStatusFilter] = useState<FilterStatus>(selectedStatusFilter);
   const [ackTarget, setAckTarget] = useState<SwitchDevice | null>(null);
+  const [maintTarget, setMaintTarget] = useState<SwitchDevice | null>(null);
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
+  const { canOperate } = useAppInfo();
+  const action = useAction();
   const buildings = useMemo(
     () => [...new Map(devices.map((d) => [d.location.buildingCode, d.location.building]))],
     [devices],
@@ -197,7 +204,9 @@ export function DevicesView({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
         return;
       }
-      if (ackTarget) return;
+      // A dialog is open, or Enter belongs to the focused button
+      if (ackTarget || maintTarget || selectedDeviceId) return;
+      if (e.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
 
       const key = e.key.toLowerCase();
       if (key === "j" || key === "k") {
@@ -218,20 +227,16 @@ export function DevicesView({
           setFocusedDeviceId(nextDev.id);
           rowRefs.current[nextDev.id]?.scrollIntoView({ block: "nearest" });
         }
-      } else if (e.key === "Enter" && focusedDeviceId && !selectedDeviceId) {
+      } else if (e.key === "Enter" && focusedDeviceId) {
         e.preventDefault();
         onSelectDeviceId(focusedDeviceId);
       } else if (e.key === "Escape") {
-        if (selectedDeviceId) {
-          onSelectDeviceId(null);
-        } else if (focusedDeviceId) {
-          setFocusedDeviceId(null);
-        }
+        setFocusedDeviceId(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sortedDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget]);
+  }, [sortedDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget, maintTarget]);
 
   const nowMs = Date.now();
 
@@ -300,7 +305,7 @@ export function DevicesView({
             aria-label="Filter by floor"
             value={effectiveFloor}
             onChange={(e) => {
-              if (selectedFloor) onClearContext();
+              if (selectedFloor !== null) onClearContext();
               setFloorFilter(e.target.value as CampusFloor | "all");
             }}
             className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
@@ -350,6 +355,8 @@ export function DevicesView({
           </select>
         </div>
       </section>
+
+      <ActionError error={action.error} />
 
       <section
         aria-label="Devices table"
@@ -422,7 +429,7 @@ export function DevicesView({
                   const isAck = Boolean(d.acknowledgement?.acknowledged);
                   const isMaint = d.effectiveStatus === "maintenance";
                   const canAck =
-                    (d.effectiveStatus === "down" || d.effectiveStatus === "degraded") && !isAck;
+                    canOperate && (d.effectiveStatus === "down" || d.effectiveStatus === "degraded") && !isAck;
 
                   return (
                     <tr
@@ -538,15 +545,13 @@ export function DevicesView({
                               <span>Ack</span>
                             </button>
                           )}
+                          {canOperate && (
                           <button
                             type="button"
                             onClick={() =>
-                              void onToggleDeviceMaintenance(
-                                d.id,
-                                !d.maintenance?.enabled,
-                                "2h remaining",
-                                "firmware upgrade",
-                              )
+                              d.maintenance?.enabled
+                                ? void action.run(() => onToggleDeviceMaintenance(d.id, false))
+                                : setMaintTarget(d)
                             }
                             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                               d.maintenance?.enabled
@@ -555,8 +560,9 @@ export function DevicesView({
                             }`}
                           >
                             <Wrench className="h-3 w-3" aria-hidden="true" />
-                            <span>{d.maintenance?.enabled ? "In Maint" : "Maint"}</span>
+                            <span>{d.maintenance?.enabled ? "End maint" : "Maint"}</span>
                           </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -591,6 +597,24 @@ export function DevicesView({
         onClearDeviceAck={onClearDeviceAck}
         onToggleDeviceMaintenance={onToggleDeviceMaintenance}
       />
+
+      {maintTarget && (
+        <Modal
+          label={`Maintenance for ${maintTarget.hostname}`}
+          onClose={() => setMaintTarget(null)}
+          className="flex items-center justify-center bg-[#21201e]/35 p-4"
+        >
+          <div className="nodeus-pop-in w-full max-w-md rounded-lg border border-[#c4c4ca] bg-white p-5 shadow-xl space-y-2">
+            <p className="font-mono text-xs text-[#6e6a62]">
+              {maintTarget.hostname} ({maintTarget.ip})
+            </p>
+            <MaintenanceForm
+              onStart={(hours, reason) => onToggleDeviceMaintenance(maintTarget.id, true, hours, reason)}
+              onClose={() => setMaintTarget(null)}
+            />
+          </div>
+        </Modal>
+      )}
 
       {ackTarget && (
         <AcknowledgeModal

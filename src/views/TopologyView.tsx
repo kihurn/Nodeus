@@ -100,7 +100,8 @@ function worstEffective(statuses: EffectiveDeviceStatus[]): EffectiveDeviceStatu
   if (statuses.includes("down")) return "down";
   if (statuses.includes("degraded")) return "degraded";
   if (statuses.includes("unreachable")) return "unreachable";
-  return statuses.length > 0 && statuses.every((x) => x === "unknown") ? "unknown" : "up";
+  if (statuses.includes("unknown")) return "unknown";
+  return statuses.length > 0 && statuses.every((x) => x === "prepared") ? "prepared" : "up";
 }
 
 export function TopologyView({
@@ -143,6 +144,7 @@ export function TopologyView({
     null,
   );
 
+  // Only when a building is opened: a poll must not reset the view the user chose
   useEffect(() => {
     if (!focusedBuildingCode) return;
     setMode("all");
@@ -161,7 +163,7 @@ export function TopologyView({
       setSelectedCluster(null);
       setSelectedDeviceId(match.id);
     }
-  }, [focusedBuildingCode, devices]);
+  }, [focusedBuildingCode]);
 
   const faultDevices = useMemo(
     () =>
@@ -248,7 +250,8 @@ export function TopologyView({
       kind: "wan",
       title: "ISP / WAN Transit",
       subtitle: "Internet side",
-      status: "up",
+      // Nothing checks the WAN side on a real network
+      status: isSample ? "up" : "unknown",
     });
 
     // Tier 1: Routers

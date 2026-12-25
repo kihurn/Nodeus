@@ -6,6 +6,8 @@ import { GuidedTour } from "./components/GuidedTour";
 import { Shell } from "./components/Shell";
 import { useSimulatedLiveStream } from "./hooks/useSimulatedLiveStream";
 import { apiFetch, authClient, recordClientAuditEvent } from "./lib/auth-client";
+import { leaveGuard } from "./lib/console-link";
+import { AppContext } from "./components/AppContext";
 import { tourSteps } from "./lib/tour";
 import type {
   CollectorConnectionInfo,
@@ -82,11 +84,21 @@ type AuthGateState =
 
 type DemoService = Awaited<ReturnType<typeof loadDemoDataService>>;
 
+/** Asks before leaving while a switch is being set up. */
+function mayLeave(): boolean {
+  if (leaveGuard.message && !window.confirm(leaveGuard.message)) return false;
+  leaveGuard.message = "";
+  return true;
+}
+
 export function App() {
   const [authGate, setAuthGate] = useState<AuthGateState>({ mode: "checking" });
   const [activeTab, setTab] = useState<NavTab>("overview");
   // The old page stays until the new one is ready, instead of flashing "Loading..."
-  const setActiveTab = useCallback((tab: NavTab) => startTransition(() => setTab(tab)), []);
+  const setActiveTab = useCallback((tab: NavTab) => {
+    if (tab !== "add-switch" && !mayLeave()) return;
+    startTransition(() => setTab(tab));
+  }, []);
   const [tourOpen, setTourOpen] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const [demoServiceRef, setDemoServiceRef] = useState<DemoService | null>(null);
@@ -301,13 +313,14 @@ export function App() {
     () => simulate((demo) => demo.advanceSimulationToHard()),
     [simulate],
   );
-  /** Device actions: the server when live, the sample service in demo mode. */
+  /** Device actions: the server when live, the sample service in demo mode. Failures throw. */
   const deviceAction = async (
     id: string,
     action: "acknowledge" | "maintenance" | "check" | "retire",
     body: Record<string, unknown>,
     sample: (demo: DemoService) => Promise<unknown>,
   ) => {
+    if (isSandbox) throw new Error("The sample data is read-only.");
     if (isDemoActive) return demoAction(sample);
     const res = await apiFetch(`/api/managed/devices/${encodeURIComponent(id)}/${action}`, {
       method: "POST",
@@ -315,8 +328,7 @@ export function App() {
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      setLiveError(err.message ?? err.error ?? `HTTP ${res.status}`);
-      return;
+      throw new Error(err.message ?? err.error ?? `Request failed (HTTP ${res.status}).`);
     }
     await loadLiveWorkspace();
   };
@@ -384,6 +396,7 @@ export function App() {
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    if (!mayLeave()) return;
     setSandboxModeActive(false);
     setIsSandbox(false);
     if (authGate.mode === "dev-preview") {
@@ -456,7 +469,7 @@ export function App() {
     clearContext();
     setSelectedBuildingCode(buildingCode);
     setSelectedFloor(floor ?? null);
-    setActiveTab("campus-map");
+    setActiveTab("devices");
   };
 
   const handleOpenTopologyBuilding = (buildingCode: BuildingCode) => {
@@ -566,7 +579,16 @@ export function App() {
     onboardingStatus?.mapPack === "sunway_campus";
 
   return (
-    <>
+    <AppContext.Provider
+      value={{
+        userName: securityStatus?.user.name || securityStatus?.user.email || "",
+        canOperate: isDemoActive || securityStatus?.role !== "viewer",
+        isLive: !isDemoActive,
+        logs: campusLogs,
+        aiGateway: displayOverview.aiGateway,
+        sshInterval: displayOverview.sshRoutineIntervalLabel,
+      }}
+    >
     <Shell
       activeTab={activeTab}
       onSelectTab={handleSelectTab}
@@ -676,9 +698,9 @@ export function App() {
             onToggleDeviceSnmp={handleToggleDeviceSnmp}
             onAcknowledgeDevice={(id, owner, note) => deviceAction(id, "acknowledge", { owner, note }, (demo) => demo.acknowledgeDevice(id, owner, note))}
             onClearDeviceAck={(id) => deviceAction(id, "acknowledge", { clear: true }, (demo) => demo.clearDeviceAcknowledgement(id))}
-            onToggleDeviceMaintenance={(id, on, duration, reason) =>
-              deviceAction(id, "maintenance", { hours: on ? Number.parseInt(duration ?? "2", 10) || 2 : 0, reason }, (demo) =>
-                demo.setDeviceMaintenance(id, on, duration, reason),
+            onToggleDeviceMaintenance={(id, on, hours = 2, reason) =>
+              deviceAction(id, "maintenance", { hours: on ? hours : 0, reason }, (demo) =>
+                demo.setDeviceMaintenance(id, on, `${hours}h remaining`, reason),
               )
             }
           />
@@ -849,6 +871,6 @@ export function App() {
         }}
       />
     )}
-    </>
+    </AppContext.Provider>
   );
 }
