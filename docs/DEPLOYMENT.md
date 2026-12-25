@@ -97,7 +97,7 @@ nodeus start --bind-lan --domain nodeus.company.com
 
 To upgrade (use `nodeus upgrade`, because `nodeus start` also rebuilds but makes no backup):
 ```bash
-git pull && npm ci && npm run cli:build && nodeus upgrade
+git pull && npm ci --ignore-scripts && npm run cli:build && nodeus upgrade
 ```
 
 ## 6. Administrator Recovery (Physical Host Only)
