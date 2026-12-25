@@ -5,6 +5,7 @@ import { apiJson } from "../lib/auth-client";
 import type { AccessPoint, MapSpot, SpotKind, Unplaced } from "../services/campusMap";
 import type { EffectiveDeviceStatus, SwitchDevice } from "../types/nodeus";
 import { formatRelativeTime } from "../utils/time";
+import { Modal } from "./Modal";
 import { StatusLabel } from "./StatusLabel";
 
 const plain =
@@ -60,81 +61,121 @@ function DeviceList({ list, chosen, onChoose }: { list: Unplaced[]; chosen?: str
 /** The devices that are not on the map yet. Choose one, then click the plan. */
 export function PlacePanel({
   place,
-  kind,
-  onKind,
+  tab,
+  onTab,
   list,
   chosen,
   onChoose,
-  onImported,
 }: {
   /** "University Building (NUB) · 3" or null while no floor is open */
   place: string | null;
-  kind: SpotKind;
-  onKind: (kind: SpotKind) => void;
+  tab: SpotKind | "move";
+  onTab: (tab: SpotKind | "move") => void;
   list: Unplaced[];
   chosen?: string;
   onChoose: (id: string) => void;
-  onImported: () => Promise<void>;
 }) {
-  const action = useAction();
-  const [note, setNote] = useState("");
-  const load = (file: File) =>
-    action.run(async () => {
-      let aps: unknown;
-      try {
-        aps = (JSON.parse(await file.text()) as { aps?: unknown }).aps;
-      } catch {
-        throw new Error("This file is not a list (JSON).");
-      }
-      const r = await apiJson<{ added: number; known: number; problems: string[] }>("/api/map/aps", { method: "POST", body: { aps } });
-      setNote(`${r.added} added, ${r.known} brought up to date.${r.problems.length ? ` ${r.problems.length} refused.` : ""}`);
-      await onImported();
-    });
   return (
     <div className="space-y-3">
       <h3 className="text-sm font-semibold text-ink">{place ?? "Edit locations"}</h3>
-      <div role="group" aria-label="What to place" className="flex w-fit rounded-md border border-strong bg-inset p-0.5">
-        {(["switch", "ap"] as const).map((k) => (
+      <div role="group" aria-label="What to do" className="flex w-fit rounded-md border border-strong bg-inset p-0.5">
+        {(["switch", "ap", "move"] as const).map((k) => (
           <button
             key={k}
             type="button"
-            aria-pressed={kind === k}
-            onClick={() => onKind(k)}
-            className={`rounded px-2 py-0.5 text-xs font-medium ${kind === k ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
+            aria-pressed={tab === k}
+            onClick={() => onTab(k)}
+            className={`rounded px-2 py-0.5 text-xs font-medium ${tab === k ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
           >
-            {k === "ap" ? "Access points" : "Switches"}
+            {k === "ap" ? "Access points" : k === "switch" ? "Switches" : "Move"}
           </button>
         ))}
       </div>
-      {place ? (
+      {place && tab === "move" ? (
+        <p className="text-xs text-ink-soft">
+          Drag any marker to its new place. It snaps to the grid; hold Alt for the exact place. Esc puts it back.
+        </p>
+      ) : place ? (
         <>
           <p className="text-xs text-ink-soft">
-            {chosen ? "Now click the plan. It snaps to the grid; hold Alt for the exact place. Esc cancels." : "Choose a device, then click the plan. Click a marker to move or remove it."}
+            {chosen ? "Now click the plan. It snaps to the grid; hold Alt for the exact place. Esc cancels." : "Choose a device, then click the plan. Click a marker to replace or remove it."}
           </p>
-          <DeviceList key={kind} list={list} chosen={chosen} onChoose={onChoose} />
+          <DeviceList key={tab} list={list} chosen={chosen} onChoose={onChoose} />
         </>
       ) : (
         <p className="text-xs text-ink-soft">Click a building on the map, then a floor.</p>
       )}
-      {kind === "ap" && (
-        <label className="block border-t border-hairline pt-3 text-[11px] font-medium text-ink-soft">
-          Load an access point list
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={action.busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void load(file);
-            }}
-            className="mt-1 block w-full text-xs"
-          />
-        </label>
-      )}
-      {note && <p role="status" className="text-xs text-ink-soft">{note}</p>}
-      <ActionError error={action.error} />
     </div>
+  );
+}
+
+/** Loads a file from Export, or any switch and access point list, over what is there. */
+export function ImportSite({ onClose, onImported }: { onClose: () => void; onImported: () => Promise<void> }) {
+  const action = useAction();
+  const [file, setFile] = useState<{ switches?: unknown[]; aps?: unknown[] } | null>(null);
+  const [done, setDone] = useState<{ text: string; problems: string[] } | null>(null);
+  const read = (f: File) =>
+    action.run(async () => {
+      setFile(null);
+      try {
+        setFile(JSON.parse(await f.text()));
+      } catch {
+        throw new Error("This file is not a list (JSON).");
+      }
+    });
+  const load = () =>
+    action.run(async () => {
+      const r = await apiJson<{
+        switches: { added: number }; accessPoints: { added: number }; placed: number; moved: number; problems: string[];
+      }>("/api/map/import", { method: "POST", body: file });
+      setDone({
+        text: `${r.switches.added} switches and ${r.accessPoints.added} access points added. On the map: ${r.placed} placed, ${r.moved} moved.`,
+        problems: r.problems,
+      });
+      await onImported();
+    });
+  return (
+    <Modal label="Import" onClose={onClose} className="flex items-center justify-center bg-ink/35 backdrop-blur-[1px] p-4">
+      <div className="w-full max-w-md space-y-3 rounded-lg border border-hairline bg-surface p-5">
+        <h3 className="text-sm font-semibold text-ink">Import switches, access points and their places</h3>
+        {done ? (
+          <>
+            <p role="status" className="text-xs text-ink">{done.text}</p>
+            {done.problems.length > 0 && (
+              <ul className="max-h-40 list-disc space-y-1 overflow-y-auto pl-4 text-xs text-ink-soft">
+                {done.problems.map((p, i) => <li key={i}>{p}</li>)}
+              </ul>
+            )}
+            <button type="button" onClick={onClose} className={dark}>Close</button>
+          </>
+        ) : (
+          <>
+            <input
+              type="file"
+              accept=".json,application/json"
+              aria-label="File to import"
+              disabled={action.busy}
+              onChange={(e) => e.target.files?.[0] && void read(e.target.files[0])}
+              className="block w-full text-xs text-ink"
+            />
+            {file && (
+              <p className="text-xs text-ink">
+                {file.switches?.length ?? 0} switches and {file.aps?.length ?? 0} access points in this file.
+              </p>
+            )}
+            <p className="text-xs text-ink-soft">
+              Places and groups change to those in the file. Devices that are not in it stay as they are. Undo does not cover
+              this: export first if you may want the map back as it is now.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" disabled={!file || action.busy} onClick={() => void load()} className={dark}>Import</button>
+              <button type="button" onClick={onClose} className={plain}>Cancel</button>
+            </div>
+          </>
+        )}
+        <ActionError error={action.error} />
+      </div>
+    </Modal>
   );
 }
 
@@ -148,7 +189,8 @@ export function SpotPanel({
   editing,
   moving,
   onMove,
-  onChanged,
+  onReplaced,
+  onRemove,
   onOpenDevice,
   onClose,
 }: {
@@ -162,7 +204,8 @@ export function SpotPanel({
   editing: boolean;
   moving: boolean;
   onMove: () => void;
-  onChanged: () => Promise<void>;
+  onReplaced: () => Promise<void>;
+  onRemove: () => void;
   onOpenDevice: (id: string) => void;
   onClose: () => void;
 }) {
@@ -187,7 +230,7 @@ export function SpotPanel({
   const fill = async (body: Record<string, unknown>) => {
     const ok = await action.run(async () => {
       await apiJson(`/api/map/spots/${spot.id}/device`, { method: "POST", body: { ...body, keepOld } });
-      await onChanged();
+      await onReplaced();
     });
     if (!ok) return;
     setStep("");
@@ -245,14 +288,7 @@ export function SpotPanel({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  await apiJson(`/api/map/spots/${spot.id}`, { method: "DELETE" });
-                  onClose();
-                  await onChanged();
-                })
-              }
+              onClick={onRemove}
               className="rounded-md bg-down px-2.5 py-1 text-xs font-medium text-white hover:bg-down-ink disabled:opacity-50"
             >
               Remove

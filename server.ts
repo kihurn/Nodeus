@@ -327,6 +327,8 @@ async function startServer() {
   app.use("/api/scrubber", scrubberRateLimiter);
   app.use("/api/settings", settingsRateLimiter);
 
+  // A whole site in one file is larger than anything else that is sent here
+  app.use(["/api/map/import", "/api/discovery/import"], express.json({ limit: "4mb" }));
   app.use(express.json({ limit: "256kb" }));
 
   const workerUrl = (process.env.NODEUS_WORKER_URL || "").trim();

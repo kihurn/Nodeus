@@ -14,12 +14,13 @@ import {
   setMaintenance,
   type Collector,
 } from "./collector.js";
-import { addSpot, fillSpot, importAccessPoints, listCampusSpots, moveSpot, removeSpot, spotHistory, SpotError } from "./campus-spots.js";
+import { addSpot, fillSpot, listCampusSpots, moveSpot, removeSpot, spotHistory, SpotError } from "./campus-spots.js";
 import { diffLines, listBackups, listVersions, oxidizedConfigured, readVersion, requestBackup } from "./configs.js";
 import { createGroup, deleteGroup, GroupError, listGroups, moveToGroups, renameGroup } from "./groups.js";
 import { netboxConfigured, netboxState, retireInNetbox, syncNetbox } from "./netbox.js";
 import { getServerDataMode, listManagedDevices } from "./discovery/db.js";
 import { listAuditEvents, recordAuditEvent } from "./security-audit.js";
+import { exportSite, importSite } from "./site-list.js";
 
 type User = { id: string; email: string; role: NodeusRole };
 type Handler = (req: never, res: Response, next: NextFunction) => unknown;
@@ -164,19 +165,20 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
   app.post("/api/map/spots/:id/device", ...engineer, spotChange("map_spot_device_changed", (req) => fillSpot(spotId(req), req.body ?? {}, userOf(req).email)));
   app.patch("/api/map/spots/:id", ...engineer, spotChange("map_spot_moved", (req) => moveSpot(spotId(req), req.body ?? {}, userOf(req).email)));
   app.delete("/api/map/spots/:id", ...engineer, spotChange("map_spot_removed", (req) => removeSpot(spotId(req))));
-  app.post("/api/map/aps", ...engineer, (req: Request, res: Response) => {
-    let result: ReturnType<typeof importAccessPoints>;
+  app.get("/api/map/export", ...engineer, (_req: Request, res: Response) => void res.json(exportSite()));
+  app.post("/api/map/import", ...engineer, (req: Request, res: Response) => {
+    const user = userOf(req);
+    let result: ReturnType<typeof importSite>;
     try {
-      result = importAccessPoints(req.body?.aps);
+      result = importSite(req.body, user.email, { addSwitches: user.role === "admin", overwrite: true });
     } catch (err) {
       return void res.status(400).json({ error: (err as Error).message });
     }
-    const user = userOf(req);
     recordAuditEvent({
       actorUserId: user.id,
       actorEmail: user.email,
-      action: "access_points_imported",
-      target: `${result.added} access points`,
+      action: "site_list_imported",
+      target: `${result.switches.added} switches, ${result.accessPoints.added} access points, ${result.placed + result.moved} places`,
       ipAddress: deps.getClientIp(req),
       outcome: "success",
     });

@@ -83,16 +83,13 @@ const floorOf = (v: unknown) => text(v, 16)?.toUpperCase().replace(/^(LEVEL\s*|L
 
 /**
  * Adds the access points on a list. One that is known by its MAC gets the newer name, address and switch.
- * A "spot" on the list puts it on the map, unless it is there already or something else hangs in that place.
+ * The places on the list are handed back, for placeFromList.
  */
-export function importAccessPoints(list: unknown): { added: number; known: number; problems: string[] } {
+export function importAccessPoints(list: unknown): { added: number; known: number; problems: string[]; places: Placing[] } {
   if (!Array.isArray(list) || !list.length) throw new Error('The file has no "aps" list.');
-  const result = { added: 0, known: 0, problems: [] as string[] };
+  const result = { added: 0, known: 0, problems: [] as string[], places: [] as Placing[] };
   const known = db.prepare(`SELECT 1 FROM access_points WHERE mac = ?`);
   const idOf = db.prepare(`SELECT id FROM access_points WHERE mac = ?`).pluck();
-  const taken = db.prepare(
-    `SELECT 1 FROM map_spots WHERE device_id = @deviceId OR (kind = 'ap' AND building = @building AND floor = @floor AND x = @x AND y = @y)`,
-  );
   const put = db.prepare(
     `INSERT INTO access_points (id, mac, name, ip, switch_ip, building, floor)
      VALUES (@id, @mac, @name, @ip, @switch_ip, @building, @floor)
@@ -115,17 +112,55 @@ export function importAccessPoints(list: unknown): { added: number; known: numbe
         building: text(r.building, 48),
         floor: floorOf(r.floor),
       });
-      if (!r.spot || typeof r.spot !== "object") return;
-      const s = r.spot as Record<string, unknown>;
-      const spot = { building: text(s.building, 48), floor: text(s.floor, 16), x: s.x, y: s.y, deviceId: idOf.get(mac) as string };
-      try {
-        position(spot);
-        if (!taken.get(spot)) addSpot({ ...spot, kind: "ap" }, text(s.from, 80) ?? "Imported list");
-      } catch (err) {
-        if (!(err instanceof SpotError)) throw err;
-        result.problems.push(`Access point ${i + 1}: ${err.message}`);
-      }
+      if (r.spot) result.places.push({ kind: "ap", deviceId: idOf.get(mac) as string, name: text(r.name, 128) ?? mac, spot: r.spot });
     });
+  })();
+  return result;
+}
+
+export interface Placing {
+  kind: Kind;
+  deviceId: string;
+  name: string;
+  /** From a file: { building, floor, x, y, from? } */
+  spot: unknown;
+}
+
+/** Puts devices where a list says. One that is on the map already stays where it is, or moves there with `move`. */
+export function placeFromList(list: Placing[], by: string, move: boolean): { placed: number; moved: number; problems: string[] } {
+  const result = { placed: 0, moved: 0, problems: [] as string[] };
+  const spotOf = db.prepare(`SELECT * FROM map_spots WHERE device_id = ?`);
+  const taken = db.prepare(`SELECT 1 FROM map_spots WHERE kind = @kind AND building = @building AND floor = @floor AND x = @x AND y = @y`);
+  const put = db.prepare(`UPDATE map_spots SET building = @building, floor = @floor, x = @x, y = @y WHERE id = @id`);
+  db.transaction(() => {
+    const fresh: Array<{ name: string; from: string; body: { kind: Kind; deviceId: string; building: string; floor: string; x: number; y: number } }> = [];
+    for (const { kind, deviceId, name, spot } of list) {
+      const s = (typeof spot === "object" ? spot : {}) as Record<string, unknown>;
+      const [building, floor, from] = [text(s.building, 48), text(s.floor, 16), text(s.from, 80) ?? by];
+      const at = { x: Number(s.x), y: Number(s.y) };
+      try {
+        position(s);
+        if (!building || !floor) throw new SpotError("no building or floor.");
+      } catch (err) {
+        result.problems.push(`${name}: ${(err as Error).message}`);
+        continue;
+      }
+      const now = spotOf.get(deviceId) as Spot | undefined;
+      if (!now) fresh.push({ name, from, body: { kind, deviceId, building, floor, ...at } });
+      else if (move && (now.building !== building || now.floor !== floor || now.x !== at.x || now.y !== at.y)) {
+        put.run({ id: now.id, building, floor, ...at });
+        note(now.id, from, "Spot moved by an imported list");
+        result.moved++;
+      }
+    }
+    // After the moves: a place can have just come free
+    for (const { name, from, body } of fresh) {
+      if (taken.get(body)) result.problems.push(`${name}: something else is in its place on the map.`);
+      else {
+        addSpot(body, from);
+        result.placed++;
+      }
+    }
   })();
   return result;
 }

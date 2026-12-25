@@ -10,6 +10,8 @@ const { db } = await import("../server/db.js");
 const { importSwitchList } = await import("../server/discovery/switch-list.js");
 const { Collector, removeDevice } = await import("../server/collector.js");
 const spots = await import("../server/campus-spots.js");
+const { exportSite, importSite } = await import("../server/site-list.js");
+const { moveToGroups, listGroups } = await import("../server/groups.js");
 after(() => {
   db.close();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -39,16 +41,50 @@ it("reads an access point list by MAC, and a newer list updates it", () => {
 it("puts access points on the map from a list, once, and never on top of what hangs there", () => {
   const spot = { building: "hq", floor: "7", x: 5.5, y: 6, from: "Drawing (room name)" };
   const here = () => list().spots.filter((s) => s.floor === "7");
-  const bad = spots.importAccessPoints([ap(7, { spot }), ap(8, { spot: { ...spot, x: "left" } })]);
-  assert.deepEqual([bad.added, bad.problems.length, here().length], [2, 1, 1]);
+  const load = (aps: unknown[], overwrite = false) => importSite({ aps }, "e@example.test", { addSwitches: false, overwrite });
+  const bad = load([ap(7, { spot }), ap(8, { spot: { ...spot, x: "left" } })]);
+  assert.deepEqual([bad.accessPoints.added, bad.placed, bad.problems.length, here().length], [2, 1, 1, 1]);
   assert.equal(here()[0].deviceId, apBy("aa:bb:cc:00:00:07")!.id);
   assert.equal(spots.spotHistory(here()[0].id)[0].by, "Drawing (room name)");
   spots.moveSpot(here()[0].id, { x: 50, y: 60 }, "e");
-  spots.importAccessPoints([ap(7, { spot })]);
+  load([ap(7, { spot })]);
   assert.deepEqual(here().map((s) => s.x), [50]);
-  spots.importAccessPoints([ap(8, { spot: { ...spot, x: 50, y: 60 } })]);
+  assert.match(load([ap(8, { spot: { ...spot, x: 50, y: 60 } })]).problems[0], /something else/);
   assert.equal(here().length, 1);
-  spots.removeSpot(here()[0].id);
+  // Loaded over the map as it is: the one that is there moves, so its old place is free for the other
+  const over = load([ap(8, { spot: { ...spot, x: 50, y: 60 } }), ap(7, { spot })], true);
+  assert.deepEqual([over.placed, over.moved, over.problems], [1, 1, []]);
+  assert.deepEqual(here().map((s) => s.x).sort(), [5.5, 50].sort());
+  here().forEach((s) => spots.removeSpot(s.id));
+});
+
+it("exports the whole site, and importing it puts everything back", () => {
+  const load = (body: unknown, addSwitches = true) => importSite(body, "e@example.test", { addSwitches, overwrite: true });
+  spots.addSpot({ ...at, kind: "switch", deviceId: switchId }, "e@example.test");
+  spots.addSpot({ ...at, x: 30, kind: "ap", deviceId: apBy("aa:bb:cc:00:00:07")!.id }, "Drawing (best guess)");
+  moveToGroups([{ group: "HQ · Level 2", deviceIds: [switchId] }]);
+  const file = JSON.parse(JSON.stringify(exportSite()));
+  assert.deepEqual(file.switches[0], {
+    hostname: "hq-level_2-west_wing_01", ip: "10.0.0.1", role: "access", building: "Head Office", floor: "2",
+    group: "HQ · Level 2", spot: { building: "hq", floor: "2", x: 10, y: 20 },
+  });
+  assert.equal(file.aps.find((a: Row) => a.spot).spot.from, "Drawing (best guess)");
+  assert.ok(!JSON.stringify(file).includes("@"), "no one's address goes along");
+
+  list().spots.forEach((s, i) => (i ? spots.removeSpot(s.id) : spots.moveSpot(s.id, { x: 1, y: 1 }, "e")));
+  moveToGroups([{ group: null, deviceIds: [switchId] }]);
+  assert.equal(listGroups().length, 0);
+  const back = load(file);
+  assert.deepEqual([back.switches.known, back.placed, back.moved, back.problems], [1, 1, 1, []]);
+  assert.deepEqual(JSON.parse(JSON.stringify(exportSite())), file);
+  assert.deepEqual([load(file).placed, load(file).moved], [0, 0]);
+
+  // Only an admin adds switches
+  const other = { switches: [{ hostname: "hq-new", ip: "10.0.0.2" }] };
+  assert.match(load(other, false).problems[0], /only an admin/);
+  assert.equal(db.prepare(`SELECT COUNT(*) FROM managed_devices`).pluck().get(), 1);
+  assert.throws(() => load({ aps: [] }), /no "switches" or "aps"/);
+  list().spots.forEach((s) => spots.removeSpot(s.id));
 });
 
 it("keeps the spot when its access point is replaced", () => {

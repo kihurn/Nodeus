@@ -331,7 +331,7 @@ let marks = [];   // markers of the current view: userData.device
 // the dashboard's last message: { buildings: {id: {floor: [{name, status}]}}, origin }. Nodeus also sends `aps` in the
 // same shape, and with each device its id and, once it is on the map, its spot and x/y (plan px)
 let feed = null;
-let mode = {};    // from Nodeus: { heat, placing, spot, panel }: show Wi-Fi coverage, the kind of device ('switch' or 'ap') that waits for a click on the plan, marker to point out, its own panel lies over the list
+let mode = {};    // from Nodeus: { heat, placing, move, spot, panel }: show Wi-Fi coverage, the kind of device ('switch' or 'ap') that waits for a click on the plan, whether markers can be dragged to another place, marker to point out, its own panel lies over the list
 const same = (v, ...names) => names.some((n) => n.toLowerCase() === String(v).toLowerCase());
 function switchesOn(b, f) {
   if (feed) return (feed.buildings[b.id]?.[f.name] ?? []).map((d) => ({ ...d, kind: 'switch', building: b.id, floor: f.name }));
@@ -818,12 +818,13 @@ function showHeat() {
 const seeThrough = { transparent: true, opacity: 0.5, depthWrite: false };
 const ghostMat = { switch: mat(0x3a3d43, seeThrough), ap: mat(0xffffff, seeThrough) }, ghostLight = mat(0x6b6e73, seeThrough);
 let grid = null;   // { nodes: [[x, y] metres], group, ghost }
+let lift = null;   // the device being dragged to another place
 function showGrid() {
   if (grid) { grid.group.removeFromParent(); grid.lines.geometry.dispose(); grid.lines.material.dispose(); grid = null; }
-  if (!mode.placing || !state.floor || !framing?.polys) return;
+  if (!(mode.placing || mode.move) || !state.floor || !framing?.polys) return;
   const nodes = [], [x0, y0, x1, y1] = bounds(framing.polys.flat());
   for (let x = x0 + STEP / 2; x < x1; x += STEP) for (let y = y0 + STEP / 2; y < y1; y += STEP) if (inFloor([x, y])) nodes.push([x, y]);
-  const y = markY(state.floor), group = new THREE.Group(), kind = mode.placing;
+  const y = markY(state.floor), group = new THREE.Group(), kind = lift?.kind ?? (mode.placing || 'ap');
   const half = STEP / 2, corner = (a, b) => new THREE.Vector3(a, y + 0.1, b);
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(nodes.flatMap(([a, b]) => {
     const [nw, ne, se, sw] = [corner(a - half, b - half), corner(a + half, b - half), corner(a + half, b + half), corner(a - half, b + half)];
@@ -842,7 +843,7 @@ function landing(e) {
   const p = onPlan();
   if (!p) return null;
   if (e.altKey) return inFloor(p) ? p : null;
-  const taken = marks.filter((m) => m.userData.device.spot !== mode.spot).map((m) => m.position);
+  const taken = marks.filter((m) => m.userData.device.spot !== (lift?.spot ?? mode.spot)).map((m) => m.position);
   let best = null, near = STEP * 1.5;
   for (const n of grid.nodes) {
     const d = Math.hypot(n[0] - p[0], n[1] - p[1]);
@@ -978,6 +979,7 @@ async function route() {
   stage = new THREE.Group(); scene.add(stage); anims = [];
   if (pose) { tween = null; shift(...move); }
   tags = []; picks = []; named = []; marks = []; rings = []; heat = null; grid = null; stack = null; hovered = null;
+  lift = null; controls.enabled = true;
   showDetail(null);
   document.getElementById('list').hidden = true;
   document.body.classList.toggle('inside', !!b);
@@ -1012,7 +1014,7 @@ async function route() {
 }
 const up = () => { const { b, floor } = state; location.hash = floor ? b.id : (b && areaOf(b.id)?.id) ?? ''; };
 document.getElementById('back').onclick = up;
-addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (mode.placing) tell({ type: 'nodeus:cancel' }); else if (chosen) showDetail(null); else if (state.b || state.area) up(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (lift) drop(); else if (mode.placing) tell({ type: 'nodeus:cancel' }); else if (chosen) showDetail(null); else if (state.b || state.area) up(); });
 addEventListener('hashchange', route);
 
 // ---------- hover and click on blocks ----------
@@ -1034,13 +1036,31 @@ function hit(e) {
   aim(e);
   return ray.intersectObjects(picks, false)[0]?.object;
 }
+// move mode: a marker follows the pointer from press to release
+const drop = () => { lift = null; controls.enabled = true; ghostAt(null); renderer.domElement.style.cursor = ''; };
+view.addEventListener('pointerdown', (e) => {   // capture: before the camera takes the drag
+  if (!mode.move || !state.floor || e.button || !e.isPrimary || e.target !== renderer.domElement) return;
+  const device = markAt(e)?.userData.device;
+  if (!device?.spot) return;
+  lift = device; controls.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  showGrid(); tip('');
+}, true);
+renderer.domElement.addEventListener('pointercancel', drop);
 renderer.domElement.addEventListener('pointermove', (e) => {
+  if (lift) {
+    if (!e.isPrimary || !dragged(e)) return;
+    const p = landing(e);
+    ghostAt(p); tip(p ? lift.name : 'Outside this floor', e);
+    renderer.domElement.style.cursor = 'grabbing';
+    return;
+  }
   const over = markAt(e);
   if (stack) { stackHover(e); tip(over?.userData.name, e); return; }
   const m = hit(e);
-  if (grid) ghostAt(over ? null : landing(e));
+  if (grid && mode.placing) ghostAt(over ? null : landing(e));
   if (mode.placing && state.floor && !over) { tip(''); renderer.domElement.style.cursor = 'crosshair'; return; }
-  if (over) { tip(over.userData.name, e); renderer.domElement.style.cursor = 'pointer'; return; }
+  if (over) { tip(over.userData.name, e); renderer.domElement.style.cursor = mode.move && over.userData.device.spot ? 'grab' : 'pointer'; return; }
   if (state.floor) { tip(''); renderer.domElement.style.cursor = ''; }
   if (!state.b && m && hovered !== m.userData.go) { hovered = m.userData.go; showList(); }
   if (named.length) {   // hit() has just aimed the ray
@@ -1060,8 +1080,14 @@ renderer.domElement.addEventListener('pointerleave', (e) => {
   if (stack && e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.tag, #side')) select(null);
 });
 renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+const dragged = (e) => down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5;
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || e.button) return;
+  if (lift && e.isPrimary) {
+    const p = dragged(e) && landing(e), { spot } = lift;
+    drop(); tip('');
+    if (p) tell({ type: 'nodeus:move', spot, x: (p[0] + 71.7) / PX, y: (p[1] + 118.4) / PX });
+  }
+  if (!down || dragged(e) || e.button) return;
   const at = markAt(e)?.userData.device.spot;
   if (mode.placing && state.floor && !(at && at !== mode.spot)) {   // a click on another marker opens that one, never stacks on it
     const p = grid && landing(e);
@@ -1084,7 +1110,7 @@ const home = document.getElementById('home');
 const grab = () => { moved = true; tween = null; home.hidden = false; };
 home.onclick = () => { moved = false; home.hidden = true; refit(); };
 renderer.domElement.addEventListener('wheel', grab, { passive: true });
-renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) grab(); });
+renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons && !lift && dragged(e)) grab(); });
 
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;

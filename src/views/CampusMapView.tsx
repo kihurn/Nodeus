@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, MapPin, RefreshCw, Wifi } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink, GitBranch, Map as MapIcon, MapPin, Redo2, RefreshCw, Undo2, Upload, Wifi } from "lucide-react";
 import { useAppInfo } from "../components/AppContext";
-import { PlacePanel, SpotPanel } from "../components/MapSpots";
+import { ImportSite, PlacePanel, SpotPanel } from "../components/MapSpots";
 import { ActionError, useAction } from "../hooks/useAction";
 import { apiJson } from "../lib/auth-client";
-import { campusFeed, NO_SPOTS, unplaced, type CampusSpots, type SpotKind } from "../services/campusMap";
+import { campusFeed, NO_SPOTS, unplaced, type CampusSpots, type MapSpot, type SpotKind } from "../services/campusMap";
 import type { SwitchDevice } from "../types/nodeus";
 
 const MAP_URL = "/campus-map/campus/index.html";
@@ -25,6 +25,16 @@ export interface CampusMapViewProps {
 }
 
 const NO_DEVICES: SwitchDevice[] = [];
+
+type Place = Omit<MapSpot, "id"> & { id?: string };
+/** One change on the map. No "before": it was placed. No "after": it was removed. */
+interface Step {
+  before: Place | null;
+  after: Place | null;
+}
+
+const plainButton = "border-strong bg-surface text-ink hover:bg-inset";
+const toolButton = "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-40";
 
 export function CampusMapView({
   allowSunwayMap = false,
@@ -48,11 +58,21 @@ export function CampusMapView({
   const [chosen, setChosen] = useState<string | undefined>();
   const [spotId, setSpotId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  /** Every marker can be dragged */
+  const [moveMode, setMoveMode] = useState(false);
+  const [undo, setUndo] = useState<Step[]>([]);
+  const [redo, setRedo] = useState<Step[]>([]);
+  const [note, setNote] = useState("");
+  const [importing, setImporting] = useState(false);
+  /** Changes are saved one after the other, in the order they were made */
+  const saving = useRef({ count: 0, last: Promise.resolve(true) });
   const action = useAction();
   const canEdit = live && canOperate && places !== null;
 
   const load = useCallback(async () => {
-    setPlaces(await apiJson<CampusSpots>("/api/map"));
+    const now = await apiJson<CampusSpots>("/api/map");
+    // While a change is being saved the answer can be older than what is on screen
+    if (!saving.current.count) setPlaces(now);
   }, []);
   useEffect(() => {
     if (!allowSunwayMap || !live) return;
@@ -84,22 +104,62 @@ export function CampusMapView({
     return () => window.removeEventListener("keydown", onKey);
   }, [placing]);
 
+  /** Takes one place from what it was to what it should be, on screen at once and then on the server. */
+  const change = ({ before, after }: Step): Promise<boolean> => {
+    const old = before ?? after!;
+    // By its device: a place that was removed and put back has another id
+    const id = known.spots.find((s) => (old.deviceId ? s.deviceId === old.deviceId : s.id === old.id))?.id;
+    if (before && after) {
+      setPlaces((p) => p && { ...p, spots: p.spots.map((s) => (s.id === id ? { ...s, x: after.x, y: after.y } : s)) });
+    }
+    saving.current.count++;
+    const run = async () => {
+      const ok = await action.run(() =>
+        !before
+          ? apiJson("/api/map/spots", { method: "POST", body: after })
+          : apiJson(`/api/map/spots/${id}`, after ? { method: "PATCH", body: { x: after.x, y: after.y } } : { method: "DELETE" }),
+      );
+      if (!--saving.current.count) await load().catch(() => undefined);
+      return ok;
+    };
+    return (saving.current.last = saving.current.last.then(run));
+  };
+
+  const edit = async (step: Step) => {
+    setNote("");
+    setUndo((u) => [...u, step]);
+    setRedo([]);
+    const ok = await change(step);
+    // An empty place cannot be put back: a place is made for a device
+    if (!ok || !(step.after ?? step.before)?.deviceId) setUndo((u) => u.filter((s) => s !== step));
+    return ok;
+  };
+
+  const stepBack = async (back: boolean) => {
+    const step = (back ? undo : redo).at(-1);
+    if (!step) return;
+    const { before, after } = step;
+    const ok = await change(back ? { before: after, after: before } : step);
+    (back ? setUndo : setRedo)((list) => list.filter((s) => s !== step));
+    if (!ok) return;
+    (back ? setRedo : setUndo)((list) => [...list, step]);
+    const place = after ?? before!;
+    const what = before && after ? "move" : before ? "removal" : "placing";
+    // It can be on another floor than the one on screen
+    setNote(`${back ? "Undone" : "Redone"}: ${what} of ${place.label}, ${place.building.toUpperCase()} floor ${place.floor}`);
+  };
+
   const placeAt = async (at: { building: string; floor: string; x: number; y: number }) => {
     if (moving && spot) {
       setMoving(false);
-      await action.run(async () => {
-        await apiJson(`/api/map/spots/${spot.id}`, { method: "PATCH", body: { x: at.x, y: at.y } });
-        await load();
-      });
+      await edit({ before: spot, after: { ...spot, x: at.x, y: at.y } });
     } else if (chosen) {
       // The next one on this floor is chosen by itself: a floor can have dozens
       const here = waiting.filter((d) => d.here);
       const next = here[here.findIndex((d) => d.id === chosen) + 1]?.id;
+      const label = waiting.find((d) => d.id === chosen)?.name ?? "";
       setChosen(undefined);
-      const ok = await action.run(async () => {
-        await apiJson("/api/map/spots", { method: "POST", body: { ...at, kind, deviceId: chosen } });
-        await load();
-      });
+      const ok = await edit({ before: null, after: { ...at, kind, deviceId: chosen, label } });
       setChosen(ok ? next : chosen);
     }
   };
@@ -168,6 +228,10 @@ export function CampusMapView({
         setChosen(undefined);
         setMoving(false);
       }
+      if (type === "nodeus:move" && typeof data.x === "number" && typeof data.y === "number") {
+        const from = known.spots.find((s) => s.id === data.spot);
+        if (from) void edit({ before: from, after: { ...from, x: data.x, y: data.y } });
+      }
       if (type === "nodeus:point" && data.building && data.floor && typeof data.x === "number" && typeof data.y === "number") {
         void placeAt({ building: data.building, floor: data.floor, x: data.x, y: data.y });
       }
@@ -188,13 +252,13 @@ export function CampusMapView({
   const send = () =>
     // Names, status and places only. Sent when empty too: that clears the map's own sample switches.
     tellMap({ type: "nodeus:switches", v: 1, buildings: onMap.buildings, aps: live ? onMap.aps : undefined });
-  const sendMode = () => tellMap({ type: "nodeus:mode", heat, placing: placing && listKind, spot: spotId, panel });
+  const sendMode = () => tellMap({ type: "nodeus:mode", heat, placing: placing && listKind, move: editing && moveMode, spot: spotId, panel });
   useEffect(() => {
     if (frameReadyRef.current) send();
   }, [onMap]);
   useEffect(() => {
     if (frameReadyRef.current) sendMode();
-  }, [heat, placing, listKind, spotId, panel]);
+  }, [heat, placing, listKind, editing, moveMode, spotId, panel]);
 
   if (!allowSunwayMap) {
     return (
@@ -286,12 +350,17 @@ export function CampusMapView({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
-          {onMap.missing.length > 0 &&
-            `${onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have`}
-        </p>
+        {/* In the same line as the buttons, so the map does not jump */}
+        {note ? (
+          <p role="status" className="text-xs text-ink-soft">{note}</p>
+        ) : (
+          <p className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
+            {onMap.missing.length > 0 &&
+              `${onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have`}
+          </p>
+        )}
         {live && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {[
               { label: "Wi-Fi coverage", Icon: Wifi, on: heat, set: () => setHeat(!heat) },
               ...(canEdit
@@ -304,6 +373,8 @@ export function CampusMapView({
                       setChosen(undefined);
                       setSpotId(null);
                       setMoving(false);
+                      setMoveMode(false);
+                      setNote("");
                     },
                   }]
                 : []),
@@ -313,19 +384,52 @@ export function CampusMapView({
                 type="button"
                 aria-pressed={on}
                 onClick={set}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
-                  on ? "border-ink bg-ink text-white hover:bg-ink-hover" : "border-strong bg-surface text-ink hover:bg-inset"
-                }`}
+                className={`${toolButton} ${on ? "border-ink bg-ink text-white hover:bg-ink-hover" : plainButton}`}
               >
                 <Icon className="h-3 w-3" aria-hidden="true" />
                 {label}
               </button>
             ))}
+            {canEdit && editing && (
+              <>
+                <button type="button" disabled={!undo.length || action.busy} onClick={() => void stepBack(true)} className={`${toolButton} ${plainButton}`}>
+                  <Undo2 className="h-3 w-3" aria-hidden="true" />
+                  Undo
+                </button>
+                <button type="button" disabled={!redo.length || action.busy} onClick={() => void stepBack(false)} className={`${toolButton} ${plainButton}`}>
+                  <Redo2 className="h-3 w-3" aria-hidden="true" />
+                  Redo
+                </button>
+              </>
+            )}
+            {canEdit && (
+              <>
+                <a href="/api/map/export" download={`nodeus-site-${new Date().toLocaleDateString("en-CA")}.json`} className={`${toolButton} ${plainButton}`}>
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  Export
+                </a>
+                <button type="button" onClick={() => setImporting(true)} className={`${toolButton} ${plainButton}`}>
+                  <Upload className="h-3 w-3" aria-hidden="true" />
+                  Import
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
       {heat && !view && <p className="text-xs text-ink-soft">Open a floor to see its Wi-Fi coverage.</p>}
       <ActionError error={action.error} />
+      {importing && (
+        <ImportSite
+          onClose={() => setImporting(false)}
+          onImported={async () => {
+            // The steps were made on the map as it was before
+            setUndo([]);
+            setRedo([]);
+            await load();
+          }}
+        />
+      )}
 
       {/* Visible error banner if endpoint or iframe render fails */}
       {failure && (
@@ -386,7 +490,15 @@ export function CampusMapView({
                 editing={editing}
                 moving={moving}
                 onMove={() => setMoving(!moving)}
-                onChanged={load}
+                onReplaced={async () => {
+                  setUndo([]);
+                  setRedo([]);
+                  await load();
+                }}
+                onRemove={() => {
+                  setSpotId(null);
+                  void edit({ before: spot, after: null });
+                }}
                 onOpenDevice={(id) => onSelectDevice?.(id)}
                 onClose={() => {
                   setSpotId(null);
@@ -396,15 +508,15 @@ export function CampusMapView({
             ) : (
               <PlacePanel
                 place={view && `${view.name} · ${view.floor}`}
-                kind={kind}
-                onKind={(k) => {
-                  setKind(k);
+                tab={moveMode ? "move" : kind}
+                onTab={(t) => {
+                  setMoveMode(t === "move");
+                  if (t !== "move") setKind(t);
                   setChosen(undefined);
                 }}
                 list={waiting}
                 chosen={chosen}
                 onChoose={(id) => setChosen(id === chosen ? undefined : id)}
-                onImported={load}
               />
             )}
           </aside>
