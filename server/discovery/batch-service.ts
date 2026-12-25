@@ -3,6 +3,7 @@ import { db } from "../db.js";
 import { recordAuditEvent } from "../security-audit.js";
 import { findImported, restoreImported } from "./switch-list.js";
 import { listManagedDevices } from "./db.js";
+import { leavingGroups } from "../groups.js";
 import type {
   BatchType,
   DiscoveryBatchRow,
@@ -388,7 +389,7 @@ export function undoApprovalBatch(
 
     // 4. Remove rolled-back devices; the ones from an imported list go back to the list
     restoreImported(batchId);
-    db.prepare(`DELETE FROM managed_devices WHERE approved_batch_id = ?`).run(batchId);
+    leavingGroups(deviceIds, () => db.prepare(`DELETE FROM managed_devices WHERE approved_batch_id = ?`).run(batchId));
 
     // 5. Mark batch undone
     db.prepare(

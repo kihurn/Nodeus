@@ -4,15 +4,14 @@ import { AcknowledgeModal } from "../components/AcknowledgeModal";
 import { useAppInfo } from "../components/AppContext";
 import { MaintenanceForm } from "../components/MaintenanceForm";
 import { Modal } from "../components/Modal";
-import { DRAG_TYPE, GroupDialog, GroupOptions, SwitchGroups, type GroupActions } from "../components/SwitchGroups";
+import { DRAG_TYPE, GroupButtons, GroupDialog, GroupOptions, GroupTableRow, type GroupActions } from "../components/SwitchGroups";
 import { ActionError, useAction } from "../hooks/useAction";
 import { DeviceInspectorDrawer } from "../components/DeviceInspectorDrawer";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
 import { MiniRttSparkline } from "../components/TelemetryCharts";
 import type { SwitchGroup } from "../services/liveDataAdapter";
-import { NO_GROUP } from "../services/topology";
-import { compareGroups, inGroup } from "../shared/switch-groups";
+import { compareGroups, groupRows, inGroup } from "../shared/switch-groups";
 import type {
   BuildingCode,
   CampusFloor,
@@ -108,7 +107,11 @@ export function DevicesView({
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
   const { canOperate } = useAppInfo();
   const groups = useMemo(() => unsorted && [...unsorted].sort((a, b) => compareGroups(a.name, b.name)), [unsorted]);
-  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [asList, setAsList] = useState(false);
+  // Groups start closed, and open while a filter is on. This holds the ones the user turned around.
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [askUngroup, setAskUngroup] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [newGroupFor, setNewGroupFor] = useState<string[] | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -154,7 +157,6 @@ export function DevicesView({
   const filteredDevices = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return devices.filter((d) => {
-      if (groupFilter !== null && !inGroup(d.group, groupFilter)) return false;
       if (effectiveBuilding !== "all" && d.location.buildingCode !== effectiveBuilding) return false;
       if (effectiveFloor !== "all" && d.location.floor !== effectiveFloor) return false;
       if (effectiveRole !== "all" && d.role !== effectiveRole) return false;
@@ -166,7 +168,7 @@ export function DevicesView({
       }
       return true;
     });
-  }, [devices, groupFilter, effectiveBuilding, effectiveFloor, effectiveRole, effectiveStatus, searchText]);
+  }, [devices, effectiveBuilding, effectiveFloor, effectiveRole, effectiveStatus, searchText]);
 
   const sortedDevices = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -194,8 +196,6 @@ export function DevicesView({
     return list;
   }, [filteredDevices, sortField, sortDir]);
 
-  const shownDevices = useMemo(() => sortedDevices.slice(0, limit), [sortedDevices, limit]);
-
   // Only what passes the filters can move, so no hidden switch goes along
   const pickedIds = sortedDevices.filter((d) => picked.has(d.id)).map((d) => d.id);
   const moveTo = async (group: string | null, deviceIds: string[]) => {
@@ -209,16 +209,38 @@ export function DevicesView({
 
   const hasFilters = Boolean(
     searchText ||
-      groupFilter !== null ||
       effectiveBuilding !== "all" ||
       effectiveFloor !== "all" ||
       effectiveRole !== "all" ||
       effectiveStatus !== "all",
   );
 
+  const inGroups = Boolean(groups?.length) && !asList;
+  const toggleKey = (group: string) => `${hasFilters ? "filtered" : "all"}:${group}`;
+  const isOpen = (group: string) => hasFilters !== toggled.has(toggleKey(group));
+  const setOpen = (names: string[], open: boolean) => {
+    const next = new Set(toggled);
+    for (const name of names) {
+      if (open === hasFilters) next.delete(toggleKey(name));
+      else next.add(toggleKey(name));
+    }
+    setToggled(next);
+  };
+  const allRows = useMemo(
+    () =>
+      inGroups
+        ? groupRows(sortedDevices, groups!.map((g) => g.name), isOpen, !hasFilters)
+        : sortedDevices.map((device) => ({ device, depth: 0 })),
+    // isOpen follows from toggled and hasFilters
+    [inGroups, sortedDevices, groups, toggled, hasFilters],
+  );
+  const rows = useMemo(() => allRows.slice(0, limit), [allRows, limit]);
+  const shownDevices = useMemo(() => rows.flatMap((r) => ("device" in r ? [r.device] : [])), [rows]);
+  const groupNames = ["", ...(groups ?? []).map((g) => g.name)];
+  const anyOpen = groupNames.some(isOpen);
+
   const handleResetFilters = () => {
     setSearchText("");
-    setGroupFilter(null);
     setBuildingFilter("all");
     setFloorFilter("all");
     setRoleFilter("all");
@@ -385,23 +407,51 @@ export function DevicesView({
         </div>
       </section>
 
-      {groups && (
-        <SwitchGroups
-          devices={devices}
-          groups={groups}
-          active={groupFilter}
-          onPick={setGroupFilter}
-          actions={canGroup ? groupActions : undefined}
-          onDrop={(group, ids) => void moveTo(group, ids)}
-        />
-      )}
-
       <ActionError error={action.error} />
 
       <section
         aria-label="Devices table"
         className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden"
       >
+        {groups && (canGroup || groups.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#d7d7db] px-4 py-2.5">
+            {groups.length > 0 ? (
+              <>
+                <div role="group" aria-label="Show as" className="flex rounded-md border border-[#c4c4ca] bg-[#e9e9eb] p-0.5">
+                  {[false, true].map((v) => (
+                    <button
+                      key={String(v)}
+                      type="button"
+                      aria-pressed={asList === v}
+                      onClick={() => setAsList(v)}
+                      className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
+                        asList === v ? "bg-[#ffffff] text-[#0e0e10] shadow-sm" : "text-[#54514b] hover:text-[#0e0e10]"
+                      }`}
+                    >
+                      {v ? "List" : "Groups"}
+                    </button>
+                  ))}
+                </div>
+                {inGroups && (
+                  <button
+                    type="button"
+                    onClick={() => setOpen(groupNames, !anyOpen)}
+                    className="px-1 text-xs font-medium text-[#54514b] hover:text-[#0e0e10] hover:underline"
+                  >
+                    {anyOpen ? "Close all" : "Open all"}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-[#6e6a62]">No groups yet. Auto group makes them from the switch names.</p>
+            )}
+            {canGroup && (
+              <div className="ml-auto flex flex-wrap gap-2">
+                <GroupButtons devices={devices} groups={groups} actions={groupActions} />
+              </div>
+            )}
+          </div>
+        )}
         {filteredDevices.length === 0 ? (
           <div className="p-10 text-center space-y-2.5">
             <p className="text-sm font-semibold text-[#0e0e10]">No matching devices</p>
@@ -477,7 +527,29 @@ export function DevicesView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#d7d7db]/60 text-xs">
-                {shownDevices.map((d) => {
+                {rows.map((row) => {
+                  if ("group" in row) {
+                    const ids = row.devices.map((x) => x.id);
+                    return (
+                      <GroupTableRow
+                        key={`group:${row.group}`}
+                        group={row.group}
+                        depth={row.depth}
+                        devices={row.devices}
+                        open={row.open}
+                        picked={picked}
+                        onToggle={() => setOpen([row.group], !row.open)}
+                        onPick={
+                          canGroup
+                            ? (on) => setPicked(new Set(on ? [...picked, ...ids] : [...picked].filter((id) => !ids.includes(id))))
+                            : undefined
+                        }
+                        onEdit={canGroup && row.group ? () => setEditing(row.group) : undefined}
+                        onDrop={canGroup ? (dropped) => void moveTo(row.group || null, dropped) : undefined}
+                      />
+                    );
+                  }
+                  const d = row.device;
                   const selected = d.id === selectedDeviceId;
                   const focused = d.id === focusedDeviceId && !selected;
                   const parent = d.uplinkParentId ? deviceById.get(d.uplinkParentId) : undefined;
@@ -534,7 +606,7 @@ export function DevicesView({
                           </label>
                         </td>
                       )}
-                      <td className="py-2.5 px-4 whitespace-nowrap">
+                      <td className="py-2.5 px-4 whitespace-nowrap" style={{ paddingLeft: 16 + row.depth * 20 }}>
                         <div className="flex items-center gap-2.5">
                           <NetworkDeviceIcon
                             kind={d.role}
@@ -566,7 +638,7 @@ export function DevicesView({
                           {d.location.building} · {floorLabel(d.location.floor)}
                         </div>
                         <div className="font-mono text-[10px] text-[#6e6a62]">{d.location.room}</div>
-                        {d.group && (
+                        {d.group && !inGroups && (
                           <span className="mt-0.5 inline-block rounded-full border border-[#d7d7db] bg-[#f0f0f1] px-1.5 py-0.5 text-[10px] text-[#54514b]">
                             {d.group}
                           </span>
@@ -665,13 +737,13 @@ export function DevicesView({
             <span className="tabular-nums">
               {filteredDevices.length} {filteredDevices.length === 1 ? "device" : "devices"}
             </span>
-            {sortedDevices.length > limit && (
+            {allRows.length > limit && (
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + PAGE)}
                 className="rounded-md border border-[#c4c4ca] bg-white px-3 py-1 font-sans text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
-                Show more ({sortedDevices.length - limit} left)
+                Show more ({allRows.length - limit} left)
               </button>
             )}
             <span>J/K Navigate · ↵ Inspect · Esc Clear</span>
@@ -682,6 +754,24 @@ export function DevicesView({
       {canGroup && pickedIds.length > 0 && (
         <div className="nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-[#0e0e10] bg-[#0e0e10] px-4 py-2.5 text-xs text-white shadow-xl">
           <span className="tabular-nums">{pickedIds.length} selected</span>
+          {sortedDevices.some((d) => d.group && picked.has(d.id)) && (
+            <button
+              type="button"
+              disabled={action.busy}
+              onBlur={() => setAskUngroup(false)}
+              onClick={() => {
+                // Many groups can disappear at once, so more than one switch asks again
+                if (pickedIds.length > 1 && !askUngroup) return setAskUngroup(true);
+                setAskUngroup(false);
+                void moveTo(null, pickedIds);
+              }}
+              className={`rounded-md border px-2.5 py-1 font-medium disabled:opacity-50 ${
+                askUngroup ? "border-[#dc2626] bg-[#dc2626] hover:bg-[#b91c1c]" : "border-[#54514b] bg-[#2a2a2e] hover:border-white"
+              }`}
+            >
+              {askUngroup ? `Really ungroup ${pickedIds.length}?` : "Ungroup"}
+            </button>
+          )}
           <select
             aria-label="Move to group"
             value=""
@@ -689,14 +779,13 @@ export function DevicesView({
             onChange={(e) => {
               const v = e.target.value;
               if (v === "new") setNewGroupFor(pickedIds);
-              else void moveTo(v === "none" ? null : v.slice(2), pickedIds);
+              else void moveTo(v.slice(2), pickedIds);
             }}
             className="max-w-56 rounded-md border border-[#54514b] bg-[#2a2a2e] px-2 py-1 text-white"
           >
             <option value="" disabled>Move to…</option>
             <option value="new">New group…</option>
             <GroupOptions groups={groups} prefix="g:" />
-            <option value="none">{NO_GROUP}</option>
           </select>
           <button type="button" onClick={() => setPicked(new Set())} className="font-medium text-[#d7d7db] hover:text-white">
             Clear
@@ -704,11 +793,21 @@ export function DevicesView({
         </div>
       )}
 
+      {editing !== null && groups?.some((g) => g.name === editing) && (
+        <GroupDialog
+          group={groups.find((g) => g.name === editing)}
+          groups={groups}
+          size={devices.filter((d) => inGroup(d.group, editing)).length}
+          actions={groupActions}
+          onClose={() => setEditing(null)}
+          onDone={() => setEditing(null)}
+        />
+      )}
+
       {newGroupFor && (
         <GroupDialog
           deviceIds={newGroupFor}
           groups={groups ?? []}
-          inside={groupFilter ?? ""}
           actions={groupActions}
           onClose={() => setNewGroupFor(null)}
           onDone={() => {

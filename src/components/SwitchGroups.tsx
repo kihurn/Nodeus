@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Pencil, Plus, Wand2 } from "lucide-react";
 import { ActionError, useAction } from "../hooks/useAction";
 import type { SwitchGroup } from "../services/liveDataAdapter";
-import { NO_GROUP } from "../services/topology";
-import { groupPath, inGroup, parentGroup, planAutoGroups, SEP, withParents, type GroupMove } from "../shared/switch-groups";
+import { countLine, NO_GROUP } from "../services/topology";
+import { groupPath, inGroup, parentGroup, planAutoGroups, SEP, type GroupMove } from "../shared/switch-groups";
 import type { SwitchDevice } from "../types/nodeus";
 import { Modal } from "./Modal";
 
@@ -49,7 +49,6 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 export function GroupDialog({
   group,
   groups,
-  inside = "",
   deviceIds = [],
   size = 0,
   actions,
@@ -58,22 +57,19 @@ export function GroupDialog({
 }: {
   group?: SwitchGroup;
   groups: SwitchGroup[];
-  /** Where a new group goes unless changed */
-  inside?: string;
   deviceIds?: string[];
   size?: number;
   actions: GroupActions;
-  /** The group's name afterwards, or null when it was deleted */
-  onDone: (name: string | null) => void;
+  onDone: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(groupPath(group?.name ?? "").pop() ?? "");
-  const [parent, setParent] = useState(group ? parentGroup(group.name) : inside);
+  const [parent, setParent] = useState(group ? parentGroup(group.name) : "");
   const within = group ? groups.filter((g) => g !== group && inGroup(g.name, group.name)).length : 0;
   const [deleting, setDeleting] = useState(false);
   const action = useAction();
-  const run = async (work: () => Promise<void>, result: string | null) => {
-    if (await action.run(work)) onDone(result);
+  const run = async (work: () => Promise<void>) => {
+    if (await action.run(work)) onDone();
   };
   return (
     <Dialog title={group ? "Edit group" : "New group"} onClose={onClose}>
@@ -82,7 +78,7 @@ export function GroupDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const clean = [...groupPath(parent), ...groupPath(name)].join(SEP);
-          void run(() => (group ? actions.rename(group.id, clean) : actions.create(clean, deviceIds)), clean);
+          void run(() => (group ? actions.rename(group.id, clean) : actions.create(clean, deviceIds)));
         }}
       >
         <label className="block space-y-1 text-xs font-medium text-[#0e0e10]">
@@ -124,7 +120,7 @@ export function GroupDialog({
               <button
                 type="button"
                 disabled={action.busy}
-                onClick={() => void run(() => actions.remove(group.id), null)}
+                onClick={() => void run(() => actions.remove(group.id))}
                 className="rounded-md bg-[#dc2626] px-2.5 py-1 font-medium text-white hover:bg-[#b91c1c] disabled:opacity-50"
               >
                 Delete
@@ -166,7 +162,7 @@ function AutoGroupDialog({
   actions: GroupActions;
   onClose: () => void;
 }) {
-  const [depth, setDepth] = useState<number>(2);
+  const [depth, setDepth] = useState<number>(3);
   const action = useAction();
   const plans = useMemo(
     () => new Map(DEPTHS.map(([n]) => [n as number, planAutoGroups(devices, groups.map((g) => g.name), n)])),
@@ -174,9 +170,8 @@ function AutoGroupDialog({
   );
   const plan = plans.get(depth)!;
   const placed = plan.moves.reduce((n, m) => n + m.deviceIds.length, 0);
-  const grouped = devices.filter((d) => d.group).length;
   const notes = [
-    grouped > 0 && `${grouped} already in a group: not touched.`,
+    plan.kept > 0 && `${plan.kept} stay in the group they are in.`,
     plan.alone > 0 && `${plan.alone} with a building nobody shares: left out.`,
     plan.noPattern > 0 && `${plan.noPattern} with no pattern in the name: left out.`,
   ].filter(Boolean);
@@ -245,133 +240,130 @@ function AutoGroupDialog({
   );
 }
 
-/** One level of groups as chips: click to go in, drop switches on one to move them. */
-export function SwitchGroups({
+/** New group and Auto group */
+export function GroupButtons({ devices, groups, actions }: { devices: SwitchDevice[]; groups: SwitchGroup[]; actions: GroupActions }) {
+  const [dialog, setDialog] = useState<"new" | "auto" | null>(null);
+  const close = () => setDialog(null);
+  return (
+    <>
+      <button type="button" className={plain} onClick={() => setDialog("new")}>
+        <Plus className="h-3 w-3" aria-hidden="true" />
+        New group
+      </button>
+      <button type="button" className={plain} onClick={() => setDialog("auto")}>
+        <Wand2 className="h-3 w-3" aria-hidden="true" />
+        Auto group
+      </button>
+      {dialog === "new" && <GroupDialog groups={groups} actions={actions} onClose={close} onDone={close} />}
+      {dialog === "auto" && <AutoGroupDialog devices={devices} groups={groups} actions={actions} onClose={close} />}
+    </>
+  );
+}
+
+const DOT: Array<[SwitchDevice["effectiveStatus"], string]> = [
+  ["down", "bg-[#dc2626] nodeus-beat nodeus-beat-fast"],
+  ["unreachable", "bg-[#6e6a62]"],
+  ["degraded", "bg-[#d97706]"],
+  ["up", "bg-[#059669]"],
+];
+
+/** A group in the table: opens and closes, takes dropped switches. */
+export function GroupTableRow({
+  group,
+  depth,
   devices,
-  groups,
-  active,
+  open,
+  picked,
+  onToggle,
   onPick,
-  actions,
+  onEdit,
   onDrop,
 }: {
+  /** Path, "" for no group */
+  group: string;
+  depth: number;
   devices: SwitchDevice[];
-  groups: SwitchGroup[];
-  /** Group path, "" for no group, null for all */
-  active: string | null;
-  onPick: (group: string | null) => void;
-  /** Absent for people who may only look */
-  actions?: GroupActions;
-  onDrop: (group: string | null, deviceIds: string[]) => void;
+  open: boolean;
+  picked: ReadonlySet<string>;
+  onToggle: () => void;
+  /** Absent for people who may only look, like the ones below */
+  onPick?: (on: boolean) => void;
+  onEdit?: () => void;
+  onDrop?: (deviceIds: string[]) => void;
 }) {
-  const [dialog, setDialog] = useState<"new" | "edit" | "auto" | null>(null);
-  const [over, setOver] = useState<string | null>(null);
-  const sizes = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const d of devices) for (const g of withParents(d.group ?? "")) n.set(g, (n.get(g) ?? 0) + 1);
-    return n;
-  }, [devices]);
-  const current = groups.find((g) => g.name === active);
-  // Without groups inside it, a group stays next to its neighbours
-  const hasInner = Boolean(active) && groups.some((g) => parentGroup(g.name) === active);
-  const level = !active ? "" : hasInner ? active : parentGroup(active);
-  if (!actions && groups.length === 0) return null;
-
-  const chip = (key: string, value: string | null, label: string, size: number) => {
-    const drop = actions && value !== null;
-    return (
-      <button
-        key={key}
-        type="button"
-        aria-pressed={active === value}
-        onClick={() => onPick(active === value ? parentGroup(value ?? "") || null : value)}
-        onDragOver={(e: DragEvent) => {
-          if (!drop || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
-          e.preventDefault();
-          setOver(key);
-        }}
-        onDragLeave={() => setOver(null)}
-        onDrop={(e: DragEvent) => {
-          setOver(null);
-          if (!drop) return;
-          e.preventDefault();
-          onDrop(value || null, JSON.parse(e.dataTransfer.getData(DRAG_TYPE) || "[]") as string[]);
-        }}
-        className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-          over === key
-            ? "border-[#fcbd1c] bg-[#fffbeb] ring-2 ring-[#fcbd1c]/50"
-            : active === value
-              ? "border-[#0e0e10] bg-[#0e0e10] text-white"
-              : "border-[#d7d7db] bg-white text-[#0e0e10] hover:bg-[#e9e9eb]"
-        }`}
-      >
-        <span className="truncate">{label}</span>
-        <span key={size} className="nodeus-rise tabular-nums opacity-60">{size}</span>
-      </button>
-    );
-  };
-
+  const [over, setOver] = useState(false);
+  const name = groupPath(group).pop() ?? NO_GROUP;
+  const chosen = devices.filter((d) => picked.has(d.id)).length;
+  const dot = DOT.find(([status]) => devices.some((d) => d.effectiveStatus === status))?.[1] ?? "bg-[#c4c4ca]";
   return (
-    <section aria-label="Switch groups" className="space-y-3 rounded-lg border border-[#d7d7db] bg-white p-4 nodeus-card-depth">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-[#0e0e10]">Groups</h2>
-        {actions && (
-          <div className="flex flex-wrap gap-2">
-            {current && (
-              <button type="button" className={plain} onClick={() => setDialog("edit")}>
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-                Edit group
-              </button>
-            )}
-            <button type="button" className={plain} onClick={() => setDialog("new")}>
-              <Plus className="h-3 w-3" aria-hidden="true" />
-              New group
-            </button>
-            <button type="button" className={plain} onClick={() => setDialog("auto")}>
-              <Wand2 className="h-3 w-3" aria-hidden="true" />
-              Auto group
-            </button>
-          </div>
-        )}
-      </div>
-      {groups.length > 0 ? (
-        <>
-          <div className="flex flex-wrap items-center gap-1.5 p-0.5">
-            {chip("all", null, "All", devices.length)}
-            {level
-              ? withParents(level).map((g) => (
-                  <Fragment key={g}>
-                    <ChevronRight className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
-                    {chip(`up ${g}`, g, groupPath(g).pop()!, sizes.get(g) ?? 0)}
-                  </Fragment>
-                ))
-              : chip("none", "", NO_GROUP, sizes.get("") ?? 0)}
-          </div>
-          <div key={level} className="nodeus-stagger flex max-h-32 flex-wrap gap-1.5 overflow-y-auto p-0.5">
-            {groups
-              .filter((g) => parentGroup(g.name) === level)
-              .map((g) => chip(g.id, g.name, groupPath(g.name).pop()!, sizes.get(g.name) ?? 0))}
-          </div>
-        </>
-      ) : (
-        <p className="text-xs text-[#6e6a62]">No groups yet. Auto group makes them from the switch names.</p>
+    <tr
+      onDragOver={(e) => {
+        if (!onDrop || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (!onDrop) return;
+        e.preventDefault();
+        onDrop(JSON.parse(e.dataTransfer.getData(DRAG_TYPE) || "[]") as string[]);
+      }}
+      onClick={onToggle}
+      className={`cursor-pointer transition-colors ${
+        over ? "bg-[#fffbeb] shadow-[inset_0_0_0_2px_#fcbd1c]" : depth === 0 ? "bg-[#f5f5f6] hover:bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"
+      }`}
+    >
+      {onPick && (
+        <td className="w-0 py-2 pl-4" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={`Select all in ${name}`}
+            disabled={devices.length === 0}
+            checked={chosen > 0 && chosen === devices.length}
+            ref={(el) => {
+              if (el) el.indeterminate = chosen > 0 && chosen < devices.length;
+            }}
+            onChange={(e) => onPick(e.target.checked)}
+            className="ml-4 block accent-[#0e0e10]"
+          />
+        </td>
       )}
-      {actions && (dialog === "new" || (dialog === "edit" && current)) && (
-        <GroupDialog
-          group={dialog === "edit" ? current : undefined}
-          groups={groups}
-          inside={active ?? ""}
-          size={sizes.get(current?.name ?? "") ?? 0}
-          actions={actions}
-          onClose={() => setDialog(null)}
-          onDone={(name) => {
-            if (dialog === "edit") onPick(name ?? (parentGroup(active ?? "") || null));
-            setDialog(null);
+      <td colSpan={2} className="py-2 pr-3" style={{ paddingLeft: 16 + depth * 20 }}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
           }}
-        />
-      )}
-      {actions && dialog === "auto" && (
-        <AutoGroupDialog devices={devices} groups={groups} actions={actions} onClose={() => setDialog(null)} />
-      )}
-    </section>
+          className="flex items-center gap-2 text-left"
+        >
+          <ChevronRight
+            className={`h-3.5 w-3.5 shrink-0 text-[#6e6a62] transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+            aria-hidden="true"
+          />
+          <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+          <span className={`text-[#0e0e10] ${depth === 0 ? "text-[13px] font-semibold" : "font-medium"}`}>{name}</span>
+          <span className="tabular-nums text-[#6e6a62]">{devices.length}</span>
+        </button>
+      </td>
+      <td colSpan={2} className="px-3 py-2 text-[11px] text-[#54514b]">
+        {devices.length ? countLine(devices) : "Empty"}
+      </td>
+      <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit group ${name}`}
+            className="inline-flex items-center gap-1 rounded border border-[#d7d7db] bg-white px-2 py-0.5 text-[11px] font-medium text-[#54514b] hover:bg-[#e9e9eb]"
+          >
+            <Pencil className="h-3 w-3" aria-hidden="true" />
+            Edit
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }

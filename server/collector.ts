@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db } from "./db.js";
 import { validateSeedIp } from "./discovery/cidr-guard.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
+import { leavingGroups } from "./groups.js";
 import { verifyOrPinSshHostKey } from "./discovery/tofu.js";
 import type { DeviceFacts } from "./worker/drivers.js";
 import type { WorkerClient } from "./worker/worker-transport.js";
@@ -284,7 +285,7 @@ export function setMaintenance(deviceId: string, untilIso: string | null, reason
 }
 
 export function removeDevice(deviceId: string): void {
-  db.transaction(() => {
+  leavingGroups([deviceId], () => {
     db.prepare(`UPDATE managed_devices SET parent_device_id = NULL WHERE parent_device_id = ?`).run(deviceId);
     db.prepare(`DELETE FROM managed_links WHERE source_device_id = ? OR target_device_id = ?`).run(deviceId, deviceId);
     for (const table of ["device_health", "ping_samples", "device_events"]) {
@@ -293,7 +294,7 @@ export function removeDevice(deviceId: string): void {
     // A new switch at this address will have a new SSH key
     db.prepare(`DELETE FROM ssh_host_keys WHERE host_ip = (SELECT mgmt_ip FROM managed_devices WHERE id = ?)`).run(deviceId);
     db.prepare(`DELETE FROM managed_devices WHERE id = ?`).run(deviceId);
-  })();
+  });
 }
 
 export class Collector {
