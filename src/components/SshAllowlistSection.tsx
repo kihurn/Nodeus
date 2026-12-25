@@ -88,7 +88,7 @@ export function SshAllowlistSection({
   return (
     <section
       aria-label="Read-only SSH command allowlist"
-      className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-4"
+      className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">

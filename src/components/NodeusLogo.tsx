@@ -27,7 +27,7 @@ export function NodeusLogo({
           Nodeus
         </span>
         {!compact && (
-          <span className="mt-1 font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-ink-muted leading-none whitespace-nowrap">
+          <span className={`mt-1 font-mono text-[9.5px] font-medium tracking-[0.14em] uppercase leading-none whitespace-nowrap ${isDark ? "text-faint" : "text-ink-muted"}`}>
             NETWORK DIAGNOSTICS
           </span>
         )}

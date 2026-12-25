@@ -186,7 +186,7 @@ export function AddSwitchView({
   return (
     <div className="space-y-5">
       <section className="rounded-lg border border-hairline bg-surface">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-ink">Add a switch</h2>
             <p className="text-xs text-ink-muted">
@@ -198,7 +198,7 @@ export function AddSwitchView({
               <li
                 key={id}
                 aria-current={i === stepIndex ? "step" : undefined}
-                className={`flex items-center gap-1.5 ${i === stepIndex ? "font-semibold text-ink" : i < stepIndex ? "text-up" : "text-ink-muted"}`}
+                className={`flex items-center gap-1.5 ${i === stepIndex ? "font-semibold text-ink" : i < stepIndex ? "text-up-ink" : "text-ink-muted"}`}
               >
                 {i < stepIndex ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span>{i + 1}</span>}
                 {label}
@@ -207,7 +207,7 @@ export function AddSwitchView({
           </ol>
         </header>
 
-        <div key={stage} className="nodeus-view-enter space-y-5 p-6">
+        <div key={stage} className="nodeus-view-enter space-y-5 p-5">
           {error && (
             <p role="alert" className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-down-ink">
               <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" /> {error}
@@ -243,7 +243,7 @@ export function AddSwitchView({
                 check();
               }}
             >
-              <p className="flex items-center gap-2 text-xs text-up">
+              <p className="flex items-center gap-2 text-xs text-up-ink">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Found Huawei {identity?.model}, {identity?.osVersion}, serial {identity?.serial}
               </p>
@@ -370,7 +370,7 @@ export function AddSwitchView({
 
           {stage === "done" && (
             <div className="space-y-4 text-xs text-ink-soft">
-              <p className="flex items-center gap-2 text-sm font-semibold text-up">
+              <p className="flex items-center gap-2 text-sm font-semibold text-up-ink">
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> {form.hostname || "The switch"} is ready to deploy
               </p>
               <p>
@@ -397,7 +397,7 @@ export function AddSwitchView({
       </section>
 
       {connected && stage !== "done" && (
-        <section className="rounded-lg border border-hairline bg-surface p-4 space-y-3">
+        <section className="rounded-lg border border-hairline bg-surface p-5 space-y-3">
           <h3 className="text-xs font-semibold text-ink">Console</h3>
           <pre ref={screen} aria-label="Console output" className="h-48 overflow-auto rounded-md bg-ink p-3 font-mono text-[11px] leading-relaxed text-inset">
             {terminal}

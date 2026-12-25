@@ -578,7 +578,7 @@ export function DeviceInspectorDrawer({
                             ? "text-ink-soft"
                             : device.ping.packetLossPct > 0
                               ? "text-down font-semibold"
-                              : "text-up font-medium"
+                              : "text-up-ink font-medium"
                         }
                       >
                         {neverPinged || !device.ping.history24.length ? "—" : `${device.ping.packetLossPct}%`}
@@ -666,7 +666,7 @@ export function DeviceInspectorDrawer({
                           <span className="text-warn-ink font-semibold">
                             In: {device.snmp.bandwidthInMbps[device.snmp.bandwidthInMbps.length - 1]} Mbps
                           </span>
-                          <span className="text-up font-semibold">
+                          <span className="text-up-ink font-semibold">
                             Out: {device.snmp.bandwidthOutMbps[device.snmp.bandwidthOutMbps.length - 1]} Mbps
                           </span>
                         </div>
@@ -939,7 +939,7 @@ export function DeviceInspectorDrawer({
                     >
                       {copiedCmd === activeCli.output ? (
                         <>
-                          <Check className="h-3 w-3 text-up" aria-hidden="true" />
+                          <Check className="h-3 w-3 text-up-ink" aria-hidden="true" />
                           <span>Copied</span>
                         </>
                       ) : (

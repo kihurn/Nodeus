@@ -45,7 +45,7 @@ interface UnreachableTracePanelProps {
 
 function StepIcon({ status }: { status: TraceCheckStep["status"] }) {
   if (status === "pass") {
-    return <CheckCircle2 className="h-4 w-4 text-up shrink-0 mt-0.5" aria-hidden="true" />;
+    return <CheckCircle2 className="h-4 w-4 text-up-ink shrink-0 mt-0.5" aria-hidden="true" />;
   }
   if (status === "warn") {
     return <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" aria-hidden="true" />;
@@ -170,7 +170,7 @@ export function UnreachableTracePanel({
             ) : trace.effectiveStatus === "degraded" ? (
               <AlertTriangle className="h-3.5 w-3.5 text-warn shrink-0" aria-hidden="true" />
             ) : trace.effectiveStatus === "up" ? (
-              <ShieldCheck className="h-3.5 w-3.5 text-up shrink-0" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 text-up-ink shrink-0" aria-hidden="true" />
             ) : (
               <Info className="h-3.5 w-3.5 text-ink-muted shrink-0" aria-hidden="true" />
             )}

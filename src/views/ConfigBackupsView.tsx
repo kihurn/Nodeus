@@ -65,7 +65,7 @@ export function ConfigBackupsView({
               Config Backups
             </h2>
             <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-inset px-2.5 py-0.5 font-mono text-[11px] text-ink-soft">
-              <History className="h-3 w-3 text-up" aria-hidden="true" />
+              <History className="h-3 w-3 text-up-ink" aria-hidden="true" />
               1–6h SSH Snapshots
             </span>
           </div>
@@ -147,7 +147,7 @@ export function ConfigBackupsView({
                           {snap.changedLinesCount} diff
                         </span>
                       ) : (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-up whitespace-nowrap">
+                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-up-ink whitespace-nowrap">
                           synced
                         </span>
                       )}

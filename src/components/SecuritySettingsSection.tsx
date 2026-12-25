@@ -211,7 +211,7 @@ export function SecuritySettingsSection({
     return (
       <section
         aria-label="Security and access control"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5"
       >
         <div className="flex items-start gap-2.5 text-xs text-ink-soft">
           <ShieldAlert className="h-4 w-4 text-warn shrink-0 mt-0.5" aria-hidden="true" />
@@ -492,7 +492,7 @@ export function SecuritySettingsSection({
   return (
     <section aria-label="Security and access control" className="space-y-6">
       {/* Section Header */}
-      <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-5">
+      <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -503,7 +503,7 @@ export function SecuritySettingsSection({
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                   securityStatus.mfaEnrolled
-                    ? "border-emerald-200 bg-emerald-50 text-up"
+                    ? "border-emerald-200 bg-emerald-50 text-up-ink"
                     : securityStatus.mfaRequired
                       ? "border-amber-200 bg-amber-50 text-warn-ink"
                       : "border-hairline bg-inset text-ink-soft"
@@ -561,7 +561,7 @@ export function SecuritySettingsSection({
               <span
                 className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                   securityStatus.twoFactorEnabled
-                    ? "border-emerald-200 bg-emerald-50 text-up"
+                    ? "border-emerald-200 bg-emerald-50 text-up-ink"
                     : "border-strong bg-surface text-ink-muted"
                 }`}
               >
@@ -764,7 +764,7 @@ export function SecuritySettingsSection({
                   Hardware keys, Touch ID, or Windows Hello for phishing-resistant sign-in.
                 </p>
               </div>
-              <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-strong bg-surface text-ink">
+              <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-strong bg-surface text-ink">
                 {passkeys.length} registered
               </span>
             </div>
@@ -938,7 +938,7 @@ export function SecuritySettingsSection({
                       <td className="py-2 px-4 font-mono text-[11px] text-ink whitespace-nowrap">
                         {s.ipAddress || "local"}
                         {s.isCurrent && (
-                          <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-up">
+                          <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-up-ink">
                             Current
                           </span>
                         )}
@@ -1093,7 +1093,7 @@ export function SecuritySettingsSection({
                         <span
                           className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             u.twoFactorEnabled
-                              ? "border-emerald-200 bg-emerald-50 text-up"
+                              ? "border-emerald-200 bg-emerald-50 text-up-ink"
                               : "border-hairline bg-canvas text-ink-muted"
                           }`}
                         >
@@ -1105,7 +1105,7 @@ export function SecuritySettingsSection({
                           className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             u.banned
                               ? "border-red-200 bg-red-50 text-red-700"
-                              : "border-emerald-200 bg-emerald-50 text-up"
+                              : "border-emerald-200 bg-emerald-50 text-up-ink"
                           }`}
                         >
                           {u.banned ? "Suspended" : "Active"}
@@ -1127,7 +1127,7 @@ export function SecuritySettingsSection({
                             }
                             className={`rounded border px-2 py-1 text-[11px] ${
                               u.banned
-                                ? "border-emerald-200 bg-emerald-50 text-up hover:bg-emerald-100"
+                                ? "border-emerald-200 bg-emerald-50 text-up-ink hover:bg-emerald-100"
                                 : "border-red-200 bg-surface text-red-700 hover:bg-red-50"
                             }`}
                           >
@@ -1212,7 +1212,7 @@ export function SecuritySettingsSection({
                         <span
                           className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             ev.outcome === "success"
-                              ? "border-emerald-200 bg-emerald-50 text-up"
+                              ? "border-emerald-200 bg-emerald-50 text-up-ink"
                               : ev.outcome === "denied"
                                 ? "border-amber-200 bg-amber-50 text-warn-ink"
                                 : "border-red-200 bg-red-50 text-red-700"

@@ -148,7 +148,7 @@ export function TopologyView({
 
   if (!grouped) {
     return (
-      <section className="nodeus-stagger space-y-4 rounded-lg border border-hairline bg-surface px-6 py-12 text-center nodeus-card-depth">
+      <section className="nodeus-stagger space-y-4 rounded-lg border border-hairline bg-surface px-5 py-12 text-center nodeus-card-depth">
         <GitBranch className="mx-auto h-6 w-6 text-ink-soft" aria-hidden="true" />
         <div className="mx-auto max-w-md space-y-1.5">
           <h2 className="text-sm font-semibold text-ink">Group your switches to see the topology</h2>
@@ -170,7 +170,7 @@ export function TopologyView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface nodeus-card-depth px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-2.5">
         <nav aria-label="Topology level" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
           {path.map((step, i) => {
             const last = i === path.length - 1;

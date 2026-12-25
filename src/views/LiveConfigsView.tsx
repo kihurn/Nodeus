@@ -145,14 +145,14 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
 
   if (!canOperate) {
     return (
-      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
+      <p className="rounded-lg border border-hairline bg-surface p-5 text-xs text-ink-soft">
         Your role cannot see config backups.
       </p>
     );
   }
   if (!configured) {
     return (
-      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
+      <p className="rounded-lg border border-hairline bg-surface p-5 text-xs text-ink-soft">
         Config history is off. Set OXIDIZED_URL to the backup service to turn it on.
       </p>
     );
@@ -163,12 +163,12 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <section className="lg:col-span-4 rounded-lg border border-hairline bg-surface overflow-hidden">
-        <h2 className="border-b border-hairline px-4 py-3 text-sm font-semibold text-ink">
+        <h2 className="border-b border-hairline px-5 py-3 text-sm font-semibold text-ink">
           Config backups
         </h2>
-        {backups === null && <p className="p-4 text-xs text-ink-muted">{note ? "Could not load backups." : "Loading..."}</p>}
+        {backups === null && <p className="p-5 text-xs text-ink-muted">{note ? "Could not load backups." : "Loading..."}</p>}
         {backups?.length === 0 && (
-          <p className="p-4 text-xs text-ink-muted">No backups yet. New devices are picked up from NetBox.</p>
+          <p className="p-5 text-xs text-ink-muted">No backups yet. New devices are picked up from NetBox.</p>
         )}
         <ul className="nodeus-stagger divide-y divide-hairline/70 max-h-[620px] overflow-y-auto">
           {backups?.map((b) => (
@@ -177,7 +177,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
                 type="button"
                 onClick={() => openDevice(b.name)}
                 aria-pressed={b.name === name}
-                className={`w-full px-4 py-3 text-left ${b.name === name ? "bg-inset" : "hover:bg-canvas"}`}
+                className={`w-full px-5 py-3 text-left ${b.name === name ? "bg-inset" : "hover:bg-canvas"}`}
               >
                 <span className="block font-mono text-xs font-semibold text-ink">{b.name}</span>
                 <span className={`text-[11px] ${b.status === "success" ? "text-ink-muted" : "text-down-ink"}`}>
@@ -193,7 +193,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
         </ul>
       </section>
 
-      <section className="lg:col-span-8 rounded-lg border border-hairline bg-surface p-4 space-y-4">
+      <section className="lg:col-span-8 rounded-lg border border-hairline bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
           <label className="inline-flex items-center gap-1.5">
             Compare

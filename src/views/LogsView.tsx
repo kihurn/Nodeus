@@ -87,7 +87,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
       </section>
 
       {/* Filter Toolbar */}
-      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-md border border-hairline bg-inset p-0.5 text-xs">
             {(["all", "critical", "warning", "info"] as const).map((sev) => (
@@ -156,25 +156,25 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-hairline bg-inset/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                <th className="py-2.5 px-4">Time</th>
+                <th className="py-2.5 px-5">Time</th>
                 <th className="py-2.5 px-3">Device</th>
                 <th className="py-2.5 px-3">Source</th>
                 <th className="py-2.5 px-3">Facility</th>
                 <th className="py-2.5 px-3">Severity</th>
-                <th className="py-2.5 px-4">Message</th>
+                <th className="py-2.5 px-5">Message</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline/60">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 px-4 text-center text-xs text-ink-muted">
+                  <td colSpan={6} className="py-6 px-5 text-center text-xs text-ink-muted">
                     No log entries match the active filters.
                   </td>
                 </tr>
               ) : (
                 filtered.map((entry) => (
                   <tr key={entry.id} className="hover:bg-inset/50 transition-colors">
-                    <td className="py-2.5 px-4 font-mono text-[11px] text-ink-soft whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 px-5 font-mono text-[11px] text-ink-soft whitespace-nowrap tabular-nums">
                       <div>{formatClock(entry.timestamp)}</div>
                       <div className="text-[11px] font-medium text-ink-muted">
                         {formatRelativeTime(entry.timestamp, nowMs)}
@@ -224,7 +224,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                         compact
                       />
                     </td>
-                    <td className="py-2.5 px-4 text-ink leading-relaxed min-w-[280px]">
+                    <td className="py-2.5 px-5 text-ink leading-relaxed min-w-[280px]">
                       {entry.message}
                     </td>
                   </tr>

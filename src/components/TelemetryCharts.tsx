@@ -770,7 +770,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
           <div className="text-ink-muted">{minutesAgo === 0 ? "now" : `-${minutesAgo}m`}</div>
           <div className="mt-0.5 flex items-center gap-2.5">
             <span className="text-ink font-semibold">In {inVal}M</span>
-            <span className="text-up font-semibold">Out {outVal}M</span>
+            <span className="text-up-ink font-semibold">Out {outVal}M</span>
           </div>
         </div>
       )}

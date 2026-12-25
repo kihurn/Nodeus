@@ -237,7 +237,7 @@ export function DiscoveryView({
         {lastScan && !scanning && (
           <div className="rounded-md border border-hairline bg-canvas px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-soft">
             <span className="inline-flex items-center gap-1.5 text-ink font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-up" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 text-up-ink" aria-hidden="true" />
               Last scan found {lastScan.newCandidatesCount} new{" "}
               {lastScan.newCandidatesCount === 1 ? "device" : "devices"}
             </span>
@@ -263,15 +263,15 @@ export function DiscoveryView({
             {counts.pending}
           </p>
         </div>
-        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-3">
           <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Exact Matches
           </p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-up">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-up-ink">
             {counts.exact}
           </p>
         </div>
-        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-3">
           <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Needs Placement
           </p>
@@ -279,7 +279,7 @@ export function DiscoveryView({
             {counts.needsPlacement}
           </p>
         </div>
-        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-3">
           <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Approved
           </p>

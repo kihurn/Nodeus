@@ -66,7 +66,7 @@ export function ProposeConfigModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 space-y-4 max-h-[75svh] overflow-y-auto">
           <div className="rounded-md border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2.5">
             <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">

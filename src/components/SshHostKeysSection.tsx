@@ -86,7 +86,7 @@ export function SshHostKeysSection({
   return (
     <section
       aria-label="SSH host-key pinning"
-      className="rounded-lg border border-inset bg-surface p-6 space-y-4"
+      className="rounded-lg border border-inset bg-surface p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 max-w-2xl">

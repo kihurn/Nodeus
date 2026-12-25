@@ -234,7 +234,7 @@ export function Shell({
         <nav aria-label="Primary navigation" className="space-y-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading} className="space-y-0.5">
-              <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">
                 {group.heading}
               </p>
               {group.items.map(({ id, label, Icon }) => {
@@ -260,7 +260,7 @@ export function Shell({
                     )}
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${active ? "text-side-ink" : "text-ink-muted"}`}
+                        className={`h-4 w-4 shrink-0 ${active ? "text-side-ink" : "text-faint"}`}
                         aria-hidden="true"
                       />
                       <span className="truncate">{label}</span>
@@ -305,7 +305,7 @@ export function Shell({
                 <p className="text-[11px] font-medium text-side-ink truncate">
                   {authUser.name}
                 </p>
-                <p className="font-mono text-[11px] font-medium text-faint truncate">
+                <p className="text-[11px] font-medium text-faint truncate">
                   {authUser.email}
                 </p>
               </div>
@@ -337,11 +337,11 @@ export function Shell({
               />
               {aiLabel}
             </span>
-            <span className="font-mono text-[11px] font-medium text-ink-muted">
+            <span className="font-mono text-[11px] font-medium text-faint">
               {isMockMode ? "Demo" : "Live"}
             </span>
           </div>
-          <p className="font-mono text-[11px] font-medium text-ink-muted whitespace-nowrap">
+          <p className="font-mono text-[11px] font-medium text-faint whitespace-nowrap">
             / Search · Esc Close
           </p>
         </div>
@@ -350,8 +350,8 @@ export function Shell({
   );
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex">
-      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
+    <div className="min-h-svh bg-canvas text-ink flex">
+      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-svh">
         {sidebarContent}
       </aside>
 
@@ -369,7 +369,7 @@ export function Shell({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 border-b border-hairline bg-surface/95 backdrop-blur-sm px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-14 border-b border-hairline bg-surface/95 backdrop-blur-sm px-4 lg:px-[max(1.75rem,calc((100%-1440px)/2+1.75rem))] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <button
               type="button"

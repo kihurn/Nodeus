@@ -330,7 +330,7 @@ export function AiGatewaySettingsSection({
     return (
       <section
         aria-label="AI Gateway and Privacy Airlock"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-2"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-2"
       >
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-ink" aria-hidden="true" />
@@ -356,7 +356,7 @@ export function AiGatewaySettingsSection({
   return (
     <section
       aria-label="Hardened AI Gateway and Privacy Airlock"
-      className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-6"
+      className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
         <div className="space-y-1">
@@ -368,7 +368,7 @@ export function AiGatewaySettingsSection({
             <span
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                 vaultPersistent
-                  ? "border-emerald-200 bg-emerald-50 text-up"
+                  ? "border-emerald-200 bg-emerald-50 text-up-ink"
                   : "border-amber-200 bg-amber-50 text-warn-ink"
               }`}
             >
@@ -629,7 +629,7 @@ export function AiGatewaySettingsSection({
                   !presidioHealth.enabled
                     ? "border-hairline bg-surface text-ink-muted"
                     : presidioHealth.analyzerOk
-                      ? "border-emerald-200 bg-emerald-50 text-up"
+                      ? "border-emerald-200 bg-emerald-50 text-up-ink"
                       : "border-red-200 bg-red-50 text-red-700"
                 }`}
               >

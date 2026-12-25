@@ -356,7 +356,7 @@ export function ReportsSettingsView({
       {/* Row 0: Live Collector Connection Card (Plug-and-Play Readiness) */}
       <section
         aria-label="Live collector connection"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-4"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
@@ -368,7 +368,7 @@ export function ReportsSettingsView({
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                   isLive
-                    ? "border-emerald-200 bg-emerald-50 text-up"
+                    ? "border-emerald-200 bg-emerald-50 text-up-ink"
                     : "border-strong bg-inset text-ink"
                 }`}
               >
@@ -427,7 +427,7 @@ export function ReportsSettingsView({
             <p className="font-mono text-xs text-ink">
               <span
                 className={
-                  connectionInfo?.sshKeyConfigured ? "text-up font-semibold" : "text-ink-muted"
+                  connectionInfo?.sshKeyConfigured ? "text-up-ink font-semibold" : "text-ink-muted"
                 }
               >
                 {connectionInfo?.sshKeyConfigured ? "Stored in vault" : "Not configured"}
@@ -455,7 +455,7 @@ export function ReportsSettingsView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <section
           aria-label="Optional AI assistant gateway"
-          className="lg:col-span-7 rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-4 flex flex-col justify-between"
+          className="lg:col-span-7 rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-4 flex flex-col justify-between"
         >
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -555,7 +555,7 @@ export function ReportsSettingsView({
         {/* Outage & Reachability Simulation Control */}
         <section
           aria-label="Outage simulation"
-          className="lg:col-span-5 rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-4 flex flex-col justify-between"
+          className="lg:col-span-5 rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-4 flex flex-col justify-between"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -637,7 +637,7 @@ export function ReportsSettingsView({
       {/* Row 2: Browser Notifications & Alert Rules */}
       <section
         aria-label="Notifications and alert rules"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-5"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
@@ -742,7 +742,7 @@ export function ReportsSettingsView({
       {/* Row 3: Telemetry Mode & Global SNMPv3 Toggle */}
       <section
         aria-label="Telemetry mode and polling tiers"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-5"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
@@ -799,10 +799,10 @@ export function ReportsSettingsView({
           <div className="rounded-md border border-hairline bg-canvas p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Activity className="h-3.5 w-3.5 text-up shrink-0" aria-hidden="true" />
+                <Activity className="h-3.5 w-3.5 text-up-ink shrink-0" aria-hidden="true" />
                 ICMP Ping
               </span>
-              <span className="font-mono text-[11px] text-up font-semibold tabular-nums">
+              <span className="font-mono text-[11px] text-up-ink font-semibold tabular-nums">
                 30–60s
               </span>
             </div>
@@ -850,7 +850,7 @@ export function ReportsSettingsView({
               <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                 <Radio
                   className={`h-3.5 w-3.5 shrink-0 ${
-                    snmpCount > 0 ? "text-up" : "text-ink-muted"
+                    snmpCount > 0 ? "text-up-ink" : "text-ink-muted"
                   }`}
                   aria-hidden="true"
                 />
@@ -953,7 +953,7 @@ export function ReportsSettingsView({
                       />
                     </div>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-up font-medium tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-up-ink font-medium tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ping.lastPolledAt, nowMs)}
                   </td>
                   <td className="py-2.5 px-3 font-mono text-[11px] text-ink tabular-nums whitespace-nowrap">
@@ -973,7 +973,7 @@ export function ReportsSettingsView({
                       onClick={() => void onToggleDeviceSnmp(d.id, !d.capabilities.snmpEnabled)}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
                         d.capabilities.snmpEnabled
-                          ? "border-emerald-200 bg-emerald-50 text-up font-medium"
+                          ? "border-emerald-200 bg-emerald-50 text-up-ink font-medium"
                           : "border-hairline bg-inset text-ink-soft hover:text-ink"
                       }`}
                     >

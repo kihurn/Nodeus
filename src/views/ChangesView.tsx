@@ -140,13 +140,13 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       <section className="overflow-hidden rounded-lg border border-hairline bg-surface lg:col-span-4">
-        <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
+        <header className="flex items-center justify-between border-b border-hairline px-5 py-3">
           <h2 className="text-sm font-semibold text-ink">Changes</h2>
           <button type="button" className={secondary} onClick={() => (setCreating(true), clearMessages())}>
             New change
           </button>
         </header>
-        {changes.length === 0 && <p className="p-4 text-xs text-ink-muted">No changes yet.</p>}
+        {changes.length === 0 && <p className="p-5 text-xs text-ink-muted">No changes yet.</p>}
         <ul className="nodeus-stagger max-h-[640px] divide-y divide-hairline/70 overflow-y-auto">
           {changes.map((c) => (
             <li key={c.id}>
@@ -154,7 +154,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 type="button"
                 aria-pressed={!creating && c.id === selected}
                 onClick={() => (setSelected(c.id), setCreating(false), clearMessages())}
-                className={`w-full space-y-1 px-4 py-3 text-left text-xs ${!creating && c.id === selected ? "bg-inset" : "hover:bg-canvas"}`}
+                className={`w-full space-y-1 px-5 py-3 text-left text-xs ${!creating && c.id === selected ? "bg-inset" : "hover:bg-canvas"}`}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-ink">{c.title}</span>
@@ -171,7 +171,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
         </ul>
       </section>
 
-      <section className="space-y-5 rounded-lg border border-hairline bg-surface p-6 lg:col-span-8">
+      <section className="space-y-5 rounded-lg border border-hairline bg-surface p-5 lg:col-span-8">
         {error && (
           <div role="alert" className="nodeus-pop-in space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-down-ink">
             <p className="flex items-start gap-2">
@@ -289,7 +289,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                   </p>
                 )}
                 <p className="flex items-start gap-2 text-xs text-ink-soft">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-up" aria-hidden="true" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-up-ink" aria-hidden="true" />
                   Passed the safety rules. When you apply it, Nodeus checks that the switch, its ports and its
                   neighbors still work, and undoes the change if they do not.
                 </p>
@@ -318,7 +318,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
 
             {change.result && (
               <div className="nodeus-pop-in space-y-3 border-t border-hairline pt-5">
-                <p className={`flex items-start gap-2 text-xs font-medium ${change.status === "done" ? "text-up" : "text-warn-ink"}`}>
+                <p className={`flex items-start gap-2 text-xs font-medium ${change.status === "done" ? "text-up-ink" : "text-warn-ink"}`}>
                   {change.status === "done" ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   {change.result}
                 </p>

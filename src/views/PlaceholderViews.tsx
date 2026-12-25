@@ -397,7 +397,7 @@ export function PlaceholderView({
                                       >
                                         {copiedCmd === chk.command ? (
                                           <>
-                                            <Check className="h-3 w-3 text-up" aria-hidden="true" />
+                                            <Check className="h-3 w-3 text-up-ink" aria-hidden="true" />
                                             <span>Copied</span>
                                           </>
                                         ) : (

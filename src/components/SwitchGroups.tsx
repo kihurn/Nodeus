@@ -315,7 +315,7 @@ export function GroupTableRow({
       }`}
     >
       {onPick && (
-        <td className="w-0 py-2 pl-4" onClick={(e) => e.stopPropagation()}>
+        <td className="w-0 py-2 pl-5" onClick={(e) => e.stopPropagation()}>
           <input
             type="checkbox"
             aria-label={`Select all in ${name}`}

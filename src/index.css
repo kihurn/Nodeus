@@ -32,6 +32,7 @@
 
   --color-gold: #fcbd1c;
   --color-up: #059669;
+  --color-up-ink: #047857;
   --color-warn: #d97706;
   --color-warn-ink: #b45309;
   --color-warn-deep: #92400e;
@@ -296,10 +297,10 @@ tbody tr:nth-child(n + 31) .nodeus-beat::after {
   transform-origin: center;
 }
 
-/* In steps, so the lines are redrawn 20 times a second and not 60 */
+/* In steps, so the lines are redrawn 25 times a second and not 60 */
 .nodeus-flow {
   stroke-dasharray: 5 7;
-  animation: nodeusFlow 1.2s steps(24) infinite;
+  animation: nodeusFlow 1.2s steps(30) infinite;
 }
 
 .nodeus-link-fault {

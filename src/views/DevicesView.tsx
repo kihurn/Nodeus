@@ -297,7 +297,7 @@ export function DevicesView({
     <div className="space-y-4">
       <section
         aria-label="Filter devices"
-        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 space-y-3"
+        className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-ink-soft">
@@ -416,7 +416,7 @@ export function DevicesView({
         className="rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden"
       >
         {groups && (canGroup || groups.length > 0) && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-5 py-2.5">
             {groups.length > 0 ? (
               <>
                 <div role="group" aria-label="Show as" className="flex rounded-md border border-strong bg-inset p-0.5">
@@ -471,7 +471,7 @@ export function DevicesView({
               <thead>
                 <tr className="border-b border-hairline bg-inset/65 text-[11px] font-medium text-ink-soft">
                   {canGroup && (
-                    <th className="w-0 py-2.5 pl-4">
+                    <th className="w-0 py-2.5 pl-5">
                       <input
                         type="checkbox"
                         aria-label={`Select all ${sortedDevices.length}`}
@@ -581,7 +581,7 @@ export function DevicesView({
                       }`}
                     >
                       {canGroup && (
-                        <td className="w-0 py-2.5 pl-4" onClick={(e) => e.stopPropagation()}>
+                        <td className="w-0 py-2.5 pl-5" onClick={(e) => e.stopPropagation()}>
                           <label
                             draggable
                             title="Drag to a group"
@@ -735,7 +735,7 @@ export function DevicesView({
           </div>
         )}
         {filteredDevices.length > 0 && (
-          <div className="border-t border-hairline bg-subtle px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-muted">
+          <div className="border-t border-hairline bg-subtle px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-muted">
             <span className="tabular-nums">
               {filteredDevices.length} {filteredDevices.length === 1 ? "device" : "devices"}
             </span>

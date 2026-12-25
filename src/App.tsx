@@ -523,7 +523,7 @@ export function App() {
 
   if (authGate.mode === "checking") {
     return (
-      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+      <div className="min-h-svh bg-subtle text-ink flex items-center justify-center p-6">
         <div className="rounded-lg border border-inset bg-surface px-5 py-4 text-xs font-mono flex items-center gap-2.5">
           <span className="h-2 w-2 rounded-full bg-gold nodeus-status-degraded" aria-hidden="true" />
           Checking session...
@@ -534,7 +534,7 @@ export function App() {
 
   if (authGate.mode === "unavailable-prod") {
     return (
-      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+      <div className="min-h-svh bg-subtle text-ink flex items-center justify-center p-6">
         <div className="max-w-md rounded-lg border border-inset bg-surface p-6 space-y-2 text-center">
           <h1 className="text-base font-semibold text-ink">Authentication Unavailable</h1>
           <p className="text-xs text-ink-soft leading-relaxed">
@@ -564,7 +564,7 @@ export function App() {
 
   if (!displayOverview) {
     return (
-      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+      <div className="min-h-svh bg-subtle text-ink flex items-center justify-center p-6">
         <div className="rounded-lg border border-inset bg-surface px-5 py-4 text-xs font-mono flex items-center gap-2.5">
           <span className="h-2 w-2 rounded-full bg-gold nodeus-status-degraded" aria-hidden="true" />
           Loading workspace...

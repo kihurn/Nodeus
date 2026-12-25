@@ -186,7 +186,7 @@ export function AuthView({
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
+    <div className="min-h-svh bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Left Obsidian Brand Panel */}
       <aside className="nodeus-dark hidden lg:flex lg:w-[44%] xl:w-[42%] bg-ink border-r border-side-line text-side-ink flex-col justify-between p-10 xl:p-14">
         <div className="space-y-8">
@@ -212,7 +212,7 @@ export function AuthView({
             </p>
           </div>
           <div className="flex items-start gap-2.5">
-            <Lock className="h-4 w-4 text-up shrink-0 mt-0.5" aria-hidden="true" />
+            <Lock className="h-4 w-4 text-up-ink shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
               Stateful HTTP-only sessions protect all telemetry endpoints. Operators and admins
               require MFA for write actions.

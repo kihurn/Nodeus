@@ -45,7 +45,7 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
   if (!state) return <p className="text-xs text-ink-muted">{error || "Loading..."}</p>;
   if (!state.configured) {
     return (
-      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
+      <p className="rounded-lg border border-hairline bg-surface p-5 text-xs text-ink-soft">
         NetBox is not connected. Set NETBOX_URL and NETBOX_TOKEN to compare the record with the real
         switches.
       </p>
@@ -80,7 +80,7 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
         </p>
       ) : state.differences.length === 0 ? (
         <p className="flex items-center gap-2 px-5 py-6 text-xs text-ink-soft">
-          <CheckCircle2 className="h-4 w-4 text-up" aria-hidden="true" /> Every device matches its
+          <CheckCircle2 className="h-4 w-4 text-up-ink" aria-hidden="true" /> Every device matches its
           record.
         </p>
       ) : (

@@ -304,7 +304,7 @@ export function CampusMapView({
             reason: "Iframe failed to load",
           })
         }
-        className="w-full h-[calc(100vh-140px)] min-h-[600px] border border-strong rounded-lg bg-surface"
+        className="w-full h-[calc(100svh-140px)] min-h-[600px] border border-strong rounded-lg bg-surface"
       />
     </div>
   );

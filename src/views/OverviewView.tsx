@@ -87,7 +87,7 @@ export function OverviewView({
     <div className="space-y-4">
       {/* 1. Quiet Discovery Notice (only when pending > 0) */}
       {overview.pendingDiscoveryCount > 0 && (
-        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="h-1.5 w-1.5 rounded-full bg-gold shrink-0 nodeus-status-degraded" aria-hidden="true" />
             <p className="text-[13px] text-ink truncate">
@@ -119,7 +119,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("all")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 border-hairline"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 border-hairline"
           >
             <p className="text-[11px] font-medium text-ink-muted">Total Fleet</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
@@ -137,7 +137,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("up")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors"
           >
             <p className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-up nodeus-beat" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("degraded")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 border-hairline"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 border-hairline"
           >
             <p className="text-[11px] font-medium text-ink-muted">Degraded</p>
             <p
@@ -166,7 +166,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("down")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors lg:border-t-0"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors lg:border-t-0"
           >
             <p className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
               {overview.downCount > 0 && (
@@ -186,7 +186,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("all")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 sm:border-t lg:border-t-0 border-hairline"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors border-r sm:border-r-0 sm:border-t lg:border-t-0 border-hairline"
           >
             <p className="text-[11px] font-medium text-ink-muted">Avg RTT</p>
             <p
@@ -203,7 +203,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigateTab("ai-diagnostics")}
-            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-canvas transition-colors sm:border-t lg:border-t-0 border-hairline"
+            className="flex flex-col items-start text-left px-5 py-3.5 hover:bg-canvas transition-colors sm:border-t lg:border-t-0 border-hairline"
           >
             <p className="text-[11px] font-medium text-ink-muted">Open Alerts</p>
             <p
@@ -237,7 +237,7 @@ export function OverviewView({
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </button>
           </div>
-          <div className="px-3 py-3 sm:px-4 flex-1 flex items-center">
+          <div className="p-5 flex-1 flex items-center">
             <TopologyMiniPreview
               devices={devices}
               onOpenTopology={onOpenTopology}
@@ -449,7 +449,7 @@ export function OverviewView({
           ) : devices.every((d) => ["up", "maintenance", "prepared"].includes(d.effectiveStatus)) &&
             devices.some((d) => d.effectiveStatus === "up") ? (
             <div className="p-5 flex items-center gap-2.5 text-xs text-ink-soft">
-              <ShieldCheck className="h-4 w-4 text-up" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-up-ink" aria-hidden="true" />
               <span>All monitored campus nodes are healthy.</span>
             </div>
           ) : (

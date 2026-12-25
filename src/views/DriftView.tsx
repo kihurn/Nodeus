@@ -65,25 +65,25 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
       {/* KPI Summary + Compact Category Bars */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4">
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5">
             <p className="text-[11px] font-medium text-ink-muted">Total Findings</p>
             <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
               {findings.length}
             </p>
           </div>
-          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4">
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5">
             <p className="text-[11px] font-medium text-ink-muted">Critical</p>
             <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-down">
               {criticalCount}
             </p>
           </div>
-          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 border-b-2 border-b-warn">
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 border-b-2 border-b-warn">
             <p className="text-[11px] font-medium text-ink-muted">Warning</p>
             <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-warn">
               {warningCount}
             </p>
           </div>
-          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4">
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5">
             <p className="text-[11px] font-medium text-ink-muted">Advisory</p>
             <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink-soft">
               {infoCount}
@@ -91,7 +91,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
           </div>
         </div>
 
-        <div className="xl:col-span-5 rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 space-y-2">
+        <div className="xl:col-span-5 rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             By Category
           </p>
@@ -118,7 +118,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
       </section>
 
       {/* Filter Toolbar */}
-      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(["all", "critical", "warning", "info"] as const).map((sev) => (
             <button
@@ -155,7 +155,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
       {/* Drift Cards */}
       <div className="space-y-4">
         {filtered.length === 0 ? (
-          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 text-xs text-ink-muted">
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 text-xs text-ink-muted">
             No configuration drift findings match the active filter.
           </div>
         ) : (
@@ -220,7 +220,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="rounded-md border border-hairline bg-canvas p-3 space-y-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-                    <Info className="h-3.5 w-3.5 text-up" aria-hidden="true" />
+                    <Info className="h-3.5 w-3.5 text-up-ink" aria-hidden="true" />
                     Expected Baseline
                   </p>
                   <p className="font-mono text-xs text-ink leading-relaxed break-words">

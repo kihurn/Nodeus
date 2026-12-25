@@ -22,7 +22,7 @@ class CrashScreen extends Component<{ children: ReactNode }, { failed: boolean }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="flex min-h-screen items-center justify-center p-6">
+      <div role="alert" className="flex min-h-svh items-center justify-center p-6">
         <div className="max-w-sm space-y-3 rounded-lg border border-hairline bg-surface p-6 text-center">
           <h1 className="text-base font-semibold">This page stopped working</h1>
           <p className="text-xs text-ink-soft">Monitoring still runs on the server. Reload to continue.</p>
