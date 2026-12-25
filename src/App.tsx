@@ -704,6 +704,11 @@ export function App() {
             onSelectDeviceId={setSelectedDeviceId}
             onClearContext={clearContext}
             onRunDiagnostic={handleRunDiagnostic}
+            onPlaceDevice={
+              isDemoActive
+                ? undefined
+                : (id, role, uplink) => liveChange(`devices/${encodeURIComponent(id)}/place`, "POST", { role, uplink })
+            }
             onRetireDevice={
               isDemoActive
                 ? undefined

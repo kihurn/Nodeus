@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 // @ts-expect-error plain JS lab simulator
 import { factoryState, VrpSession } from "../lab/sim/vrp.mjs";
-import { readVrpFacts, VRP_PROMPT } from "../server/worker/drivers.js";
+import { readPromptFacts } from "../server/worker/drivers.js";
 import { ShellSession, type SshConnection } from "../server/worker/ssh.js";
 import { ConsoleError, ConsoleLink, type SerialPortLike } from "../src/lib/console-link.js";
 import { buildStagingPlan, checkStaging, maskSecrets, type StagingInput } from "../src/shared/staging.js";
@@ -89,12 +89,11 @@ it("reads facts from a VRP prompt over SSH", async () => {
   }) as never;
   const ssh = {
     shell: async (prompt: RegExp) => {
-      assert.equal(prompt, VRP_PROMPT);
       out.write(`Welcome\r\n${vrp.prompt()}`);
       return new ShellSession(stream, prompt);
     },
   } as unknown as SshConnection;
-  const facts = await readVrpFacts(ssh);
+  const facts = await readPromptFacts(ssh);
   assert.equal(facts?.hostname, "sw1");
   assert.equal(facts?.serial, "SIM21980107123");
   assert.equal(facts?.model, "S5735-L24T4X-A1");

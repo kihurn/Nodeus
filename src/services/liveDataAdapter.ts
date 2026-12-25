@@ -38,6 +38,7 @@ export interface ManagedDeviceApiRow {
   effective: string;
   down_behind: string | null;
   group_name?: string | null;
+  uplink_by_hand?: string | null;
   health: {
     last_ping_at: string | null;
     latency_ms: number | null;
@@ -117,6 +118,7 @@ export function toSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
     model: row.model ?? "",
     osVersion: row.os_version ?? "—",
     uplinkParentId: row.parent_device_id ?? undefined,
+    uplinkByHand: Boolean(row.uplink_by_hand),
     stateType: h && h.fails > 0 && row.status !== "down" ? "soft" : "hard",
     retryCount: h ? `${Math.min(h.fails, 3)}/3` : undefined,
     isFlapping: false,

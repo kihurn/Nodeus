@@ -39,6 +39,7 @@ interface DevicesViewProps {
   onToggleDeviceSnmp: (deviceId: string, enabled: boolean) => Promise<void>;
   /** Live only */
   onRetireDevice?: (deviceId: string) => Promise<void>;
+  onPlaceDevice?: (deviceId: string, role: DeviceRole, uplink: string | null) => Promise<void>;
   onAcknowledgeDevice: (deviceId: string, owner: string, note: string) => Promise<void>;
   onClearDeviceAck: (deviceId: string) => Promise<void>;
   onToggleDeviceMaintenance: (
@@ -89,6 +90,7 @@ export function DevicesView({
   onSelectDeviceId,
   onClearContext,
   onRetireDevice,
+  onPlaceDevice,
   onRunDiagnostic,
   onToggleDeviceSnmp,
   onAcknowledgeDevice,
@@ -827,6 +829,8 @@ export function DevicesView({
         onClose={() => onSelectDeviceId(null)}
         onRunDiagnostic={onRunDiagnostic}
         onRetire={onRetireDevice}
+        onPlace={onPlaceDevice}
+        devices={devices}
         onToggleDeviceSnmp={onToggleDeviceSnmp}
         onAcknowledgeDevice={onAcknowledgeDevice}
         onClearDeviceAck={onClearDeviceAck}

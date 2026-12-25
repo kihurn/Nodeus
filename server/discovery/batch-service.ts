@@ -163,7 +163,7 @@ export function commitApprovalBatch(input: {
 
     const confirmStmt = db.prepare(
       `UPDATE managed_devices SET
-         hostname = ?, mgmt_ip = ?, chassis_serial = ?, vendor = ?, os_version = ?, model = COALESCE(?, model), role = ?,
+         hostname = ?, mgmt_ip = ?, chassis_serial = ?, vendor = ?, os_version = ?, model = COALESCE(?, model), role = CASE WHEN role_by_hand THEN role ELSE ? END,
          building = COALESCE(?, building), floor = COALESCE(?, floor), approved_batch_id = ?,
          manual_notes = COALESCE(?, manual_notes), polling_enabled = 1, source = 'discovery', updated_at = ?
        WHERE id = ?`,

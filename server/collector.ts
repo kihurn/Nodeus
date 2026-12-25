@@ -3,6 +3,7 @@ import { db } from "./db.js";
 import { validateSeedIp } from "./discovery/cidr-guard.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
 import { leavingGroups } from "./groups.js";
+import { planUplinks } from "./uplinks.js";
 import { verifyOrPinSshHostKey } from "./discovery/tofu.js";
 import type { DeviceFacts } from "./worker/drivers.js";
 import type { WorkerClient } from "./worker/worker-transport.js";
@@ -179,21 +180,64 @@ export function recordFacts(deviceId: string, facts: DeviceFacts): void {
     db.prepare(
       `UPDATE managed_devices SET vendor = ?, model = COALESCE(?, model), os_version = COALESCE(?, os_version) WHERE id = ?`,
     ).run(facts.vendor, facts.model, facts.osVersion, deviceId);
-    // A switch set up by console has no uplink on record until it is plugged in
-    const me = db
-      .prepare(`SELECT parent_device_id, source FROM managed_devices WHERE id = ?`)
-      .get(deviceId) as { parent_device_id: string | null; source: string };
-    if (!me.parent_device_id && me.source === "console") {
-      const others = listManagedDevices().filter((d) => d.id !== deviceId && d.parent_device_id !== deviceId);
-      const uplink = facts.neighbors
-        .map((n) => others.find((d) => d.hostname.toLowerCase() === n.name.toLowerCase() || d.mgmt_ip === n.ip))
-        .find(Boolean);
-      if (uplink) {
-        db.prepare(`UPDATE managed_devices SET parent_device_id = ? WHERE id = ?`).run(uplink.id, deviceId);
-        addDeviceEvent(deviceId, "info", `Connected to ${uplink.hostname}`);
-      }
+  })();
+}
+
+/** Brings the uplinks on record in line with what the switches last said about their neighbours. */
+export function refreshUplinks(): void {
+  db.transaction(() => {
+    const rows = listManagedDevices();
+    const facts = new Map(
+      (db.prepare(`SELECT device_id, facts_json FROM device_health WHERE facts_json IS NOT NULL`).all() as Array<{
+        device_id: string;
+        facts_json: string;
+      }>).map((h) => [h.device_id, JSON.parse(h.facts_json) as DeviceFacts]),
+    );
+    const uplinks = planUplinks(
+      rows.map((d) => ({
+        id: d.id,
+        names: [d.hostname, facts.get(d.id)?.hostname ?? ""],
+        ip: d.mgmt_ip,
+        role: d.role,
+        parent: d.parent_device_id,
+        byHand: d.uplink_by_hand ?? null,
+        neighbors: facts.get(d.id)?.neighbors ?? [],
+      })),
+    );
+    const nameOf = new Map(rows.map((d) => [d.id, d.hostname]));
+    const put = db.prepare(`UPDATE managed_devices SET parent_device_id = ? WHERE id = ?`);
+    for (const d of rows) {
+      const uplink = uplinks.get(d.id) ?? null;
+      if (uplink === d.parent_device_id) continue;
+      put.run(uplink, d.id);
+      const old = d.parent_device_id && nameOf.get(d.parent_device_id);
+      addDeviceEvent(
+        d.id,
+        "info",
+        !uplink ? `No longer connected to ${old}` : old ? `Uplink moved from ${old} to ${nameOf.get(uplink)}` : `Connected to ${nameOf.get(uplink)}`,
+      );
     }
   })();
+}
+
+/** A person says what a switch is and what it hangs from. uplink null: as LLDP shows it. */
+export function placeDevice(device: ManagedDeviceRow, role: string, uplink: string | null): string | null {
+  const byId = new Map(listManagedDevices().map((d) => [d.id, d]));
+  if (uplink !== null) {
+    if (!byId.has(uplink)) return "That uplink is not in Nodeus.";
+    for (let p: string | null | undefined = uplink; p; p = byId.get(p)?.uplink_by_hand) {
+      if (p === device.id) return "That would make a loop: the uplink already hangs from this switch.";
+    }
+  }
+  db.transaction(() => {
+    if (role !== device.role) db.prepare(`UPDATE managed_devices SET role = ?, role_by_hand = 1 WHERE id = ?`).run(role, device.id);
+    // Back to automatic: forget the chosen one, or it would stay where LLDP says nothing
+    db.prepare(
+      `UPDATE managed_devices SET uplink_by_hand = ?, parent_device_id = CASE WHEN ? IS NULL AND uplink_by_hand IS NOT NULL THEN NULL ELSE parent_device_id END WHERE id = ?`,
+    ).run(uplink, uplink, device.id);
+    refreshUplinks();
+  })();
+  return null;
 }
 
 export interface LiveDevice extends ManagedDeviceRow {
@@ -287,6 +331,7 @@ export function setMaintenance(deviceId: string, untilIso: string | null, reason
 export function removeDevice(deviceId: string): void {
   leavingGroups([deviceId], () => {
     db.prepare(`UPDATE managed_devices SET parent_device_id = NULL WHERE parent_device_id = ?`).run(deviceId);
+    db.prepare(`UPDATE managed_devices SET uplink_by_hand = NULL WHERE uplink_by_hand = ?`).run(deviceId);
     db.prepare(`DELETE FROM managed_links WHERE source_device_id = ? OR target_device_id = ?`).run(deviceId, deviceId);
     for (const table of ["device_health", "ping_samples", "device_events"]) {
       db.prepare(`DELETE FROM ${table} WHERE device_id = ?`).run(deviceId);
@@ -329,9 +374,9 @@ export class Collector {
   /** A prepared switch that just came online is read at once, not at the next SSH round. */
   private async readNewArrivals(before: ManagedDeviceRow[]): Promise<void> {
     const waiting = new Set(before.filter((d) => d.status === "prepared").map((d) => d.id));
-    for (const d of listManagedDevices()) {
-      if (waiting.has(d.id) && d.status !== "prepared") await this.pollOne(d);
-    }
+    const arrived = listManagedDevices().filter((d) => waiting.has(d.id) && d.status !== "prepared");
+    for (const d of arrived) await this.pollOne(d);
+    if (arrived.length) refreshUplinks();
   }
 
   async pingAll(): Promise<void> {
@@ -362,6 +407,8 @@ export class Collector {
           for (let d = queue.shift(); d; d = queue.shift()) await this.pollOne(d);
         }),
       );
+      // Once a round, when every switch has spoken
+      refreshUplinks();
     } finally {
       this.polling = false;
     }

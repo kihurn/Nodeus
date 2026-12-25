@@ -7,6 +7,8 @@ import {
   latencyHistory,
   listDeviceEvents,
   listLiveDevices,
+  placeDevice,
+  refreshUplinks,
   removeDevice,
   setAcknowledgement,
   setMaintenance,
@@ -30,6 +32,7 @@ export interface DeviceRouteDeps {
 }
 
 const userOf = (req: Request) => (req as Request & { nodeusUser: User }).nodeusUser;
+const DEVICE_ROLES = new Set(["router", "firewall", "load_balancer", "core", "distribution", "access", "wlc", "ap"]);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
@@ -167,6 +170,11 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
       if (!collector) return void res.status(503).json({ error: "No collector is attached." });
       await collector.pingAll();
       await collector.pollOne(device);
+      refreshUplinks();
+    } else if (action === "place") {
+      if (!DEVICE_ROLES.has(text(body.role, 32))) return void res.status(400).json({ error: "Unknown role." });
+      const problem = placeDevice(device, text(body.role, 32), text(body.uplink, 80) || null);
+      if (problem) return void res.status(400).json({ error: problem });
     } else if (action === "retire") {
       // NetBox first: if that fails, the next sync would bring the device straight back
       const { netbox_id } = device as typeof device & { netbox_id: number | null };

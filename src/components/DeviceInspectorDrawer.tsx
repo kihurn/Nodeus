@@ -4,6 +4,7 @@ import { useAppInfo } from "./AppContext";
 import { LiveDriftTab } from "./LiveDriftTab";
 import { MaintenanceForm } from "./MaintenanceForm";
 import { Modal } from "./Modal";
+import { PlaceForm } from "./PlaceForm";
 import { createPortal } from "react-dom";
 import {
   Activity,
@@ -30,6 +31,7 @@ import {
 } from "../services/runtimeDataProvider";
 import type {
   DriftFinding,
+  DeviceRole,
   SshTriggerType,
   SwitchConfigSnapshot,
   SwitchDevice,
@@ -53,10 +55,14 @@ type DrawerTab = "telemetry" | "ssh" | "config-drift" | "passive";
 interface DeviceInspectorDrawerProps {
   device: SwitchDevice | null;
   parentHostname?: string;
+  /** All devices, to choose an uplink from */
+  devices: SwitchDevice[];
   onClose: () => void;
   onRunDiagnostic: (deviceId: string) => Promise<void>;
   /** Given in live mode, where SNMP is not used */
   onRetire?: (deviceId: string) => Promise<void>;
+  /** Live mode only */
+  onPlace?: (deviceId: string, role: DeviceRole, uplink: string | null) => Promise<void>;
   onToggleDeviceSnmp: (deviceId: string, enabled: boolean) => Promise<void>;
   onAcknowledgeDevice: (deviceId: string, owner: string, note: string) => Promise<void>;
   onClearDeviceAck: (deviceId: string) => Promise<void>;
@@ -90,9 +96,11 @@ const TRIGGER_LABELS: Record<SshTriggerType, { label: string; tone: string }> = 
 export function DeviceInspectorDrawer({
   device,
   parentHostname,
+  devices,
   onClose,
   onRunDiagnostic,
   onRetire,
+  onPlace,
   onToggleDeviceSnmp,
   onAcknowledgeDevice,
   onClearDeviceAck,
@@ -104,6 +112,7 @@ export function DeviceInspectorDrawer({
   const { canOperate, isLive, logs, aiGateway, sshInterval } = useAppInfo();
   const action = useAction();
   const [showMaintPopover, setShowMaintPopover] = useState(false);
+  const [placing, setPlacing] = useState(false);
   const [showAckModal, setShowAckModal] = useState(false);
   const [showTracePanel, setShowTracePanel] = useState(false);
   const [snapshot, setSnapshot] = useState<SwitchConfigSnapshot | null>(null);
@@ -122,6 +131,7 @@ export function DeviceInspectorDrawer({
     setCopiedCmd(null);
     setShowAckModal(false);
     setShowMaintPopover(false);
+    setPlacing(false);
     setProposeModalData(null);
     action.clear();
     setShowTracePanel(
@@ -232,6 +242,7 @@ export function DeviceInspectorDrawer({
                     <>
                       {" "}
                       · Uplink <span className="font-mono text-[#0e0e10]">{parentHostname}</span>
+                      {device.uplinkByHand && " (set by hand)"}
                     </>
                   ) : null}{" "}
                   · {device.vendor} {device.model} ({device.osVersion})
@@ -355,6 +366,21 @@ export function DeviceInspectorDrawer({
               </button>
               )}
 
+              {canOperate && onPlace && (
+                <button
+                  type="button"
+                  aria-expanded={placing}
+                  onClick={() => setPlacing((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    placing
+                      ? "border-[#0e0e10] bg-[#e9e9eb] text-[#0e0e10]"
+                      : "border-[#d7d7db] bg-[#ffffff] text-[#54514b] hover:text-[#0e0e10] hover:bg-[#e9e9eb]"
+                  }`}
+                >
+                  Role &amp; uplink
+                </button>
+              )}
+
               {!canOperate ? null : onRetire ? (
                 <button
                   type="button"
@@ -447,6 +473,17 @@ export function DeviceInspectorDrawer({
               <MaintenanceForm
                 onStart={(hours, reason) => onToggleDeviceMaintenance(device.id, true, hours, reason)}
                 onClose={() => setShowMaintPopover(false)}
+              />
+            </div>
+          )}
+
+          {placing && canOperate && onPlace && (
+            <div className="nodeus-pop-in rounded-lg border border-[#c4c4ca] bg-[#f0f0f1] p-3.5">
+              <PlaceForm
+                device={device}
+                devices={devices}
+                onSave={(role, uplink) => onPlace(device.id, role, uplink)}
+                onClose={() => setPlacing(false)}
               />
             </div>
           )}

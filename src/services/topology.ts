@@ -217,6 +217,92 @@ export function buildTopology(
   };
 }
 
+/** One core switch with everything whose way up ends there. Without a core: no uplink on record. */
+export interface TopologySection {
+  core?: TopologyTile;
+  tiles: TopologyTile[];
+  /** Switches in it, before the "problems only" filter */
+  size: number;
+}
+
+/** More cores than this are one tile, as in the plain picture */
+const MAX_SECTIONS = 12;
+
+/** The campus when it has several core switches: a section for each. Null when it has not. */
+export function buildSections(
+  all: SwitchDevice[],
+  { problemsOnly = false, limit = 60 } = {},
+): { backbone: TopologyTile[][]; sections: TopologySection[]; hidden: number } | null {
+  const cores = all.filter((d) => d.role === "core");
+  if (cores.length < 2 || cores.length > MAX_SECTIONS) return null;
+  const byId = new Map(all.map((d) => [d.id, d]));
+  const isAbove = (d: SwitchDevice) => d.role === "router" || d.role === "firewall" || d.role === "load_balancer";
+
+  const backbone = BACKBONE_ROWS.slice(0, 2)
+    .map((roles) => fold(all.filter((d) => roles.includes(d.role))))
+    .filter((row) => row.length > 0);
+  const tileOf = new Map<string, string>(cores.map((d) => [d.id, d.id]));
+  for (const t of backbone.flat()) for (const d of t.devices) tileOf.set(d.id, t.id);
+  /** First core or backbone device on the way up */
+  const topOf = (from: SwitchDevice | undefined): SwitchDevice | undefined => {
+    const seen = new Set<string>();
+    for (let d = from; d && !seen.has(d.id); d = d.uplinkParentId ? byId.get(d.uplinkParentId) : undefined) {
+      if (tileOf.has(d.id)) return d;
+      seen.add(d.id);
+    }
+    return undefined;
+  };
+  const parentTile = (d: SwitchDevice) => {
+    const top = d.uplinkParentId ? topOf(byId.get(d.uplinkParentId)) : undefined;
+    const id = top && tileOf.get(top.id);
+    return id && id !== tileOf.get(d.id) ? id : undefined;
+  };
+  for (const t of backbone.flat()) t.uplinks = [...new Set(t.devices.map(parentTile).filter((id) => id !== undefined))];
+
+  const members = groupBy(
+    all.filter((d) => !isAbove(d)),
+    (d) => {
+      const top = topOf(d);
+      return top?.role === "core" ? top.id : "";
+    },
+  );
+  let hidden = 0;
+  const section = (core?: SwitchDevice): TopologySection => {
+    const list = members.get(core?.id ?? "") ?? [];
+    const key = core?.id ?? "none";
+    const tiles = [...groupBy(problemsOnly ? list.filter(isProblem) : list, (d) => groupPath(d.group ?? "")[0] ?? "")]
+      .sort(([a], [b]) => Number(!a) - Number(!b) || compareGroups(a, b))
+      .map(([group, devices]) => ({
+        ...groupTile(`${key}/${group}`, group || NO_GROUP, devices, { group }),
+        uplinks: core ? [core.id] : [],
+      }));
+    hidden += Math.max(0, tiles.length - limit);
+    const uplink = core && parentTile(core);
+    return {
+      core: core && { ...deviceTile(core), uplinks: uplink ? [uplink] : [] },
+      tiles: tiles.slice(0, limit),
+      size: list.length,
+    };
+  };
+
+  // A core comes right after the one it hangs from, the biggest first
+  const bySize = [...cores].sort(
+    (a, b) => (members.get(b.id)?.length ?? 0) - (members.get(a.id)?.length ?? 0) || byName(a.hostname, b.hostname),
+  );
+  const sections: TopologySection[] = [];
+  const placed = new Set<string>();
+  const add = (core: SwitchDevice) => {
+    if (placed.has(core.id)) return;
+    placed.add(core.id);
+    sections.push(section(core));
+    for (const other of bySize) if (parentTile(other) === core.id) add(other);
+  };
+  for (const core of bySize) if (!cores.some((c) => c.id === parentTile(core))) add(core);
+  bySize.forEach(add);
+  if (members.has("")) sections.push(section());
+  return { backbone, sections: problemsOnly ? sections.filter((s) => s.tiles.length > 0) : sections, hidden };
+}
+
 /** "40 up · 2 down · 3 not checked" */
 export function countLine(devices: SwitchDevice[]): string {
   const words: Array<[EffectiveDeviceStatus, string]> = [
@@ -281,8 +367,99 @@ function groupLinks(links: Array<{ from: string; d: string }>): Map<string, stri
   return paths;
 }
 
+interface PlacedLink {
+  from: string;
+  to: string;
+  tone: LinkTone;
+  d: string;
+}
+
+/** One path per parent and tone: shared stretches move as one line, and few elements animate */
+const strokesOf = (links: PlacedLink[]) =>
+  TONES.flatMap((tone) =>
+    [...groupLinks(links.filter((l) => l.tone === tone))].map(([from, d]) => ({ key: `${tone} ${from}`, tone, d })),
+  );
+
+export interface SectionBox {
+  key: string;
+  title: string;
+  note: string;
+  y: number;
+  height: number;
+}
+
+/** The sections under each other, each in a box. Lines between cores run down the right side. */
+export function placeSections({ backbone, sections }: NonNullable<ReturnType<typeof buildSections>>, width: number) {
+  const head = 40;
+  const pad = 18;
+  const longest = Math.max(1, ...backbone.map((r) => r.length), ...sections.map((s) => s.tiles.length));
+  const placed: PlacedTile[] = [];
+  const links: PlacedLink[] = [];
+  const boxes: SectionBox[] = [];
+  let y = 0;
+  let tileWidth = 0;
+  const put = (upper: TopologyTile[][], tiles: TopologyTile[]) => {
+    const part = placeTiles({ upper, tiles }, width, y, longest);
+    const row = Math.max(-1, ...placed.map((p) => p.row)) + 1;
+    placed.push(...part.placed.map((p) => ({ ...p, row: p.row + row })));
+    links.push(...part.links);
+    tileWidth = part.tileWidth;
+    y += part.height;
+  };
+  if (backbone.length) {
+    put(backbone, []);
+    y += TILE.gutter * 2;
+  }
+  const names = new Map([...backbone.flat(), ...sections.flatMap((s) => s.core ?? [])].map((t) => [t.id, t.title]));
+  for (const s of sections) {
+    const start = y;
+    y += head;
+    put(s.core ? [[s.core]] : [], s.tiles);
+    y += pad;
+    const linked = s.core?.uplinks[0];
+    boxes.push({
+      key: s.core?.id ?? "none",
+      title: s.core?.title ?? "No uplink known yet",
+      note:
+        `${s.size} ${s.size === 1 ? "device" : "devices"}` +
+        (!s.core ? " · filled in when the switches are read, or set by hand in Devices" : linked ? ` · linked to ${names.get(linked)}` : ""),
+      y: start,
+      height: y - start,
+    });
+    y += TILE.gap;
+  }
+
+  const at = new Map(placed.map((p) => [p.tile.id, p]));
+  const side = width - TILE.gutter / 2;
+  for (const { core } of sections) {
+    const child = core && at.get(core.id);
+    const parent = core && at.get(core.uplinks[0]);
+    if (!child || !parent) continue;
+    const middle = TILE.height / 2;
+    const alone = sections.some((s) => s.core?.id === parent.tile.id);
+    const below = parent.y + TILE.height + TILE.gutter;
+    // Beside a core there is room; in a row of backbone tiles the line leaves from below
+    const start: Array<[number, number]> = alone
+      ? [[parent.x + tileWidth, parent.y + middle], [side, parent.y + middle]]
+      : [[parent.x + tileWidth / 2, parent.y + TILE.height], [parent.x + tileWidth / 2, below], [side, below]];
+    links.push({
+      from: parent.tile.id,
+      to: child.tile.id,
+      tone: linkTone(child.tile),
+      d: roundedPath([...start, [side, child.y + middle], [child.x + tileWidth, child.y + middle]]),
+    });
+  }
+  return { placed, links, strokes: strokesOf(links), tileWidth, boxes, height: Math.max(0, y - TILE.gap) };
+}
+
+
 /** Rows that fit the given width, and lines that run between the rows, never over a tile. */
-export function placeTiles(picture: TopologyPicture, width: number) {
+export function placeTiles(
+  picture: Pick<TopologyPicture, "upper" | "tiles">,
+  width: number,
+  top = 0,
+  longest = Math.max(1, ...picture.upper.map((r) => r.length), picture.tiles.length),
+) {
   const { height, gap, gutter } = TILE;
   // Lines need room between the rows
   const rowGap = picture.upper.length > 0 ? 40 : gap;
@@ -290,7 +467,6 @@ export function placeTiles(picture: TopologyPicture, width: number) {
   const fit = Math.max(1, Math.floor((usable + gap) / (TILE_MIN + gap)));
   const wrap = (list: TopologyTile[], n: number) =>
     Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
-  const longest = Math.max(1, ...picture.upper.map((r) => r.length), picture.tiles.length);
   const columns = Math.min(fit, longest);
   const tileWidth = Math.min(TILE_MAX, Math.floor((usable - gap * (columns - 1)) / columns));
 
@@ -301,7 +477,7 @@ export function placeTiles(picture: TopologyPicture, width: number) {
     const wrapped = row >= rows.length - Math.ceil(picture.tiles.length / columns) && picture.tiles.length > columns;
     const full = columns * tileWidth + (columns - 1) * gap;
     const left = (width - (wrapped ? full : rowWidth)) / 2;
-    return list.map((tile, i) => ({ tile, row, x: left + i * (tileWidth + gap), y: row * (height + rowGap) }));
+    return list.map((tile, i) => ({ tile, row, x: left + i * (tileWidth + gap), y: top + row * (height + rowGap) }));
   });
 
   const at = new Map(placed.map((p) => [p.tile.id, p]));
@@ -318,9 +494,5 @@ export function placeTiles(picture: TopologyPicture, width: number) {
       return [{ from: id, to: child.tile.id, tone: linkTone(child.tile), d }];
     }),
   );
-  // One path per parent and tone: shared stretches move as one line, and few elements animate
-  const strokes = TONES.flatMap((tone) =>
-    [...groupLinks(links.filter((l) => l.tone === tone))].map(([from, d]) => ({ key: `${tone} ${from}`, tone, d })),
-  );
-  return { placed, links, strokes, tileWidth, height: Math.max(0, rows.length * (height + rowGap) - rowGap) };
+  return { placed, links, strokes: strokesOf(links), tileWidth, height: Math.max(0, rows.length * (height + rowGap) - rowGap) };
 }

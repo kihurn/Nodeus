@@ -5,12 +5,14 @@ import { useAppInfo } from "../components/AppContext";
 import { GroupButtons, type GroupActions } from "../components/SwitchGroups";
 import { UnreachableTracePanel } from "../components/UnreachableTracePanel";
 import {
+  buildSections,
   buildTopology,
   countLine,
   HERE,
   inScope,
   isProblem,
   NO_GROUP,
+  placeSections,
   placeTiles,
   TILE,
   type LinkTone,
@@ -112,7 +114,16 @@ export function TopologyView({
     () => buildTopology(devices, scope, { problemsOnly, limit }),
     [devices, scope, problemsOnly, limit],
   );
-  const { placed, links, strokes, tileWidth, height } = useMemo(() => placeTiles(picture, width), [picture, width]);
+  // Several cores: a section for each, on the first page only
+  const sections = useMemo(
+    () => (scope.group === undefined && scope.role === undefined ? buildSections(devices, { problemsOnly, limit }) : null),
+    [devices, scope, problemsOnly, limit],
+  );
+  const { placed, links, strokes, tileWidth, height, boxes } = useMemo(
+    () => (sections ? placeSections(sections, width) : { ...placeTiles(picture, width), boxes: [] }),
+    [sections, picture, width],
+  );
+  const hidden = sections ? sections.hidden : picture.hidden;
   const problems = useMemo(
     () => devices.filter((d) => isProblem(d) && inScope(d, scope)).length,
     [devices, scope],
@@ -215,10 +226,22 @@ export function TopologyView({
           <div ref={canvasRef} className="relative" style={{ height }}>
             {width > 0 && (
               <>
+                {boxes.map((b) => (
+                  <section
+                    key={b.key}
+                    aria-label={b.title}
+                    style={{ top: b.y, height: b.height }}
+                    className="nodeus-fade-in absolute inset-x-1 rounded-lg border border-[#d7d7db] bg-[#f7f7f8] px-4 pt-2.5"
+                  >
+                    <p className="truncate text-xs text-[#6e6a62]">
+                      <span className="font-semibold text-[#0e0e10]">{b.title}</span> · {b.note}
+                    </p>
+                  </section>
+                ))}
                 <svg key={JSON.stringify(scope)} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
                   {strokes.map((s) => (
                     <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
-                      <path d={s.d} stroke="#f0f0f1" strokeWidth={4} />
+                      <path d={s.d} stroke={boxes.length ? "#f7f7f8" : "#f0f0f1"} strokeWidth={4} />
                       {s.tone !== "group" && <path d={s.d} strokeWidth={1.5} strokeOpacity={0.25} />}
                       <path d={s.d} strokeWidth={s.tone === "group" ? 1.25 : 2} className={LINE[s.tone].className} />
                     </g>
@@ -274,21 +297,21 @@ export function TopologyView({
           </div>
 
           <div className="space-y-2 px-5 text-center text-xs text-[#54514b]">
-            {picture.tiles.length === 0 && picture.upper.length === 0 && (
+            {placed.length === 0 && (
               <p className="py-10">{problemsOnly ? "No problems here." : "No switches here."}</p>
             )}
-            {picture.hidden > 0 && (
+            {hidden > 0 && (
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + PAGE)}
                 className="mt-4 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
-                Show more ({picture.hidden} left)
+                Show more ({hidden} left)
               </button>
             )}
             {links.some((l) => l.tone === "group") && (
               <p className="pt-4">
-                Thin grey lines only group things. Thick lines are real uplinks, filled in by an approved scan.
+                Thin grey lines only group things. Thick lines are real uplinks, as the switches report them.
               </p>
             )}
           </div>

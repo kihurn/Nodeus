@@ -63,6 +63,8 @@ export interface ManagedDeviceRow {
   polling_enabled: number;
   source: string;
   group_name?: string | null;
+  /** Uplink a person chose, instead of the one LLDP shows */
+  uplink_by_hand?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -331,8 +333,8 @@ export function initDiscoverySchema(): void {
       previous_fingerprint_sha256 TEXT
     );
   `);
-  // Columns added after the first release. imported_json keeps a switch as it was on the imported list.
-  for (const column of ["imported_json TEXT", "netbox_id INTEGER", "netbox_added INTEGER", "group_id TEXT"]) {
+  // Columns added after the first release. *_by_hand: chosen by a person, a scan leaves it alone. imported_json keeps a switch as it was on the imported list.
+  for (const column of ["imported_json TEXT", "netbox_id INTEGER", "netbox_added INTEGER", "group_id TEXT", "uplink_by_hand TEXT", "role_by_hand INTEGER"]) {
     const name = column.split(" ")[0];
     if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = ?`).get(name)) {
       db.exec(`ALTER TABLE managed_devices ADD COLUMN ${column}`);

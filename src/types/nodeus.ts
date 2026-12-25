@@ -188,6 +188,8 @@ export interface SwitchDevice {
   model: string;
   osVersion: string;
   uplinkParentId?: string;
+  /** A person chose the uplink; LLDP does not change it */
+  uplinkByHand?: boolean;
   stateType: "soft" | "hard";
   retryCount?: string;
   isFlapping: boolean;

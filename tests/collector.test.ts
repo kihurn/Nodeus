@@ -8,7 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-collector-test-"));
 process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
 const { db } = await import("../server/db.js");
 const { listManagedDevices } = await import("../server/discovery/db.js");
-const { Collector, listDeviceEvents, listLiveDevices, nextStatus, recordFacts, recordPings, setMaintenance } =
+const { Collector, listDeviceEvents, listLiveDevices, nextStatus, placeDevice, recordFacts, recordPings, refreshUplinks, removeDevice, setMaintenance } =
   await import("../server/collector.js");
 const { buildTree } = await import("../server/worker/live-transport.js");
 after(() => {
@@ -148,4 +148,31 @@ it("raises an alert when a switch shows a new key, and trusts it only after an a
   } finally {
     server.close();
   }
+});
+
+it("keeps the uplinks in line with LLDP, except where a person chose one", () => {
+  const at = (id: string) => listManagedDevices().find((d) => d.id === id)!;
+  add("site-core", "10.0.1.1", null);
+  add("site-acc", "10.0.1.2", null);
+  recordFacts("site-core", facts("site-core", true, ["site-acc"]));
+  recordFacts("core", facts("core", true, ["dist"]));
+  assert.equal(placeDevice(at("core"), "core", null), null);
+  assert.equal(placeDevice(at("site-core"), "core", "core"), null);
+  assert.deepEqual([at("site-core").parent_device_id, at("site-core").role], ["core", "core"]);
+  assert.equal(at("site-acc").parent_device_id, "site-core");
+  assert.ok(listDeviceEvents().some((e) => e.message === "Connected to site-core"));
+  // The cable moves
+  recordFacts("site-core", facts("site-core", true, []));
+  recordFacts("core", facts("core", true, ["dist", "site-acc"]));
+  refreshUplinks();
+  assert.deepEqual([at("site-acc").parent_device_id, at("site-core").parent_device_id], ["core", "core"]);
+  assert.ok(listDeviceEvents().some((e) => e.message === "Uplink moved from site-core to core"));
+  assert.match(placeDevice(at("core"), "core", "site-core")!, /loop/);
+  assert.match(placeDevice(at("core"), "core", "nobody")!, /not in Nodeus/);
+  placeDevice(at("site-core"), "core", null);
+  assert.equal(at("site-core").parent_device_id, null);
+  placeDevice(at("site-acc"), "access", "site-core");
+  removeDevice("site-core");
+  refreshUplinks();
+  assert.equal(at("site-acc").parent_device_id, "core");
 });

@@ -936,7 +936,7 @@ export function OnboardingWizard({
                   <option value="cisco_iosxe">Cisco IOS-XE</option>
                   <option value="huawei_vrp">Huawei VRP</option>
                   <option value="aruba_aoscx">Aruba AOS-CX</option>
-                  <option value="dell_os10">Dell OS10</option>
+                  <option value="dell_os10">Dell</option>
                   <option value="nokia_srl">Nokia SR Linux</option>
                   <option value="linux">Linux switch</option>
                 </select>

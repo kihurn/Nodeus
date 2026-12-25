@@ -43,7 +43,8 @@ export class ShellSession {
 
   constructor(
     private readonly stream: NodeJS.ReadWriteStream,
-    private readonly prompt: RegExp,
+    /** Ends every answer. May be narrowed once the brand is known. */
+    public prompt: RegExp,
   ) {
     stream.on("data", (d: Buffer) => {
       this.buffer = (this.buffer + d.toString("utf8")).slice(-MAX_OUTPUT);
@@ -79,7 +80,12 @@ export class ShellSession {
   }
 
   async run(command: string, timeoutMs?: number): Promise<string> {
-    this.stream.write(`${command}\n`);
+    return this.press(`${command}\n`, timeoutMs);
+  }
+
+  /** Sends keys as they are, like the space that asks for the next page. */
+  async press(keys: string, timeoutMs?: number): Promise<string> {
+    this.stream.write(keys);
     return this.read(timeoutMs);
   }
 }

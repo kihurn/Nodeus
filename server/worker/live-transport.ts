@@ -5,6 +5,7 @@ import type {
   TransportSshVerifyResult,
 } from "../discovery/scan-engine.js";
 import type { SwitchVendor } from "../ssh-guard.js";
+import { plain } from "../uplinks.js";
 import { readFacts, type DeviceFacts } from "./drivers.js";
 import { connectSsh, SshAuthError, SshHostKeyError, type SshLogin } from "./ssh.js";
 
@@ -128,7 +129,7 @@ export function buildTree(
   seedIps: string[],
   found: Map<string, DeviceFacts>,
 ): TransportNeighborRecord[] {
-  const ipByName = new Map([...found].map(([ip, f]) => [f.hostname.toLowerCase(), ip]));
+  const ipByName = new Map([...found].map(([ip, f]) => [plain(f.hostname), ip]));
   const records = new Map<string, TransportNeighborRecord>();
   const add = (ip: string, parentIp: string | null, localPort = "", parentPort = "") => {
     const f = found.get(ip)!;
@@ -149,7 +150,7 @@ export function buildTree(
     while (queue.length) {
       const parentIp = queue.shift()!;
       for (const n of found.get(parentIp)!.neighbors) {
-        const ip = ipByName.get(n.name.toLowerCase()) ?? (n.ip && found.has(n.ip) ? n.ip : null);
+        const ip = ipByName.get(plain(n.name)) ?? (n.ip && found.has(n.ip) ? n.ip : null);
         if (!ip || records.has(ip)) continue;
         add(ip, parentIp, n.remotePort, n.localPort);
         queue.push(ip);

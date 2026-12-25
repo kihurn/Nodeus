@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { toSwitchDevice, type ManagedDeviceApiRow } from "../src/services/liveDataAdapter";
-import { buildTopology, countLine, placeTiles, TILE } from "../src/services/topology";
+import { buildSections, buildTopology, countLine, placeSections, placeTiles, TILE } from "../src/services/topology";
 
 const dev = (id: string, extra: Partial<ManagedDeviceApiRow> = {}) =>
   toSwitchDevice({
@@ -113,6 +113,36 @@ describe("topology levels", () => {
     const p = buildTopology(big, {}, { problemsOnly: true });
     assert.deepEqual(p.tiles.map((t) => t.id), ["group:B7"]);
     assert.equal(countLine(p.tiles[0].devices), "1 down");
+  });
+
+  it("gives each core its own section, with the line between linked cores", () => {
+    const at = (parent: string, group: string) => ({ parent_device_id: parent, group_name: group });
+    const devices = [
+      dev("core1", { role: "core", group_name: "HQ" }),
+      dev("core2", { role: "core", ...at("core1", "North") }),
+      dev("core9", { role: "core", group_name: "Far" }),
+      dev("a", at("core1", "HQ")), dev("a2", at("a", "HQ")), dev("mixed", at("core2", "HQ")),
+      dev("n", at("core2", "North")), dev("lost", { group_name: "HQ" }),
+    ];
+    const built = buildSections(devices)!;
+    assert.deepEqual(
+      built.sections.map((s) => [s.core?.title, s.core?.uplinks[0], s.tiles.map((t) => `${t.title} ${t.devices.length}`)]),
+      [
+        ["core1", undefined, ["HQ 3"]],
+        ["core2", "core1", ["HQ 1", "North 2"]],
+        ["core9", undefined, ["Far 1"]],
+        [undefined, undefined, ["HQ 1"]],
+      ],
+    );
+    const { placed, links, boxes } = placeSections(built, 900);
+    assert.ok(links.some((l) => l.from === "core1" && l.to === "core2"));
+    assert.ok(!links.some((l) => l.to.startsWith("none/") || l.to === "core9"));
+    boxes.forEach((b, i) => assert.ok(i === 0 || b.y >= boxes[i - 1].y + boxes[i - 1].height));
+    assert.equal(new Set(placed.map((p) => p.tile.id)).size, placed.length);
+    // One core, or very many: the plain picture
+    assert.equal(buildSections(devices.slice(3)), null);
+    assert.equal(buildSections(big), null);
+    assert.deepEqual(buildSections([dev("fw", { role: "firewall" }), dev("core1", { role: "core", parent_device_id: "fw" }), dev("core2", { role: "core" })])!.sections[0].core!.uplinks, ["fw"]);
   });
 
   it("fits the width and never overlaps, from a phone to a wide screen", () => {
