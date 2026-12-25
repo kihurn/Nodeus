@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Columns3 } from "lucide-react";
 import {
   clampWidth,
+  MAX_WIDTH,
+  minWidth,
   COLUMNS,
   DEFAULT_COLUMNS,
   moveColumn,
@@ -119,10 +121,12 @@ export function ColumnsButton({ choice, onChange }: { choice: ColumnChoice; onCh
  * While dragging it changes the page directly, as drawing every row again at each step would lag.
  */
 export function ColumnEdge({
+  id,
   label,
   width,
   onResize,
 }: {
+  id: ColumnId | "device";
   label: string;
   width: number;
   /** No width: back to the first one */
@@ -132,7 +136,9 @@ export function ColumnEdge({
   const end = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && d.width !== width) onResize(d.width);
+    if (!d) return;
+    d.table.style.minWidth = `${d.min + d.width - width}px`;
+    if (d.width !== width) onResize(d.width);
   };
   return (
     <span
@@ -140,8 +146,8 @@ export function ColumnEdge({
       aria-orientation="vertical"
       aria-label={`Width of ${label}`}
       aria-valuenow={width}
-      aria-valuemin={clampWidth(0)}
-      aria-valuemax={clampWidth(Infinity)}
+      aria-valuemin={minWidth(id)}
+      aria-valuemax={MAX_WIDTH}
       tabIndex={0}
       title="Drag to resize, double-click to reset"
       onDoubleClick={() => onResize()}
@@ -149,9 +155,12 @@ export function ColumnEdge({
         const by = e.key === "ArrowLeft" ? -16 : e.key === "ArrowRight" ? 16 : 0;
         if (!by) return;
         e.preventDefault();
-        onResize(clampWidth(width + by));
+        onResize(clampWidth(id, width + by));
       }}
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        // Otherwise the drag also selects the header text
+        e.preventDefault();
         const th = e.currentTarget.closest("th")!;
         const table = th.closest("table")!;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -166,15 +175,16 @@ export function ColumnEdge({
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d) return;
-        d.width = clampWidth(width + e.clientX - d.x);
+        d.width = clampWidth(id, width + e.clientX - d.x);
         d.col.style.width = `${d.width}px`;
-        d.table.style.minWidth = `${d.min + d.width - width}px`;
+        // Not smaller before the end: a table scrolled to the right would slide away under the mouse
+        d.table.style.minWidth = `${d.min + Math.max(0, d.width - width)}px`;
       }}
       onPointerUp={end}
       onPointerCancel={end}
-      className="group absolute inset-y-0 right-0 flex w-3 cursor-col-resize touch-none justify-center"
+      className="group absolute inset-y-0 -right-2 z-10 flex w-4 cursor-col-resize touch-none justify-center"
     >
-      <span className="my-2 w-px bg-strong transition-colors group-hover:bg-ink" aria-hidden="true" />
+      <span className="my-2 w-px bg-strong transition-colors group-hover:bg-ink group-active:my-0 group-active:w-0.5 group-active:bg-ink" aria-hidden="true" />
     </span>
   );
 }

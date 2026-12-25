@@ -90,10 +90,10 @@ const text = (value: string, mono = false) => (
 const CELLS: Record<ColumnId, (d: SwitchDevice, info: CellInfo) => ReactNode> = {
   location: (d, { inGroups, choice }) => (
     <>
-      <div className="text-ink">
-        {d.location.building} · {floorLabel(d.location.floor)}
+      {text(d.location.building)}
+      <div className="truncate text-[11px] font-medium text-ink-muted">
+        {[floorLabel(d.location.floor), d.location.room].filter(Boolean).join(" · ")}
       </div>
-      <div className="font-mono text-[11px] font-medium text-ink-muted">{d.location.room}</div>
       {d.group && !inGroups && choice.hidden.includes("group") && (
         <span className="mt-0.5 inline-block max-w-full truncate rounded-full border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
           {d.group}
@@ -384,7 +384,7 @@ export function DevicesView({
         <span className="truncate">{label}</span>
         {renderSortIcon(id)}
       </button>
-      <ColumnEdge label={label} width={widthOf(choice, id)} onResize={resize(id)} />
+      <ColumnEdge id={id} label={label} width={widthOf(choice, id)} onResize={resize(id)} />
     </th>
   );
 
@@ -690,12 +690,12 @@ export function DevicesView({
                             selected={selected}
                           />
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-2">
+                            <div className="flex items-center gap-2">
                               <span title={d.hostname} className="truncate font-mono font-semibold text-ink">
                                 {d.hostname}
                               </span>
                               {!choice.hidden.includes("name.type") && (
-                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                                <span className="min-w-0 shrink-[99] truncate rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
                                   {ROLE_LABELS[d.role]}
                                 </span>
                               )}

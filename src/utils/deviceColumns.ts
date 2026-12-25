@@ -15,6 +15,8 @@ interface Column {
   label: string;
   /** Pixels, until the user drags it */
   width: number;
+  /** Its badge or chart is cut off below this */
+  min?: number;
   hidden?: true;
   sort: (d: SwitchDevice, uplink?: string) => string | number;
 }
@@ -22,8 +24,8 @@ interface Column {
 /** Everything the devices table can show, in the order it starts with. The device name itself is always first. */
 export const COLUMNS = {
   location: { label: "Location", width: 125, sort: (d) => `${d.location.building} ${d.location.floor} ${d.location.room}` },
-  status: { label: "Status", width: 130, sort: (d) => STATUS_SORT_RANK[d.effectiveStatus] },
-  response: { label: "Response", width: 186, sort: (d) => d.ping.latencyMs ?? Number.MAX_VALUE },
+  status: { label: "Status", width: 130, min: 130, sort: (d) => STATUS_SORT_RANK[d.effectiveStatus] },
+  response: { label: "Response", width: 186, min: 150, sort: (d) => d.ping.latencyMs ?? Number.MAX_VALUE },
   address: { label: "IP address", width: 130, hidden: true, sort: (d) => d.ip },
   model: { label: "Brand and model", width: 190, hidden: true, sort: (d) => `${d.vendor} ${d.model}` },
   type: { label: "Type", width: 140, hidden: true, sort: (d) => ROLE_LABELS[d.role] },
@@ -52,7 +54,11 @@ const startsHidden = (id: ColumnId) => "hidden" in COLUMNS[id];
 export const DEFAULT_COLUMNS: ColumnChoice = { order: IDS, hidden: IDS.filter(startsHidden), widths: {} };
 
 export const DEVICE_WIDTH = 330;
-export const clampWidth = (px: number) => Math.round(Math.min(800, Math.max(80, px)));
+export const MAX_WIDTH = 800;
+export const minWidth = (id: ColumnId | "device") =>
+  id === "device" ? 200 : ((COLUMNS[id] as Column).min ?? 80);
+export const clampWidth = (id: ColumnId | "device", px: number) =>
+  Math.round(Math.min(MAX_WIDTH, Math.max(minWidth(id), px)));
 export const widthOf = (choice: ColumnChoice, id: ColumnId | "device") =>
   choice.widths[id] ?? (id === "device" ? DEVICE_WIDTH : COLUMNS[id].width);
 
@@ -71,7 +77,7 @@ export function readColumns(saved: string | null): ColumnChoice {
       widths: Object.fromEntries(
         Object.entries(raw.widths!)
           .filter(([id, px]) => (id === "device" || IDS.includes(id as ColumnId)) && Number.isFinite(px))
-          .map(([id, px]) => [id, clampWidth(px)]),
+          .map(([id, px]) => [id, clampWidth(id as ColumnId | "device", px)]),
       ),
     };
   } catch {

@@ -13,7 +13,7 @@ it("survives a choice from another version or a damaged one", () => {
   assert.equal(read.order[0], "status");
   assert.deepEqual([...read.order].sort(), [...DEFAULT_COLUMNS.order].sort());
   assert.ok(read.hidden.includes("address") && !read.hidden.includes("status"));
-  assert.deepEqual(read.widths, { status: 80 });
+  assert.deepEqual(read.widths, { status: 130 });
   for (const bad of [null, "", "{}", "null", '{"order":3}']) assert.deepEqual(readColumns(bad), DEFAULT_COLUMNS);
 });
 
