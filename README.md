@@ -1,22 +1,23 @@
-# Nodeus lab
+# Nodeus
 
-Lab for the Ideabase network platform: discovery, inventory and MAC/port tracing tested on a virtual network before any real one. **Lab only. Never point these tools at a real network.**
+Nodeus watches a network, sets up new switches and applies approved changes. This repo holds the app and the virtual lab it is tested on. To install it on a server, see `docs/DEPLOYMENT.md`. **The lab tools are for the lab only: never point them at a real network.**
 
-## What runs
+| Folder | What is in it |
+| --- | --- |
+| `src/`, `server/`, `server.ts`, `cli/` | The Nodeus app |
+| `dashboard/campus-map/` | The 3D campus map it shows |
+| `lab/`, `engines/`, `start.sh` | The virtual lab, with NetBox and Oxidized |
+| `lab/ai-agent/` | Proof of concept: how well a local AI model configures ports |
+
+## What runs in the lab
 
 | Part | Where | Address |
 | --- | --- | --- |
 | Lab switches `core1`, `acc1`, `acc2` (Linux bridge + net-snmp + lldpd) | Containerlab | 172.20.20.11–13 |
 | Nokia SR Linux switch `srl1` (real NOS, public image `ghcr.io/nokia/srlinux`) | Containerlab | 172.20.20.14 |
 | Test PCs `pc1`–`pc4` | Containerlab | 172.20.20.21–24; data 10.10.10.11, 10.20.20.12, 10.10.10.13, 10.10.10.14 |
-| Netdisco (MAC history; lab reference only, port control off) | `engines/netdisco` | http://localhost:5000 |
-| LibreNMS (discovery, versions, map) | `engines/librenms` | http://localhost:8000 (user `admin`, password in `.env`) |
 | NetBox (inventory, cables, OS version field) | `engines/netbox` | http://localhost:8001 (user `admin`, `NETBOX_SUPERUSER_PASSWORD`) |
 | Oxidized (config backups + diffs, secrets masked) | `engines/oxidized` | http://localhost:8888 |
-| VictoriaLogs (syslog on UDP/TCP 514, LogsQL search) | `engines/victorialogs` | http://localhost:9428/select/vmui |
-| Desktop test kit (read-only, real network) | `desktop/` | see `desktop/README.md` |
-| LibreNMS to NetBox sync (add new devices, report drift) | `sync/` | `sh sync/run.sh` |
-| Nodeus dashboard (Sunway view; devices untouched) | `dashboard/` | http://localhost:8090, see `dashboard/README.md` |
 
 Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VLAN 10/20). `pc1` on acc1 eth2 (VLAN 10), `pc2` on acc1 eth3 (VLAN 20), `pc3` on acc2 eth2 (VLAN 10). `core1` eth3 ↔ `srl1` ethernet-1/1 (VLAN 10 tagged), `pc4` on srl1 ethernet-1/2. `core1` routes between VLANs.
 
@@ -41,11 +42,11 @@ Topology: `core1` eth1 ↔ `acc1` eth1, `core1` eth2 ↔ `acc2` eth1 (trunks, VL
 ```sh
 wsl -d ideabase-lab
 cd /mnt/d/Projects/IdeabaseNetwork
-sh start.sh          # lab + engines + discovery
+sh start.sh          # lab + NetBox + Oxidized
 sh lab/verify.sh     # data plane, MAC tables, LLDP, SNMP
 ```
 
-Stop: `sh lab/down.sh`, `sh engines/netdisco/dc.sh down`, `(cd engines/librenms && docker compose --env-file ../../.env down)`.
+Stop: `sh lab/down.sh`, `sh engines/netbox/dc.sh down`, `sh engines/oxidized/dc.sh down`.
 
 **Keep WSL running.** WSL stops an idle distro, and the lab loses its links when it comes back. Keep a terminal open on `ideabase-lab` (or run `wsl -d ideabase-lab -- sleep infinity`). After a restart, run `sh start.sh` again.
 
@@ -88,18 +89,16 @@ Subnet to scan `172.20.20.0/27`, first switch `172.20.20.11`, login `nodeus_ro` 
 
 Console setup without a switch: run `await import("/lab-sim/browser.mjs")` in the browser console on the Nodeus page, then press Connect. `lab/sim/run.sh` puts the result on the lab network. A port description of `simulate-fault` cuts that switch's uplink, to see the automatic undo.
 
-For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`). The Python dashboard in `dashboard/` is separate and reads LibreNMS and NetBox.
+For Docker: `npm run cli:build && npm link`, then `nodeus start` (see `docs/DEPLOYMENT.md`).
 
 ## Notes
 
-- Stock net-snmp has no BRIDGE-MIB for Linux bridges; `lab/node/bridge_mib.py` serves the MAC table (dot1d/dot1q FDB, base ports, PVID) so Netdisco and LibreNMS can read it.
-- Switch version is the `SYS_DESCR` env per node in `lab/topology.clab.yml`. LibreNMS logs version changes in the event log.
-- SR Linux exposes version, interfaces and LLDP over SNMP but **not its MAC table** (no BRIDGE-MIB), so Netdisco cannot trace MACs behind `srl1`. Real mixed-vendor networks will have the same gap; trace for those needs a CLI/API collector.
+- Stock net-snmp has no BRIDGE-MIB for Linux bridges; `lab/node/bridge_mib.py` serves the MAC table (dot1d/dot1q FDB, base ports, PVID) so tools that use SNMP can read it.
+- Switch version is the `SYS_DESCR` env per node in `lab/topology.clab.yml`.
+- SR Linux exposes version, interfaces and LLDP over SNMP but **not its MAC table** (no BRIDGE-MIB), so SNMP cannot trace MACs behind `srl1`. Real mixed-vendor networks will have the same gap; trace for those needs a CLI/API collector.
 - SR Linux needs real Linux file permissions, so `lab/up.sh` keeps Containerlab node folders in `~/clab` inside WSL, not on D:.
-- Per-host settings (memory limits, GUI/syslog bind IPs, retention) are optional `.env` variables with defaults in each compose file; see `.env.example`. Docker bypasses ufw, so syslog is bound to one host IP (`SYSLOG_BIND`); filter senders in the `DOCKER-USER` chain.
+- Per-host settings (memory limits, bind address) are optional `.env` variables with defaults in each compose file; see `.env.example`.
+- NetBox holds the intended state: Nodeus adds the switches you approve, and Oxidized backs up whatever NetBox lists, over SSH as the read-only user `nodeus_ro` (`LAB_SSH_PASSWORD`).
 - Lab node net-snmp does not report Linux interface aliases as `ifAlias`; real switches do.
 - Containerlab cannot emulate switch stacks; stacks will be tested with recorded SNMP data.
-- After wiping LibreNMS volumes (`down -v`), open http://localhost:8000 once and click **Finish Install**, then log in as `admin`.
-- Data flow: LibreNMS discovers (live state). `sync/` adds devices NetBox has never seen (with interfaces, mgmt IP, LLDP cables) and only *reports* differences for known ones, because NetBox is the intended state: accept a difference by editing NetBox. Oxidized backs up whatever NetBox lists. Switches send syslog to VictoriaLogs (172.20.20.70). Lab switches are backed up over SSH as the read-only user `nodeus_ro` (`LAB_SSH_PASSWORD`).
 - NetBox's first start runs migrations for several minutes; if `start.sh` stops there, run it again.
-- Next: Cisco IOL-L2 node, Aruba AOS-CX, OpenSearch.

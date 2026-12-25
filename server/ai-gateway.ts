@@ -94,16 +94,6 @@ export function normalizeAiBaseUrl(raw: string): string {
   return `${parsed.origin}${cleanPath}`;
 }
 
-export function isValidAiBaseUrl(raw: string): boolean {
-  if (!raw.trim()) return true;
-  try {
-    normalizeAiBaseUrl(raw);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function isLoopbackOrRfc1918(rawUrl: string): boolean {
   if (!rawUrl) return true;
   try {

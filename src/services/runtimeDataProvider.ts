@@ -1,5 +1,4 @@
 import type {
-  AiGatewayConfig,
   SearchHit,
   SwitchConfigSnapshot,
   SwitchDevice,
@@ -11,7 +10,6 @@ import { buildTrace } from "./summaries";
 import {
   emptyLiveConfigSnapshots,
   emptyLiveDriftFindings,
-  getEmptyAiGatewayConfig,
 } from "./liveDataAdapter";
 
 type DemoService = typeof import("./dataService").dataService;
@@ -42,13 +40,6 @@ export async function loadDemoDataService(): Promise<DemoService> {
   const mod = await import("./demoDataAdapter");
   loadedDemoService = mod.demoDataService;
   return loadedDemoService;
-}
-
-export function getRuntimeAiGateway(): AiGatewayConfig {
-  if (sandboxActive && loadedDemoService) {
-    return loadedDemoService.getAiGateway();
-  }
-  return getEmptyAiGatewayConfig();
 }
 
 export async function getRuntimeConfigSnapshots(): Promise<SwitchConfigSnapshot[]> {

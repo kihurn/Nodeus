@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lab-only net-snmp pass_persist agent: exposes the Linux bridge as
-BRIDGE-MIB / Q-BRIDGE-MIB so Netdisco/LibreNMS can read MAC tables.
+BRIDGE-MIB / Q-BRIDGE-MIB so SNMP tools can read MAC tables.
 Registered in snmpd.conf with: pass_persist .1.3.6.1.2.1.17 <this file>
 Base port number == ifIndex (keeps mapping trivial)."""
 import json
@@ -61,7 +61,7 @@ def build(links, fdb, vlans):
                 rows.append((B + (7, 1, 4, 5, 1, 1, port), "gauge", str(vl["vlan"])))
     for vid in all_vids:
         rows.append((B + (7, 1, 4, 3, 1, 1, vid), "string", f"VLAN{vid}"))
-    # shortcut: no Egress/Untagged PortList columns; add if Netdisco VLAN membership view is needed
+    # shortcut: no Egress/Untagged PortList columns; add if a VLAN membership view is needed
     return sorted(rows)
 
 

@@ -639,7 +639,7 @@ async function showFloor(b, f, token) {
   return top;
 }
 
-// Block style and drawing rules of ../3d/minimal.html (owned by the 3D model chat); plan px -> campus metres.
+// Block style and drawing rules of the floor plans; plan px -> campus metres.
 // One building's part of a floor: every room a low block with a gap, no wall lines.
 function buildFloor(b, plan, data, { scale: S, offset: [ox, oy] }) {
   const ROOM_H = 2.4, GAP = 1.1, LEVEL = H;   // GAP: plan px taken off each side of a room

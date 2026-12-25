@@ -80,7 +80,7 @@ async function ensure(
 const floorName = (floor: string) =>
   floor === "G" ? "Ground" : floor === "LG" ? "Lower Ground" : `Level ${floor}`;
 
-/** Adds one device with its management address. Same building and floor layout as sync/. */
+/** Adds one device with its management address. The floor is a location inside its building. */
 export async function addToNetbox(d: LiveDevice, nb: Fetcher = netboxFetch): Promise<number> {
   const site = await ensure(nb, "dcim/sites/", { slug: slug(SITE) }, { name: SITE, slug: slug(SITE) });
   const maker = d.vendor.split("_")[0];
