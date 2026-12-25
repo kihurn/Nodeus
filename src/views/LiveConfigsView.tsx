@@ -182,7 +182,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
                 <span className="block font-mono text-xs font-semibold text-[#21201e]">{b.name}</span>
                 <span className={`text-[11px] ${b.status === "success" ? "text-[#6e6a62]" : "text-[#b91c1c]"}`}>
                   {b.status === "success"
-                    ? `changed ${formatRelativeTime(b.at ?? "")}`
+                    ? b.at ? `changed ${formatRelativeTime(b.at)}` : `backed up ${formatRelativeTime(b.runAt ?? "")}`
                     : b.status === "never"
                       ? "not backed up yet"
                       : "last backup failed"}
