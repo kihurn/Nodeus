@@ -54,7 +54,6 @@ describe("topology levels", () => {
     const floor = buildTopology(devices, { building: "nb", floor: "1" });
     assert.deepEqual(floor.upper[0].map((t) => t.id), ["core"]);
     assert.deepEqual(floor.tiles[0].uplinks, ["core"]);
-    assert.equal(buildTopology([devices[2]], {}).hasUplinks, false);
   });
 
   it("shows an uplink on the same floor once, above what hangs from it", () => {
@@ -72,6 +71,23 @@ describe("topology levels", () => {
     const p = buildTopology(devices, {});
     assert.deepEqual(p.tiles[0].uplinks, ["core"]);
     assert.deepEqual(p.upper.map((r) => r[0].uplinks), [[], ["fw"]]);
+  });
+
+  it("groups what has no uplink on record, and never passes that off as a link", () => {
+    const list = [dev("a"), dev("b", { floor: "2" })];
+    const p = buildTopology(list, { building: "nb" });
+    assert.deepEqual(p.upper.flat().map((x) => x.title), ["North Building"]);
+    assert.deepEqual(p.tiles.map((x) => [x.uplinks.length, x.groupedUnder]), [[0, "here"], [0, "here"]]);
+    assert.deepEqual(new Set(placeTiles(p, 800).links.map((l) => l.tone)), new Set(["group"]));
+  });
+
+  it("colours a line by the link, not by one bad switch behind it", () => {
+    const core = dev("core", { role: "core", building: "sb" });
+    const up = { parent_device_id: "core" };
+    const tones = (list: ReturnType<typeof dev>[]) =>
+      placeTiles(buildTopology([core, ...list], {}), 800).links.filter((l) => l.to === "building:nb").map((l) => l.tone);
+    assert.deepEqual(tones([dev("a", up), dev("b", { ...up, effective: "down" })]), ["up"]);
+    assert.deepEqual(tones([dev("b", { ...up, effective: "down" })]), ["down"]);
   });
 
   it("opens switches with no floor on record", () => {

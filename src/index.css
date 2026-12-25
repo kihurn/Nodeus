@@ -132,6 +132,19 @@
   }
 }
 
+/* One dash and one gap, so it repeats without a jump */
+@keyframes nodeusFlow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes nodeusLinkFaultPulse {
+  50% {
+    stroke-opacity: 0.45;
+  }
+}
+
 @keyframes nodeusLiveBeacon {
   to {
     opacity: 0;
@@ -190,6 +203,17 @@
 .nodeus-live-beacon {
   transform-box: fill-box;
   transform-origin: center;
+}
+
+/* In steps, so the lines are redrawn 20 times a second and not 60 */
+.nodeus-flow {
+  stroke-dasharray: 5 7;
+  animation: nodeusFlow 1.2s steps(24) infinite;
+}
+
+.nodeus-link-fault {
+  stroke-dasharray: 4 4;
+  animation: nodeusLinkFaultPulse 1.3s ease-in-out infinite;
 }
 
 /* Marks the newest point when a chart appears, then stops */

@@ -5,10 +5,12 @@ import { UnreachableTracePanel } from "../components/UnreachableTracePanel";
 import {
   buildTopology,
   countLine,
+  HERE,
   inScope,
   isProblem,
   placeTiles,
   TILE,
+  type LinkTone,
   type TopologyScope,
   type TopologyTile,
 } from "../services/topology";
@@ -32,6 +34,15 @@ const BAR: Array<[EffectiveDeviceStatus[], string]> = [
   [["up"], "bg-[#059669]"],
   [["maintenance", "prepared", "unknown"], "bg-[#d7d7db]"],
 ];
+
+const LINE: Record<LinkTone, { color: string; className: string }> = {
+  group: { color: "#a8a29e", className: "nodeus-flow" },
+  unknown: { color: "#6e6a62", className: "nodeus-flow" },
+  up: { color: "#059669", className: "nodeus-flow" },
+  degraded: { color: "#d97706", className: "nodeus-flow" },
+  // Nothing flows over a broken link
+  down: { color: "#dc2626", className: "nodeus-link-fault" },
+};
 
 function tileClasses(status: EffectiveDeviceStatus, selected: boolean): string {
   if (selected) return "border-[#21201e] ring-2 ring-[#fcbd1c]/50 bg-[#ffffff]";
@@ -92,7 +103,7 @@ export function TopologyView({
     () => buildTopology(devices, scope, { problemsOnly, limit }),
     [devices, scope, problemsOnly, limit],
   );
-  const { placed, links, tileWidth, height } = useMemo(() => placeTiles(picture, width), [picture, width]);
+  const { placed, links, strokes, tileWidth, height } = useMemo(() => placeTiles(picture, width), [picture, width]);
   const problems = useMemo(
     () => devices.filter((d) => isProblem(d) && inScope(d, scope)).length,
     [devices, scope],
@@ -177,8 +188,12 @@ export function TopologyView({
             {width > 0 && (
               <>
                 <svg width={width} height={height} className="pointer-events-none absolute inset-0" aria-hidden="true">
-                  {links.map((l) => (
-                    <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#b4b4bb" strokeWidth={1.5} />
+                  {strokes.map((s) => (
+                    <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
+                      <path d={s.d} stroke="#f0f0f1" strokeWidth={4} />
+                      {s.tone !== "group" && <path d={s.d} strokeWidth={1.5} strokeOpacity={0.25} />}
+                      <path d={s.d} strokeWidth={s.tone === "group" ? 1.25 : 2} className={LINE[s.tone].className} />
+                    </g>
                   ))}
                   {lit.map((l) => (
                     <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#21201e" strokeWidth={2} />
@@ -221,7 +236,7 @@ export function TopologyView({
                         </span>
                       )}
                     </span>
-                    {tile.open && <ChevronRight className="h-4 w-4 shrink-0 text-[#6e6a62]" aria-hidden="true" />}
+                    {tile.open && tile.id !== HERE && <ChevronRight className="h-4 w-4 shrink-0 text-[#6e6a62]" aria-hidden="true" />}
                   </button>
                 ))}
               </>
@@ -241,8 +256,10 @@ export function TopologyView({
                 Show more ({picture.hidden} left)
               </button>
             )}
-            {picture.total > 0 && !picture.hasUplinks && (
-              <p className="pt-4">No uplinks on record here yet, so no lines are drawn. An approved scan fills them in.</p>
+            {links.some((l) => l.tone === "group") && (
+              <p className="pt-4">
+                Thin grey lines only group things. Thick lines are real uplinks, filled in by an approved scan.
+              </p>
             )}
           </div>
         </div>

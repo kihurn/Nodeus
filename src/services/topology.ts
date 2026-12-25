@@ -28,6 +28,8 @@ export interface TopologyTile {
   devices: SwitchDevice[];
   /** Tiles this one hangs from, only from uplinks on record */
   uplinks: string[];
+  /** Without an uplink on record: the tile it is only grouped under */
+  groupedUnder?: string;
 }
 
 export interface TopologyPicture {
@@ -38,7 +40,6 @@ export interface TopologyPicture {
   hidden: number;
   /** Devices in view, before the "problems only" filter */
   total: number;
-  hasUplinks: boolean;
 }
 
 const BACKBONE_ROWS: DeviceRole[][] = [["router"], ["firewall", "load_balancer"], ["core", "wlc"]];
@@ -46,6 +47,9 @@ const UPPER_ROWS: DeviceRole[][] = [...BACKBONE_ROWS, ["distribution"], ["access
 const ROLE_ORDER = UPPER_ROWS.flat();
 /** More of one role than this in an upper row becomes one tile */
 const FOLD_OVER = 4;
+
+/** The tile that stands for the place the page is opened on */
+export const HERE = "here";
 
 const SEVERITY: EffectiveDeviceStatus[] = [
   "down", "unreachable", "degraded", "unknown", "prepared", "maintenance", "up",
@@ -193,12 +197,21 @@ export function buildTopology(
     t.uplinks = [...links];
   }
 
+  // A place that nothing on record feeds still gets a tile of its own to group its contents under
+  if (upper.length === 0 && tiles.length > 0 && scope.role === undefined) {
+    const here = scope.floor !== undefined ? floorLabel(scope.floor) : scoped[0].location.building;
+    const back = scope.floor !== undefined ? { building: scope.building } : {};
+    upper = [[groupTile(HERE, campus ? "Campus" : here, scoped, back)]];
+  }
+  [...upper, tiles].forEach((row, i, rows) => {
+    for (const t of row) if (i > 0 && t.uplinks.length === 0) t.groupedUnder = rows[i - 1][0].id;
+  });
+
   return {
     upper,
     tiles: tiles.slice(0, limit),
     hidden: Math.max(0, tiles.length - limit),
     total: scoped.length,
-    hasUplinks: scoped.some((d) => d.uplinkParentId && byId.has(d.uplinkParentId)),
   };
 }
 
@@ -231,11 +244,46 @@ export const TILE = { height: 72, gap: 14, gutter: 20 };
 const TILE_MIN = 196;
 const TILE_MAX = 264;
 
-/** Rows that fit the given width, and right-angle lines that run between the rows, never over a tile. */
+/** Drawn in this order. On a stretch they share, a working line covers a broken one: red is for the broken branch only. */
+const TONES = ["group", "unknown", "down", "degraded", "up"] as const;
+export type LinkTone = (typeof TONES)[number];
+
+function linkTone(child: TopologyTile): LinkTone {
+  if (child.uplinks.length === 0) return "group";
+  // One switch down in a building says nothing about the building's own link
+  const is = (...s: EffectiveDeviceStatus[]) => child.devices.every((d) => s.includes(d.effectiveStatus));
+  if (is("down", "unreachable")) return "down";
+  if (is("degraded")) return "degraded";
+  return is("unknown", "prepared", "maintenance") ? "unknown" : "up";
+}
+
+/** A line through right-angle points with its corners rounded. */
+function roundedPath(points: Array<[number, number]>): string {
+  const p = points.filter(([x, y], i) => i === 0 || x !== points[i - 1][0] || y !== points[i - 1][1]);
+  let d = `M ${p[0][0]} ${p[0][1]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [x, y] = p[i];
+    const toward = ([ax, ay]: [number, number]) => {
+      const length = Math.abs(ax - x) + Math.abs(ay - y);
+      const r = Math.min(8, length / 2) / length;
+      return `${x + (ax - x) * r} ${y + (ay - y) * r}`;
+    };
+    d += ` L ${toward(p[i - 1])} Q ${x} ${y} ${toward(p[i + 1])}`;
+  }
+  return `${d} L ${p[p.length - 1].join(" ")}`;
+}
+
+function groupLinks(links: Array<{ from: string; d: string }>): Map<string, string> {
+  const paths = new Map<string, string>();
+  for (const l of links) paths.set(l.from, `${paths.get(l.from) ?? ""} ${l.d}`.trim());
+  return paths;
+}
+
+/** Rows that fit the given width, and lines that run between the rows, never over a tile. */
 export function placeTiles(picture: TopologyPicture, width: number) {
   const { height, gap, gutter } = TILE;
   // Lines need room between the rows
-  const rowGap = [...picture.upper.flat(), ...picture.tiles].some((t) => t.uplinks.length > 0) ? 40 : gap;
+  const rowGap = picture.upper.length > 0 ? 40 : gap;
   const usable = Math.max(TILE_MIN, width - gutter * 2);
   const fit = Math.max(1, Math.floor((usable + gap) / (TILE_MIN + gap)));
   const wrap = (list: TopologyTile[], n: number) =>
@@ -256,16 +304,21 @@ export function placeTiles(picture: TopologyPicture, width: number) {
 
   const at = new Map(placed.map((p) => [p.tile.id, p]));
   const links = placed.flatMap((child) =>
-    child.tile.uplinks.flatMap((id) => {
+    (child.tile.groupedUnder ? [child.tile.groupedUnder] : child.tile.uplinks).flatMap((id) => {
       const parent = at.get(id);
       if (!parent || parent.row >= child.row) return [];
       const px = parent.x + tileWidth / 2;
       const cx = child.x + tileWidth / 2;
       const below = parent.y + height + rowGap / 2;
       const above = child.y - rowGap / 2;
-      const side = below === above ? "" : `H ${gutter / 2} V ${above} `;
-      return [{ from: id, to: child.tile.id, d: `M ${px} ${parent.y + height} V ${below} ${side}H ${cx} V ${child.y}` }];
+      const side: Array<[number, number]> = below === above ? [] : [[gutter / 2, below], [gutter / 2, above]];
+      const d = roundedPath([[px, parent.y + height], [px, below], ...side, [cx, above], [cx, child.y]]);
+      return [{ from: id, to: child.tile.id, tone: linkTone(child.tile), d }];
     }),
   );
-  return { placed, links, tileWidth, height: Math.max(0, rows.length * (height + rowGap) - rowGap) };
+  // One path per parent and tone: shared stretches move as one line, and few elements animate
+  const strokes = TONES.flatMap((tone) =>
+    [...groupLinks(links.filter((l) => l.tone === tone))].map(([from, d]) => ({ key: `${tone} ${from}`, tone, d })),
+  );
+  return { placed, links, strokes, tileWidth, height: Math.max(0, rows.length * (height + rowGap) - rowGap) };
 }

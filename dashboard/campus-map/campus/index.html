@@ -38,6 +38,8 @@ button:focus-visible{outline:2px solid #1F5EFF;outline-offset:2px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;border:1px solid #4a4d53;background:#fff}
 .dot.up{background:#1a9c4a;border-color:#1a9c4a;animation:pulse 1.6s ease-out infinite}
 .dot.down{background:#c0392b;border-color:#c0392b}
+.dot.unreachable{background:#6b6e73;border-color:#6b6e73}
+.dot.degraded{background:#d97706;border-color:#d97706}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,156,74,.55)}100%{box-shadow:0 0 0 7px rgba(26,156,74,0)}}
 @media (prefers-reduced-motion:reduce){.dot.up{animation:none;box-shadow:0 0 0 3px rgba(26,156,74,.3)}}
 .tag.far{background:none;border-color:transparent;box-shadow:none;color:#5a5d62}
@@ -322,6 +324,8 @@ function switchesOn(b, f) {
 // APs come from the drawings only: nothing monitors them, so they have no live status
 const apsOn = (b, f) => aps.devices.filter((d) => d.building === b.id && d.floor === f.name);
 const state3 = (d) => (d.status === 'up' || d.status === 'down' ? d.status : 'unknown');
+const TROUBLE = ['down', 'unreachable', 'degraded'];   // worst first
+const troubled = (list) => list.filter((d) => TROUBLE.includes(d.status)).sort((a, b) => TROUBLE.indexOf(a.status) - TROUBLE.indexOf(b.status));
 
 // a switch is a dark rack with a status panel, an access point a white ceiling disc with a status light
 const markGeo = { switch: new THREE.BoxGeometry(2.6, 1.6, 1.9), ap: new THREE.CylinderGeometry(0.8, 0.8, 0.35, 28) };
@@ -362,7 +366,7 @@ const markAt = (e) => {
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 function row(d) {
   const li = el('li'), btn = el('button');
-  btn.append(el('span', null, `dot ${state3(d)}`), d.name);
+  btn.append(el('span', null, `dot ${TROUBLE.includes(d.status) ? d.status : state3(d)}`), d.name);
   btn.onclick = () => showDetail(d);
   const point = (k) => { for (const m of marks) if (m.userData.device.name === (d.title ?? d.name)) m.scale.setScalar(k); };
   btn.onpointerenter = btn.onfocus = () => point(1.9);   // show on the plan which one this row is
@@ -372,32 +376,36 @@ function row(d) {
 }
 function section(title, list) { return [el('h2', title), ...list.map(row)]; }
 let hovered = null;   // building or area id last pointed at on the campus views; floor index in the stack is stack.sel
-// what the right-hand panel lists: the floor, the hovered floor of a stack, or the hovered building
+// outside a floor: how many switches, and by name only the ones with a problem
+function summary(title, sw) {
+  const bad = troubled(sw), waiting = sw.filter((d) => !d.status || d.status === 'unknown').length;
+  const rest = [!bad.length && waiting < sw.length && 'no problems', waiting && `${waiting} not checked`].filter(Boolean).join(' · ');
+  return [el('h2', `${title} · ${sw.length} ${sw.length === 1 ? 'switch' : 'switches'}`),
+    ...bad.map((d) => row({ ...d, name: `${d.floor} · ${d.title ?? d.name} · ${d.status}`, title: d.title ?? d.name })), ...(rest ? [el('p', rest)] : [])];
+}
+// what the right-hand panel lists: everything on the open floor, or the problems of what is pointed at
 function showList() {
   const box = document.getElementById('list'), { b, floor } = state;
   const parts = [];
-  const oneFloor = (bd, f, withAps) => {
+  const oneFloor = (bd, f) => {
     const sw = switchesOn(bd, f), ap = apsOn(bd, f);
     parts.push(el('h2', `${bd.name} · ${f.name}`));
     parts.push(...section(sw.length ? `Switches (${sw.length})${sw[0].x == null ? ' · position not recorded' : ''}` : 'No switches recorded', sw));
-    if (withAps) parts.push(...section(ap.length ? `Access points (${ap.length})` : 'No access points on the drawings', ap));
-    else parts.push(el('h2', `${ap.length} access points`));
+    parts.push(...section(ap.length ? `Access points (${ap.length})` : 'No access points on the drawings', ap));
   };
-  if (b && floor) oneFloor(b, floor, true);
-  else if (b && stack?.sel != null) oneFloor(b, b.floors[stack.sel], false);
+  if (b && floor) oneFloor(b, floor);
+  else if (b && stack?.sel != null) parts.push(...summary(`${b.name} · ${b.floors[stack.sel].name}`, switchesOn(b, b.floors[stack.sel])));
   else if (!b && hovered) {
     const area = campus.areas.find((a) => a.id === hovered);
     for (const bd of (area ? area.buildings : [hovered]).map(building)) {
-      const sw = bd.floors.flatMap((f) => switchesOn(bd, f));
-      const n = bd.floors.reduce((t, f) => t + apsOn(bd, f).length, 0);
-      parts.push(el('h2', `${bd.name} · ${sw.length} switches · ${n} APs`), ...sw.map((d) => row({ ...d, name: `${d.floor} · ${d.name}`, title: d.name })));
+      parts.push(...summary(bd.name, bd.floors.flatMap((f) => switchesOn(bd, f))));
     }
   }
   // floors the dashboard names that this building does not have: say so rather than drop them
   if (b && !floor && feed) {
     const extra = Object.entries(feed.buildings[b.id] ?? {}).filter(([name]) => !b.floors.some((f) => f.name === name))
-      .flatMap(([name, v]) => v.map((d) => ({ ...d, kind: 'switch', building: b.id, floor: name, name: `${d.name} (floor ${name})`, title: d.name })));
-    if (extra.length) parts.push(...section('Switches on floors this map does not have', extra));
+      .flatMap(([name, v]) => v.map((d) => ({ ...d, kind: 'switch', building: b.id, floor: name })));
+    if (extra.length) parts.push(...summary('Floors this map does not have', extra));
   }
   const top = box.scrollTop;
   box.replaceChildren(...parts);
@@ -428,9 +436,9 @@ function labelStack() {
   const { b } = state;
   if (!feed || !stack) return;
   stack.floors.forEach((s, i) => {
-    const here = switchesOn(b, b.floors[i]), down = here.filter((d) => d.status === 'down').length;
-    s.label.element.textContent = b.floors[i].name + (here.length ? ` · ${here.length} sw` : '') + (down ? ` · ${down} down` : '');
-    s.label.element.classList.toggle('bad', down > 0);
+    const here = switchesOn(b, b.floors[i]), bad = troubled(here).length;
+    s.label.element.textContent = b.floors[i].name + (here.length ? ` · ${here.length} sw` : '') + (bad ? ` · ${bad} ${bad === 1 ? 'problem' : 'problems'}` : '');
+    s.label.element.classList.toggle('bad', bad > 0);
   });
 }
 // (re)draw every marker of the current view; the scene itself is left alone
@@ -443,11 +451,8 @@ function placeMarks() {
     stack.floors.forEach((s, i) => {
       const first = marks.length;
       mark(switchesOn(b, b.floors[i]), PLATE_T, s.group);
-      const from = marks.length;
-      mark(apsOn(b, b.floors[i]), PLATE_T, s.group);
-      s.apMarks = marks.slice(from); s.marks = marks.slice(first);
+      s.marks = marks.slice(first);
       liftMarks(s, stack.sel === i);
-      for (const m of s.apMarks) m.visible = stack.sel === i;
     });
   }
   document.getElementById('sample').hidden = !(!feed && switches.sample && marks.some((m) => m.userData.device.sample));
@@ -501,7 +506,6 @@ function select(i) {
   stack.floors.forEach((f, n) => {
     f.y = n * PITCH + (i === null || n === i ? 0 : n > i ? stack.open : -stack.close);
     f.plate.material = n === i ? M.hot : M.plate;
-    for (const m of f.apMarks ?? []) m.visible = n === i;   // APs only on the open floor
     if (f.rooms) f.rooms.visible = n === i;
     liftMarks(f, n === i);
   });
