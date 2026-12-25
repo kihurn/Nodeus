@@ -15,6 +15,7 @@ import {
 } from "./db.js";
 import { parseHostnameByMode } from "./hostname-parser.js";
 import { verifyOrPinSshHostKey } from "./tofu.js";
+import { findImported, watchImported } from "./switch-list.js";
 
 export type ZeroResultDiagnosticCode =
   | "none"
@@ -677,6 +678,7 @@ export async function executeDiscoveryScan(input: {
     }
   }
   progress.aliveCount = aliveIps.length;
+  watchImported(aliveIps);
   progress.stages[0].status = failedSubnets.length === input.cidrs.length ? "failed" : "done";
   progress.stages[0].detail = `Probed ${progress.hostsProbed} addresses · ${progress.aliveCount} alive across ${progress.completedSubnets.length}/${input.cidrs.length} subnets`;
 
@@ -793,6 +795,12 @@ export async function executeDiscoveryScan(input: {
       const effectiveSshVerified = Boolean(
         entry.ssh.verified && entry.ssh.hostKeyFingerprintSha256 && !entry.tofuBlocked,
       );
+      const imported = findImported(existingDevices, entry.neighbor.mgmtIp, hostname);
+      // Same name and address as on the imported list confirms the switch; anything else is for a person to check
+      const confirmed =
+        imported?.mgmt_ip === entry.neighbor.mgmtIp && imported.hostname.toLowerCase() === hostname.toLowerCase();
+      const building = (confirmed ? imported?.building : null) ?? parsedLoc.building ?? imported?.building ?? null;
+      const floor = (confirmed ? imported?.floor : null) ?? parsedLoc.floor ?? imported?.floor ?? null;
       const evalRes = evaluateDiscoveryConfidence({
         hostname,
         mgmtIp: entry.neighbor.mgmtIp,
@@ -800,10 +808,10 @@ export async function executeDiscoveryScan(input: {
         vendor: entry.ssh.vendor ?? "unknown",
         sshVerified: effectiveSshVerified,
         lldpParentRef: entry.neighbor.parentRef,
-        hostnameMatched: parsedLoc.matched,
-        building: parsedLoc.building,
-        floor: parsedLoc.floor,
-        existingDevices,
+        hostnameMatched: parsedLoc.matched || confirmed,
+        building,
+        floor,
+        existingDevices: confirmed ? existingDevices.filter((d) => d !== imported) : existingDevices,
         ignoreRules,
       });
 
@@ -819,9 +827,9 @@ export async function executeDiscoveryScan(input: {
         entry.ssh.vendor ?? "unknown",
         entry.ssh.osVersion ?? null,
         entry.ssh.model ?? null,
-        parsedLoc.role ?? "access",
-        parsedLoc.building,
-        parsedLoc.floor,
+        (parsedLoc.matched ? parsedLoc.role : imported?.role) ?? parsedLoc.role ?? "access",
+        building,
+        floor,
         entry.neighbor.parentRef,
         sysLocation,
         evalRes.score,

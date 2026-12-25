@@ -13,7 +13,9 @@ export const BUILDING_DIRECTORY: Record<BuildingCode, string> = {
   gc: "Graduate Center",
 };
 
-export const FLOOR_VALUES: CampusFloor[] = ["LG", "G", "1", "2", "3", "4", "5"];
+export const FLOOR_VALUES: CampusFloor[] = [
+  "B2", "B1", "LG", "G", "M", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+];
 
 const FLOOR_NAMES: Record<string, string> = { LG: "Lower Ground", G: "Ground" };
 

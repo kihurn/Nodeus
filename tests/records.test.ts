@@ -12,6 +12,7 @@ const { Collector, listLiveDevices, recordFacts } = await import("../server/coll
 const { addToNetbox, keptInNetbox, netboxState, retireBatchInNetbox, retireInNetbox, syncNetbox } = await import("../server/netbox.js");
 const { commitApprovalBatch, undoApprovalBatch } = await import("../server/discovery/batch-service.js");
 const { UpstreamError } = await import("../server/hardening.js");
+const { importSwitchList } = await import("../server/discovery/switch-list.js");
 const { diffLines } = await import("../server/configs.js");
 after(() => {
   db.close();
@@ -195,4 +196,16 @@ it("retires a switch whose record is already gone from NetBox", async () => {
     throw new UpstreamError("NetBox does not answer.");
   };
   await assert.rejects(retireInNetbox(1, broken as never));
+});
+
+it("keeps switches from an imported list out of NetBox until a scan confirms them", async () => {
+  importSwitchList([{ hostname: "from-list", ip: "10.0.9.9" }]);
+  const names: unknown[] = [];
+  await syncNetbox((async (p: string, method = "GET", body?: { name?: string }) => {
+    if (method === "GET") return { results: [], next: null };
+    if (p === "dcim/devices/") names.push(body?.name);
+    return { id: 900 + names.length };
+  }) as never);
+  assert.ok(!names.includes("from-list"));
+  assert.ok(listManagedDevices().some((d) => d.hostname === "from-list"));
 });

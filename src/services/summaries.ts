@@ -341,3 +341,19 @@ export function buildTrace(effective: SwitchDevice[], deviceId: string): Unreach
     upstreamPort: upstreamPortLabel,
   };
 }
+
+/** Buildings the 3D campus viewer can show switches in. */
+const MAP_BUILDINGS = new Set<string>(["nub", "nb", "sb", "eb", "gc"]);
+
+/** Switches per building and floor for the 3D campus viewer, and the names it has no place for. */
+export function switchesForMap(devices: SwitchDevice[]) {
+  const buildings: Record<string, Record<string, Array<{ name: string; status: string }>>> = {};
+  const missing: string[] = [];
+  for (const d of devices) {
+    const { buildingCode: b, floor } = d.location;
+    if (MAP_BUILDINGS.has(b) && floor) {
+      ((buildings[b] ??= {})[floor] ??= []).push({ name: d.hostname, status: d.effectiveStatus });
+    } else missing.push(d.hostname);
+  }
+  return { buildings, missing };
+}

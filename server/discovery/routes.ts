@@ -45,6 +45,7 @@ import {
   UnattachedLiveScanTransport,
   type ScanTransport,
 } from "./scan-engine.js";
+import { importSwitchList } from "./switch-list.js";
 import { listSshHostKeys, reTrustSshHostKey } from "./tofu.js";
 
 export interface DiscoveryAuthedUser {
@@ -774,6 +775,32 @@ export function registerDiscoveryRoutes<
       }
 
       res.status(400).json({ error: "Invalid triage action or empty candidate list." });
+    },
+  );
+
+  // An existing switch list, loaded before the first scan
+  app.post(
+    "/api/discovery/import",
+    requireAuth,
+    requireRole(["admin"]),
+    requireMfaForMutations,
+    (req: DiscoveryAuthedRequest, res) => {
+      const user = req.nodeusUser!;
+      try {
+        const result = importSwitchList((req.body as { switches?: unknown } | undefined)?.switches);
+        recordAuditEvent({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          action: "switch_list_imported",
+          target: `${result.added} switches`,
+          ipAddress: getClientIp(req),
+          outcome: "success",
+          metadata: { added: result.added, known: result.known, refused: result.problems.length },
+        });
+        res.json({ ok: true, ...result });
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : "Could not read the switch list." });
+      }
     },
   );
 

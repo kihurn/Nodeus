@@ -54,7 +54,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-const load = async (u) => (await fetch(u, { cache: 'no-cache' })).json();
+const load = async (u) => {
+  const r = await fetch(u, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`);   // a missing file can still answer with JSON
+  return r.json();
+};
 const campus = await load('campus.json');
 const appFloors = (await load(campus.appFloors)).buildings;   // provisional shapes traced from the campus app
 const H = campus.floorHeight;

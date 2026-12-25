@@ -31,7 +31,9 @@ export type EffectiveDeviceStatus =
   | "maintenance"
   | "unknown"
   | "prepared";
-export type CampusFloor = "LG" | "G" | "1" | "2" | "3" | "4" | "5";
+export type CampusFloor =
+  | "B2" | "B1" | "LG" | "G" | "M"
+  | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12";
 export type BuildingCode = "nb" | "sb" | "nub" | "eb" | "gc";
 
 export type SshTriggerType =

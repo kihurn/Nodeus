@@ -325,6 +325,13 @@ export function initDiscoverySchema(): void {
       previous_fingerprint_sha256 TEXT
     );
   `);
+  // Columns added after the first release. imported_json keeps a switch as it was on the imported list.
+  for (const column of ["imported_json TEXT", "netbox_id INTEGER", "netbox_added INTEGER"]) {
+    const name = column.split(" ")[0];
+    if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = ?`).get(name)) {
+      db.exec(`ALTER TABLE managed_devices ADD COLUMN ${column}`);
+    }
+  }
 }
 
 initDiscoverySchema();

@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
 import { recordAuditEvent } from "../security-audit.js";
+import { findImported, restoreImported } from "./switch-list.js";
+import { listManagedDevices } from "./db.js";
 import type {
   BatchType,
   DiscoveryBatchRow,
@@ -158,8 +160,19 @@ export function commitApprovalBatch(input: {
       createdMapByHostname.set(ex.mgmt_ip, ex.id);
     }
 
+    const confirmStmt = db.prepare(
+      `UPDATE managed_devices SET
+         hostname = ?, mgmt_ip = ?, chassis_serial = ?, vendor = ?, os_version = ?, model = COALESCE(?, model), role = ?,
+         building = COALESCE(?, building), floor = COALESCE(?, floor), approved_batch_id = ?,
+         manual_notes = COALESCE(?, manual_notes), polling_enabled = 1, source = 'discovery', updated_at = ?
+       WHERE id = ?`,
+    );
+    const deviceIds = new Map<string, string>();
+
     for (const c of candidates) {
-      const deviceId = `dev-${c.id}`;
+      const imported = findImported(listManagedDevices(), c.mgmt_ip, c.hostname);
+      const deviceId = imported?.id ?? `dev-${c.id}`;
+      deviceIds.set(c.id, deviceId);
       // Guard unique chassis_serial collisions cleanly
       const normalizedSerial = c.chassis_serial?.trim() ? c.chassis_serial.trim() : null;
       if (normalizedSerial) {
@@ -173,7 +186,23 @@ export function commitApprovalBatch(input: {
         }
       }
 
-      insertDeviceStmt.run(
+      if (imported) {
+        confirmStmt.run(
+          c.hostname,
+          c.mgmt_ip,
+          normalizedSerial,
+          c.vendor,
+          c.os_version ?? null,
+          c.model ?? null,
+          c.role,
+          c.building ?? null,
+          c.floor ?? null,
+          batchId,
+          c.manual_notes ?? null,
+          now,
+          deviceId,
+        );
+      } else insertDeviceStmt.run(
         deviceId,
         c.hostname,
         c.mgmt_ip,
@@ -219,7 +248,7 @@ export function commitApprovalBatch(input: {
         createdMapByHostname.get(ref.toLowerCase()) ??
         createdMapByHostname.get(ref) ??
         null;
-      const childId = `dev-${c.id}`;
+      const childId = deviceIds.get(c.id)!;
       if (!parentId || parentId === childId) continue;
 
       setParentStmt.run(parentId, childId);
@@ -357,7 +386,8 @@ export function undoApprovalBatch(
       removedLinks = linkInfo.changes;
     }
 
-    // 4. Remove rolled-back devices
+    // 4. Remove rolled-back devices; the ones from an imported list go back to the list
+    restoreImported(batchId);
     db.prepare(`DELETE FROM managed_devices WHERE approved_batch_id = ?`).run(batchId);
 
     // 5. Mark batch undone

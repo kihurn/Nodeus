@@ -665,6 +665,8 @@ export function App() {
       {activeTab === "campus-map" && (
         <CampusMapView
           allowSunwayMap={allowSunwayMap}
+          devices={displayDevices}
+          onSelectDevice={handleSelectDevice}
           onOpenTopology={() => setActiveTab("topology")}
         />
       )}

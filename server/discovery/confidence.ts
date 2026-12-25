@@ -169,7 +169,7 @@ export function evaluateDiscoveryConfidence(
       passed: input.hostnameMatched,
       weight: 20,
       detail: input.hostnameMatched
-        ? "Matches the site's configured naming convention."
+        ? "Matches the site's naming convention or its imported switch list."
         : "Does not match the configured hostname template.",
     },
     {

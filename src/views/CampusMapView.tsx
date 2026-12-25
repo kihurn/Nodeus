@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { SwitchDevice } from "../types/nodeus";
+import { switchesForMap } from "../services/summaries";
 import { AlertTriangle, ExternalLink, GitBranch, Map as MapIcon, RefreshCw } from "lucide-react";
 
 type MapViewerMode = "campus" | "college-floors";
@@ -16,11 +18,17 @@ interface MapLoadFailure {
 
 export interface CampusMapViewProps {
   allowSunwayMap?: boolean;
+  devices?: SwitchDevice[];
+  onSelectDevice?: (deviceId: string) => void;
   onOpenTopology?: () => void;
 }
 
+const NO_DEVICES: SwitchDevice[] = [];
+
 export function CampusMapView({
   allowSunwayMap = false,
+  devices = NO_DEVICES,
+  onSelectDevice,
   onOpenTopology,
 }: CampusMapViewProps) {
   const [mode, setMode] = useState<MapViewerMode>("campus");
@@ -30,6 +38,7 @@ export function CampusMapView({
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const activeUrl = VIEWER_URLS[mode];
+  const onMap = useMemo(() => switchesForMap(devices), [devices]);
 
   useEffect(() => {
     if (!allowSunwayMap) return;
@@ -72,14 +81,26 @@ export function CampusMapView({
 
   // Listen for nodeus:ready from campus/index.html and detect stalled/blocked renders
   useEffect(() => {
+    const frame = () => iframeRef.current?.contentWindow;
+    // Names and status only. Sent when empty too: that clears the map's own sample switches.
+    const send = () =>
+      frame()?.postMessage({ type: "nodeus:switches", v: 1, buildings: onMap.buildings }, window.location.origin);
     const onMessage = (event: MessageEvent) => {
-      if (event.data && typeof event.data === "object" && (event.data as { type?: string }).type === "nodeus:ready") {
+      if (event.source !== frame() || !event.data || typeof event.data !== "object") return;
+      const { type, name } = event.data as { type?: string; name?: unknown };
+      if (type === "nodeus:ready") {
         frameReadyRef.current = true;
+        send();
+      }
+      if (type === "nodeus:select") {
+        const hit = devices.find((d) => d.hostname === name);
+        if (hit) onSelectDevice?.(hit.id);
       }
     };
     window.addEventListener("message", onMessage);
+    if (frameReadyRef.current) send();
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [devices, onMap, onSelectDevice]);
 
   if (!allowSunwayMap) {
     return (
@@ -209,20 +230,25 @@ export function CampusMapView({
             </button>
           </div>
 
-          <a
-            href={activeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
-          >
-            <span>Open 3D Map in New Tab</span>
-            <ExternalLink className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
-          </a>
+          {/* On its own, the campus viewer has no live switches and would show samples */}
+          {mode === "college-floors" && (
+            <a
+              href={activeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+            >
+              <span>Open 3D Map in New Tab</span>
+              <ExternalLink className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+            </a>
+          )}
         </div>
 
-        <span className="font-mono text-[11px] text-[#6e6a62] hidden sm:inline truncate">
-          {activeUrl}
-        </span>
+        {mode === "campus" && onMap.missing.length > 0 && (
+          <span className="text-xs text-[#6e6a62]" title={onMap.missing.join("\n")}>
+            {onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have
+          </span>
+        )}
       </div>
 
       {/* Visible error banner if endpoint or iframe render fails */}

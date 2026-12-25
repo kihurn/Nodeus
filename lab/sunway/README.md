@@ -14,4 +14,6 @@ Run order, inside the `ideabase-lab` distro, after `../up.sh`:
 5. `NETBOX_SITE=Sunway sh ../../sync/run.sh`, then load the tokens and seed the APs:
    `set -a; . ../../.env; set +a; NETBOX_SITE=Sunway python3 seed_aps.py`.
 
+`python3 export_list.py` writes `data/nodeus-import.json`, the switch list the Nodeus setup page loads on a real install.
+
 `sh down.sh` removes the switches.

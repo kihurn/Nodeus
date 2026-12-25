@@ -7,7 +7,7 @@ import {
   toSwitchDevice,
   type ManagedDeviceApiRow,
 } from "../src/services/liveDataAdapter";
-import { buildBuildingSummaries, buildTrace } from "../src/services/summaries";
+import { buildBuildingSummaries, buildTrace, switchesForMap } from "../src/services/summaries";
 import type { CampusLogEntry } from "../src/types/nodeus";
 import { bucketEvents } from "../src/utils/eventBuckets";
 
@@ -165,5 +165,17 @@ describe("2 hour event volume", () => {
     const buckets = bucketEvents([log("2026-01-01T08:00:00Z"), log("2026-01-01T10:05:00Z")], now);
     assert.equal(buckets[0].info, 1);
     assert.equal(buckets.reduce((n, b) => n + b.info, 0), 1);
+  });
+});
+
+describe("3D campus map", () => {
+  it("places switches by building and floor, and names the ones it has no place for", () => {
+    const { buildings, missing } = switchesForMap([
+      toSwitchDevice(row("a", "up", { building: "University Building", floor: "12" })),
+      toSwitchDevice(row("b", "down", { building: "SET", floor: "1" })),
+      toSwitchDevice(row("c", "unknown", { building: "nb", floor: null })),
+    ]);
+    assert.deepEqual(buildings, { nub: { "12": [{ name: "a", status: "up" }] } });
+    assert.deepEqual(missing, ["b", "c"]);
   });
 });

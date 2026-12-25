@@ -35,6 +35,21 @@ nodeus demo --port 3001        # Ephemeral tmpfs demo sandbox (never touches liv
 nodeus demo --stop
 ```
 
+### Starting with an existing switch list and the 3D campus map
+On the first page of the setup (Discovery), choose the switch list under **Existing switch list**. It adds the switches with their building and floor, and fills in the site name, subnets, starting switches and map setting. Check them and press **Save & Continue**, enter the read-only login, then scan.
+
+- Nothing is contacted before the scan. Listed switches show as "Not checked" and raise no alarm.
+- An address that answers the scan is watched from then on. One that never answers stays "Not checked": probably an old entry.
+- Approving a scanned switch updates its entry on the list instead of adding it twice. The scan reads the real cable links; the list has none.
+- Listed switches go to NetBox only after you approve them.
+
+The file is JSON. Only `switches` with an `ip` is required:
+```json
+{"siteName": "Head office", "map": true, "cidrs": ["10.0.0.0/24"], "seedIps": ["10.0.0.1"],
+ "switches": [{"hostname": "nb-level_1-sw_01", "ip": "10.0.0.11", "model": "", "building": "North Building", "floor": "1"}]}
+```
+A real list holds addresses, so keep it out of Git and carry it to the server yourself.
+
 ### Connecting NetBox, Oxidized and the AI
 Add these lines to `~/.nodeus/nodeus.env` (not the `.env` in the repo, which is for development and the lab), then run `nodeus start` again:
 ```ini

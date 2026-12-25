@@ -240,6 +240,44 @@ export function OnboardingWizard({
     }
   };
 
+  const handleSwitchList = async (file: File) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const list = JSON.parse(await file.text()) as { siteName?: string; map?: boolean; cidrs?: string[]; seedIps?: string[] };
+      const res = await apiFetch("/api/discovery/import", { method: "POST", body: JSON.stringify(list) });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        added?: number;
+        known?: number;
+        problems?: string[];
+      };
+      if (!res.ok) throw new Error(data.error || `Import failed (HTTP ${res.status}).`);
+      if (list.siteName) setSiteName(list.siteName);
+      if (list.map) setShowMap(true);
+      if (list.cidrs?.length) setCidrsInput(list.cidrs.join(", "));
+      if (list.seedIps?.length) {
+        setSeedIpsInput(list.seedIps.join(", "));
+        setPreflightIp(list.seedIps[0]);
+      }
+      const refused = data.problems ?? [];
+      setNotice({
+        kind: refused.length ? "error" : "ok",
+        text: `${data.added} switches added, ${data.known} already known. They stay "Not checked" until a scan finds them.${
+          refused.length ? ` ${refused.length} refused: ${refused.slice(0, 3).join(" ")}` : ""
+        }`,
+      });
+      await onManagedChanged();
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof SyntaxError ? "This file is not a switch list (JSON)." : (err as Error).message,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handlePreviewHostnames = async () => {
     setPreviewError(null);
     try {
@@ -545,6 +583,26 @@ export function OnboardingWizard({
                 placeholder="Primary Site"
                 className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
               />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="switch-list-input" className="text-xs font-semibold text-[#0e0e10]">
+                Existing switch list (optional)
+              </label>
+              <input
+                id="switch-list-input"
+                type="file"
+                accept=".json,application/json"
+                disabled={busy || isSandbox || !isAdmin}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void handleSwitchList(file);
+                }}
+                className="block w-full text-xs text-[#52525b]"
+              />
+              <p className="text-[11px] text-[#71717a]">
+                Adds the switches and fills in this page. Nothing is contacted until you start a scan.
+              </p>
             </div>
             <label className="flex items-center gap-2 text-xs text-[#52525b]">
               <input

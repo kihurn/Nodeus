@@ -29,6 +29,7 @@ const {
   previewHostnamePattern,
   validateSafeRegex,
 } = await import("../server/discovery/hostname-parser.js");
+const { importSwitchList } = await import("../server/discovery/switch-list.js");
 const { evaluateDiscoveryConfidence } = await import("../server/discovery/confidence.js");
 const {
   getSshHostKeyByIp,
@@ -560,5 +561,67 @@ describe("Scan and sandbox routes", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("Existing switch list", () => {
+  const actor = { email: "admin@test.local" };
+  const list = [
+    { hostname: "nb-level_lg-lab_01", ip: "10.60.0.11", model: "Dell N1548", building: "North Building", floor: "LG" },
+    { hostname: "old-name", ip: "10.60.0.12", building: "South Building", floor: "3" },
+    { hostname: "", ip: "10.60.0.13" },
+    { hostname: "sb-l2-sw-01", ip: "10.60.0.15", building: "South Building", floor: "2" },
+    { hostname: "outside", ip: "8.8.8.8" },
+  ];
+  const at = (ip: string) => listManagedDevices().filter((d) => d.mgmt_ip === ip);
+
+  it("adds switches once, refuses public addresses and does not contact the rest", () => {
+    const first = importSwitchList(list);
+    assert.deepEqual([first.added, first.known, first.problems.length], [4, 0, 1]);
+    assert.deepEqual(importSwitchList(list).known, 4);
+    assert.equal(at("10.60.0.13")[0].hostname, "10.60.0.13");
+    assert.ok(listManagedDevices().filter((d) => d.source === "import").every((d) => d.status === "unknown" && !d.polling_enabled));
+    assert.throws(() => importSwitchList({}), /switches/);
+  });
+
+  it("updates listed switches on a scan instead of adding them again, and undo puts the list back", async () => {
+    updateSiteProfile({ hostnamePatternMode: "standard" }, "admin@test.local");
+    const host = (hostname: string, n: number, parentRef: string | null) => ({
+      hostname, mgmtIp: `10.60.0.${n}`, cidr: "10.60.0.0/24", chassisSerial: `LIST-${n}`, vendor: "huawei_vrp" as const,
+      model: "S5735", osVersion: "V200", parentRef, sshVerified: true, hostKeyFingerprintSha256: `SHA256:LIST_${n}`,
+    });
+    const scan = await executeDiscoveryScan({
+      cidrs: ["10.60.0.0/24"],
+      seedIps: ["10.60.0.11"],
+      transport: new SimulatedScanTransport({
+        hosts: [host("NB-level_lg-lab_01", 11, "new-name"), host("new-name", 12, null), host("extra", 14, "new-name"), host("sb-l2-sw-01", 15, null)],
+      }),
+      actor,
+    });
+    const found = (ip: string) => scan.candidates.find((c) => c.mgmt_ip === ip)!;
+    // Same name and address: confirmed, with the place from the list. A new name is for a person to check.
+    assert.equal(found("10.60.0.11").dedup_match_id, null);
+    assert.ok(found("10.60.0.11").confidence_score >= 90);
+    assert.equal(found("10.60.0.11").floor, "LG");
+    assert.equal(found("10.60.0.12").dedup_reason, "mgmt_ip");
+    // The list's building name wins over the short code in the switch name
+    assert.equal(found("10.60.0.15").building, "South Building");
+    // Answered addresses are watched from now on; the one that did not answer stays "not checked"
+    assert.deepEqual([at("10.60.0.11")[0].polling_enabled, at("10.60.0.13")[0].polling_enabled], [1, 0]);
+
+    const before = countManagedDevices();
+    const id = at("10.60.0.11")[0].id;
+    const { batch } = commitApprovalBatch({ candidateIds: scan.candidates.map((c) => c.id), batchType: "manual_approved", actor });
+    assert.equal(countManagedDevices(), before + 1);
+    const known = at("10.60.0.11")[0];
+    assert.deepEqual([known.id, known.model, known.building, known.source], [id, "S5735", "North Building", "discovery"]);
+    assert.deepEqual([at("10.60.0.12")[0].hostname, at("10.60.0.12")[0].floor], ["new-name", "3"]);
+    assert.equal(known.parent_device_id, at("10.60.0.12")[0].id);
+
+    undoApprovalBatch(batch.id, actor);
+    assert.equal(countManagedDevices(), before);
+    const back = at("10.60.0.12")[0];
+    assert.deepEqual([back.hostname, back.source, back.chassis_serial, back.polling_enabled], ["old-name", "import", null, 0]);
+    assert.equal(at("10.60.0.11")[0].parent_device_id, null);
   });
 });

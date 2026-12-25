@@ -446,7 +446,7 @@ export function TopologyView({
           mode === "scale"
             ? {
                 buildingCode: code,
-                label: BUILDING_DIRECTORY[code],
+                label: buildingName.get(code) ?? code,
                 total: scaleStat.switches + scaleStat.aps,
                 degraded: scaleStat.swDeg + scaleStat.apDeg,
                 down: scaleStat.swDown,
@@ -480,7 +480,7 @@ export function TopologyView({
             cluster: {
               buildingCode: code,
               role: "access",
-              label: `${BUILDING_DIRECTORY[code]} Switches`,
+              label: `${buildingName.get(code) ?? code} Switches`,
               total: scaleStat.switches,
               degraded: scaleStat.swDeg,
               down: scaleStat.swDown,
@@ -507,7 +507,7 @@ export function TopologyView({
               cluster: {
                 buildingCode: code,
                 role: "ap",
-                label: `${BUILDING_DIRECTORY[code]} APs`,
+                label: `${buildingName.get(code) ?? code} APs`,
                 total: scaleStat.aps,
                 degraded: scaleStat.apDeg,
                 down: 0,

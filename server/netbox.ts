@@ -16,15 +16,6 @@ const SITE = (process.env.NETBOX_SITE || "Lab").trim();
 
 export const netboxConfigured = Boolean(URL_BASE && TOKEN);
 
-if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = 'netbox_id'`).get()) {
-  db.exec(`ALTER TABLE managed_devices ADD COLUMN netbox_id INTEGER`);
-}
-
-// Set when Nodeus made the record. Undoing a batch leaves records alone that were there before.
-if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = 'netbox_added'`).get()) {
-  db.exec(`ALTER TABLE managed_devices ADD COLUMN netbox_added INTEGER`);
-}
-
 export interface NbDevice {
   id: number;
   status?: { value: string };
@@ -241,7 +232,8 @@ export function keptInNetbox(batchId: string): string[] {
   return (
     db
       .prepare(
-        `SELECT hostname FROM managed_devices WHERE approved_batch_id = ? AND netbox_id IS NOT NULL AND netbox_added IS NOT 1`,
+        `SELECT hostname FROM managed_devices WHERE approved_batch_id = ? AND netbox_id IS NOT NULL AND netbox_added IS NOT 1
+           AND imported_json IS NULL`,
       )
       .all(batchId) as Array<{ hostname: string }>
   ).map((d) => d.hostname);
@@ -306,7 +298,8 @@ async function doSync(nb: Fetcher): Promise<void> {
     rows = listManagedDevices();
     const linked = new Set(records.map((r) => match(r, rows)?.id));
     const live = listLiveDevices();
-    const missing = live.filter((d) => !linked.has(d.id));
+    // An imported list can be out of date: only what a scan confirmed goes into NetBox
+    const missing = live.filter((d) => !linked.has(d.id) && d.source !== "import");
     let added = 0;
     for (const d of missing) {
       // One record NetBox refuses must not hold back the others
