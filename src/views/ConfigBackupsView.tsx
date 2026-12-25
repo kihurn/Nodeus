@@ -58,41 +58,41 @@ export function ConfigBackupsView({
   return (
     <div className="space-y-5">
       {/* Header Strip */}
-      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-base font-semibold text-[#0e0e10]">
+            <h2 className="text-base font-semibold text-ink">
               Config Backups
             </h2>
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-0.5 font-mono text-[11px] text-[#54514b]">
-              <History className="h-3 w-3 text-[#059669]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-inset px-2.5 py-0.5 font-mono text-[11px] text-ink-soft">
+              <History className="h-3 w-3 text-up" aria-hidden="true" />
               1–6h SSH Snapshots
             </span>
           </div>
-          <p className="text-xs text-[#6e6a62]">
+          <p className="text-xs text-ink-muted">
             Running configurations captured via read-only SSH.
           </p>
         </div>
 
         <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
-          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-2">
-            <span className="text-[#6e6a62]">Tracked: </span>
-            <span className="font-semibold text-[#0e0e10]">{snapshots.length}</span>
+          <div className="rounded-md border border-hairline bg-canvas px-3 py-2">
+            <span className="text-ink-muted">Tracked: </span>
+            <span className="font-semibold text-ink">{snapshots.length}</span>
           </div>
-          <div className="rounded-md border border-[#c4c4ca] bg-[#e9e9eb] px-3 py-2">
-            <span className="text-[#b45309]">With Diffs: </span>
-            <span className="font-semibold text-[#0e0e10]">{totalChangedSwitches}</span>
+          <div className="rounded-md border border-strong bg-inset px-3 py-2">
+            <span className="text-warn-ink">With Diffs: </span>
+            <span className="font-semibold text-ink">{totalChangedSwitches}</span>
           </div>
         </div>
       </section>
 
       {/* Split Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <section className="xl:col-span-4 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden">
-          <div className="border-b border-[#d7d7db] p-3.5 space-y-2.5 bg-[#f0f0f1]">
+        <section className="xl:col-span-4 rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden">
+          <div className="border-b border-hairline p-3.5 space-y-2.5 bg-canvas">
             <div className="relative flex items-center">
               <Search
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#6e6a62]"
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
                 aria-hidden="true"
               />
               <input
@@ -101,29 +101,29 @@ export function ConfigBackupsView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter device, IP, SHA..."
                 aria-label="Filter config snapshots"
-                className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] pl-8 pr-3 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:outline-none"
+                className="w-full rounded-md border border-hairline bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:outline-none"
               />
             </div>
 
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="inline-flex items-center gap-2 text-[#54514b] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-ink-soft cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={changedOnly}
                   onChange={(e) => setChangedOnly(e.target.checked)}
-                  className="rounded border-[#c4c4ca] text-[#0e0e10] focus:ring-[#fcbd1c]"
+                  className="rounded border-strong text-ink focus:ring-gold"
                 />
                 <span>Only diffs ({totalChangedSwitches})</span>
               </label>
-              <span className="font-mono text-[11px] text-[#6e6a62] tabular-nums">
+              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                 {filteredSnapshots.length}/{snapshots.length}
               </span>
             </div>
           </div>
 
-          <div className="nodeus-stagger divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
+          <div className="nodeus-stagger divide-y divide-hairline/70 max-h-[620px] overflow-y-auto">
             {filteredSnapshots.length === 0 ? (
-              <p className="p-4 text-xs text-[#6e6a62]">No matching snapshots found.</p>
+              <p className="p-4 text-xs text-ink-muted">No matching snapshots found.</p>
             ) : (
               filteredSnapshots.map((snap) => {
                 const selected = activeSnapshot?.deviceId === snap.deviceId;
@@ -134,25 +134,25 @@ export function ConfigBackupsView({
                     onClick={() => setSelectedDeviceId(snap.deviceId)}
                     className={`w-full text-left px-4 py-3 transition-colors space-y-1 border-l-2 ${
                       selected
-                        ? "bg-[#e9e9eb] border-l-[#0e0e10]"
-                        : "border-l-transparent hover:bg-[#e9e9eb]/70"
+                        ? "bg-inset border-l-ink"
+                        : "border-l-transparent hover:bg-inset/70"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#0e0e10] truncate">
+                      <span className="font-mono text-xs font-semibold text-ink truncate">
                         {snap.hostname}
                       </span>
                       {snap.changedLinesCount > 0 ? (
-                        <span className="rounded border border-[#c4c4ca] bg-[#e9e9eb] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0e0e10] whitespace-nowrap">
+                        <span className="rounded border border-strong bg-inset px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink whitespace-nowrap">
                           {snap.changedLinesCount} diff
                         </span>
                       ) : (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#059669] whitespace-nowrap">
+                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-up whitespace-nowrap">
                           synced
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#6e6a62]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span className="truncate">
                         {snap.building} · {floorLabel(snap.floor)}
                       </span>
@@ -160,7 +160,7 @@ export function ConfigBackupsView({
                         {formatRelativeTime(snap.lastChangedAt, nowMs)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#6e6a62]">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-ink-muted">
                       <span>{snap.ip}</span>
                       <span>sha:{snap.sha256Short}</span>
                     </div>
@@ -171,24 +171,24 @@ export function ConfigBackupsView({
           </div>
         </section>
 
-        <section className="xl:col-span-8 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden">
+        <section className="xl:col-span-8 rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden">
           {activeSnapshot ? (
             <>
-              <div className="border-b border-[#d7d7db] px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-[#f0f0f1]">
+              <div className="border-b border-hairline px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-canvas">
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <FileCode2 className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
-                    <h3 className="font-mono text-sm font-semibold text-[#0e0e10]">
+                    <FileCode2 className="h-4 w-4 text-warn shrink-0" aria-hidden="true" />
+                    <h3 className="font-mono text-sm font-semibold text-ink">
                       {activeSnapshot.hostname}
                     </h3>
-                    <span className="font-mono text-xs text-[#6e6a62]">
+                    <span className="font-mono text-xs text-ink-muted">
                       {activeSnapshot.ip}
                     </span>
-                    <span className="rounded border border-[#d7d7db] bg-[#ffffff] px-1.5 py-0.5 font-mono text-[10px] text-[#54514b]">
+                    <span className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-soft">
                       {activeSnapshot.baselineTag}
                     </span>
                   </div>
-                  <p className="text-xs text-[#6e6a62]">
+                  <p className="text-xs text-ink-muted">
                     {activeSnapshot.building} · {floorLabel(activeSnapshot.floor)} · {activeSnapshot.vendor} ({activeSnapshot.osVersion})
                   </p>
                 </div>
@@ -198,7 +198,7 @@ export function ConfigBackupsView({
                     <button
                       type="button"
                       onClick={() => onSelectDevice(activeSnapshot.deviceId)}
-                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+                      className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-inset transition-colors whitespace-nowrap"
                     >
                       Inspect
                     </button>
@@ -206,7 +206,7 @@ export function ConfigBackupsView({
                   <button
                     type="button"
                     onClick={() => setProposeOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-ink bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors whitespace-nowrap"
                   >
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Preview Change</span>
@@ -219,7 +219,7 @@ export function ConfigBackupsView({
               </div>
             </>
           ) : (
-            <div className="p-6 text-xs text-[#6e6a62]">
+            <div className="p-6 text-xs text-ink-muted">
               Select a snapshot to inspect its configuration diff.
             </div>
           )}

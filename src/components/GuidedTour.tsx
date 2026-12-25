@@ -92,7 +92,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
       {rect ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-lg ring-2 ring-[#fcbd1c] shadow-[0_0_0_9999px_rgba(23,22,20,0.55)]"
+          className="pointer-events-none fixed rounded-lg ring-2 ring-gold shadow-[0_0_0_9999px_rgba(14,14,16,0.55)]"
           style={{
             left: rect.left - 4,
             top: rect.top - 4,
@@ -101,23 +101,23 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
           }}
         />
       ) : (
-        <div aria-hidden="true" className="fixed inset-0 bg-[#17171a]/55" />
+        <div aria-hidden="true" className="fixed inset-0 bg-side/55" />
       )}
 
       <div
         ref={cardRef}
-        className="fixed rounded-lg border border-[#d7d7db] bg-white p-5 text-[#0e0e10] shadow-xl"
+        className="fixed rounded-lg border border-hairline bg-surface p-5 text-ink shadow-xl"
         style={{ ...position, width }}
       >
         <div aria-live="polite">
           <div key={index} className="nodeus-fade-in">
-            <p className="font-mono text-[11px] tabular-nums text-[#6e6a62]">
+            <p className="font-mono text-[11px] tabular-nums text-ink-muted">
               {index + 1} of {steps.length}
             </p>
             <h2 id="tour-title" className="mt-1 text-base font-semibold tracking-tight">
               {step.title}
             </h2>
-            <p id="tour-body" className="mt-1.5 text-[13px] leading-relaxed text-[#54514b]">
+            <p id="tour-body" className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
               {step.body}
             </p>
           </div>
@@ -126,7 +126,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
           <button
             type="button"
             onClick={onClose}
-            className={`rounded-md px-2 py-1.5 text-xs text-[#6e6a62] hover:text-[#0e0e10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 ${last ? "invisible" : ""}`}
+            className={`rounded-md px-2 py-1.5 text-xs text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${last ? "invisible" : ""}`}
           >
             Skip
           </button>
@@ -135,7 +135,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
               <button
                 type="button"
                 onClick={() => go(-1)}
-                className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium hover:bg-[#f0f0f1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+                className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
               >
                 Back
               </button>
@@ -144,7 +144,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
               ref={nextRef}
               type="button"
               onClick={() => (last ? onClose() : go(1))}
-              className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2a2a2e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+              className="rounded-md border border-ink bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
             >
               {last ? "Done" : "Next"}
             </button>

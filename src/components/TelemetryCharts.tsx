@@ -45,7 +45,7 @@ export function MiniRttSparkline({ points, status }: MiniRttSparklineProps) {
   if (currentPath) segments.push(currentPath);
 
   const stroke =
-    status === "down" ? "#dc2626" : status === "degraded" ? "#d97706" : "#059669";
+    status === "down" ? "var(--color-down)" : status === "degraded" ? "var(--color-warn)" : "var(--color-up)";
 
   return (
     <svg
@@ -152,8 +152,8 @@ export function CampusLatencyAreaChart({
       >
         <defs>
           <linearGradient id="nodeusGoldFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fcbd1c" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#fcbd1c" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="var(--color-gold)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="var(--color-gold)" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -167,14 +167,14 @@ export function CampusLatencyAreaChart({
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#e5e5e7"
+                stroke="var(--color-inset)"
                 strokeWidth={1}
               />
               <text
                 x={padLeft - 6}
                 y={y + 3.5}
                 textAnchor="end"
-                fill="#6e6a62"
+                fill="var(--color-ink-muted)"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -192,7 +192,7 @@ export function CampusLatencyAreaChart({
               cx={padLeft + idx * stepX}
               cy={padTop + plotH - 3}
               r={compact ? 2.1 : 2.5}
-              fill="#dc2626"
+              fill="var(--color-down)"
               opacity={0.7}
             />
           ) : null,
@@ -202,7 +202,7 @@ export function CampusLatencyAreaChart({
         <path
           d={p95Path}
           fill="none"
-          stroke="#0e0e10"
+          stroke="var(--color-ink)"
           strokeWidth={compact ? 1.2 : 1.35}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -211,7 +211,7 @@ export function CampusLatencyAreaChart({
         <path
           d={avgPath}
           fill="none"
-          stroke="#fcbd1c"
+          stroke="var(--color-gold)"
           strokeWidth={compact ? 2 : 2.15}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -231,7 +231,7 @@ export function CampusLatencyAreaChart({
                 cx={lx}
                 cy={lyAvg}
                 r={4.2}
-                fill="#fcbd1c"
+                fill="var(--color-gold)"
                 fillOpacity={0.55}
                 className="nodeus-live-beacon"
               />
@@ -239,16 +239,16 @@ export function CampusLatencyAreaChart({
                 cx={lx}
                 cy={lyAvg}
                 r={3.2}
-                fill="#fcbd1c"
-                stroke="#0e0e10"
+                fill="var(--color-gold)"
+                stroke="var(--color-ink)"
                 strokeWidth={1.2}
               />
               <circle
                 cx={lx}
                 cy={lyP95}
                 r={2.5}
-                fill="#ffffff"
-                stroke="#0e0e10"
+                fill="var(--color-surface)"
+                stroke="var(--color-ink)"
                 strokeWidth={1.3}
               />
             </g>
@@ -261,7 +261,7 @@ export function CampusLatencyAreaChart({
               x={padLeft}
               y={height - 6}
               textAnchor="start"
-              fill="#6e6a62"
+              fill="var(--color-ink-muted)"
               fontSize="10"
               fontFamily="JetBrains Mono, monospace"
             >
@@ -271,7 +271,7 @@ export function CampusLatencyAreaChart({
               x={padLeft + midIdx * stepX}
               y={height - 6}
               textAnchor="middle"
-              fill="#6e6a62"
+              fill="var(--color-ink-muted)"
               fontSize="10"
               fontFamily="JetBrains Mono, monospace"
             >
@@ -281,7 +281,7 @@ export function CampusLatencyAreaChart({
               x={width - padRight}
               y={height - 6}
               textAnchor="end"
-              fill="#6e6a62"
+              fill="var(--color-ink-muted)"
               fontSize="10"
               fontFamily="JetBrains Mono, monospace"
             >
@@ -296,7 +296,7 @@ export function CampusLatencyAreaChart({
                 x={padLeft + idx * stepX}
                 y={height - 6}
                 textAnchor={idx === 0 ? "start" : idx === points.length - 1 ? "end" : "middle"}
-                fill="#6e6a62"
+                fill="var(--color-ink-muted)"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -313,7 +313,7 @@ export function CampusLatencyAreaChart({
               y1={padTop}
               x2={hoveredX}
               y2={padTop + plotH}
-              stroke="#c4c4ca"
+              stroke="var(--color-strong)"
               strokeWidth={1}
               strokeDasharray="2 2"
             />
@@ -321,16 +321,16 @@ export function CampusLatencyAreaChart({
               cx={hoveredX}
               cy={padTop + plotH - (hovered.avgRttMs / yMax) * plotH}
               r={3.8}
-              fill="#fcbd1c"
-              stroke="#0e0e10"
+              fill="var(--color-gold)"
+              stroke="var(--color-ink)"
               strokeWidth={1.3}
             />
             <circle
               cx={hoveredX}
               cy={padTop + plotH - (hovered.p95RttMs / yMax) * plotH}
               r={3}
-              fill="#ffffff"
-              stroke="#0e0e10"
+              fill="var(--color-surface)"
+              stroke="var(--color-ink)"
               strokeWidth={1.4}
             />
           </g>
@@ -339,18 +339,18 @@ export function CampusLatencyAreaChart({
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2 py-1 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2 py-1 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(24, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
           }}
         >
-          <div className="text-[#6e6a62]">{hovered.label}</div>
+          <div className="text-ink-muted">{hovered.label}</div>
           <div className="mt-0.5 flex items-center gap-2">
-            <span className="font-semibold text-[#b45309]">Avg {hovered.lossPct === 100 ? "—" : hovered.avgRttMs}</span>
-            <span className="text-[#0e0e10]">P95 {hovered.lossPct === 100 ? "—" : hovered.p95RttMs}</span>
+            <span className="font-semibold text-warn-ink">Avg {hovered.lossPct === 100 ? "—" : hovered.avgRttMs}</span>
+            <span className="text-ink">P95 {hovered.lossPct === 100 ? "—" : hovered.p95RttMs}</span>
             {hovered.lossPct > 0 && (
-              <span className="text-[#dc2626] font-medium">{hovered.lossPct}%</span>
+              <span className="text-down font-medium">{hovered.lossPct}%</span>
             )}
           </div>
         </div>
@@ -375,12 +375,12 @@ export function EventVolumeBars({ logs }: EventVolumeBarsProps) {
         const hPct = total === 0 ? 6 : Math.max(14, (total / maxTotal) * 100);
         const color =
           b.critical > 0
-            ? "bg-[#dc2626]"
+            ? "bg-down"
             : b.warning > 0
-              ? "bg-[#d97706]"
+              ? "bg-warn"
               : total > 0
-                ? "bg-[#0e0e10]/70"
-                : "bg-[#d7d7db]";
+                ? "bg-ink/70"
+                : "bg-hairline";
         return (
           <div
             key={b.label}
@@ -408,7 +408,7 @@ export function CrcErrorBars({ interfaces }: CrcErrorBarsProps) {
 
   if (withData.every((i) => i.crcErrors === 0 && i.inputErrors === 0)) {
     return (
-      <p className="text-[11px] text-[#6e6a62] font-mono">
+      <p className="text-[11px] text-ink-muted font-mono">
         0 CRC / input errors recorded across all polled interfaces.
       </p>
     );
@@ -419,17 +419,17 @@ export function CrcErrorBars({ interfaces }: CrcErrorBarsProps) {
       {withData.map((iface, idx) => {
         const total = iface.crcErrors + iface.inputErrors;
         const pct = total > 0 ? Math.max(6, (total / maxErr) * 100) : 0;
-        const barColor = total >= 1000 ? "bg-[#dc2626]" : total > 0 ? "bg-[#d97706]" : "bg-[#059669]";
+        const barColor = total >= 1000 ? "bg-down" : total > 0 ? "bg-warn" : "bg-up";
         return (
           <div key={iface.name} className="flex items-center gap-2.5 text-[11px] font-mono">
-            <span className="w-20 shrink-0 text-[#54514b] truncate">{iface.name}</span>
-            <span className="flex-1 h-2 rounded-full bg-[#e9e9eb] overflow-hidden">
+            <span className="w-20 shrink-0 text-ink-soft truncate">{iface.name}</span>
+            <span className="flex-1 h-2 rounded-full bg-inset overflow-hidden">
               <span
                 className={`block h-full rounded-full nodeus-bar-slide ${barColor}`}
                 style={{ width: `${pct}%`, animationDelay: `${idx * 40}ms` }}
               />
             </span>
-            <span className="w-24 shrink-0 text-right tabular-nums text-[#0e0e10]">
+            <span className="w-24 shrink-0 text-right tabular-nums text-ink">
               {iface.crcErrors} CRC
             </span>
           </div>
@@ -480,7 +480,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
   if (activePath) paths.push(activePath);
 
   const stroke =
-    status === "down" ? "#dc2626" : status === "degraded" ? "#d97706" : "#059669";
+    status === "down" ? "var(--color-down)" : status === "degraded" ? "var(--color-warn)" : "var(--color-up)";
 
   const handleMouseMove = (e: MouseEvent<SVGSVGElement>) => {
     if (points.length === 0) return;
@@ -518,14 +518,14 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#e5e5e7"
+                stroke="var(--color-inset)"
                 strokeWidth={1}
               />
               <text
                 x={padLeft - 7}
                 y={y + 3.5}
                 textAnchor="end"
-                fill="#6e6a62"
+                fill="var(--color-ink-muted)"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -556,7 +556,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
               cx={x}
               cy={y}
               r={pt.lossPct > 0 ? 3 : 1.75}
-              fill={pt.lossPct > 0 ? "#d97706" : stroke}
+              fill={pt.lossPct > 0 ? "var(--color-warn)" : stroke}
             />
           );
         })}
@@ -583,7 +583,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
           return (
             <g pointerEvents="none">
               <circle cx={lx} cy={ly} r={4} fill={stroke} fillOpacity={0.5} className="nodeus-live-beacon" />
-              <circle cx={lx} cy={ly} r={2.8} fill={stroke} stroke="#ffffff" strokeWidth={1.2} />
+              <circle cx={lx} cy={ly} r={2.8} fill={stroke} stroke="var(--color-surface)" strokeWidth={1.2} />
             </g>
           );
         })()}
@@ -595,7 +595,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
               y1={padTop}
               x2={hoveredX}
               y2={padTop + plotH}
-              stroke="#c4c4ca"
+              stroke="var(--color-strong)"
               strokeWidth={1}
               strokeDasharray="2 2"
             />
@@ -604,39 +604,39 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
                 cx={hoveredX}
                 cy={hoveredY}
                 r={4}
-                fill="#ffffff"
-                stroke="#0e0e10"
+                fill="var(--color-surface)"
+                stroke="var(--color-ink)"
                 strokeWidth={1.6}
               />
             )}
           </g>
         )}
 
-        <text x={padLeft} y={height - 6} fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           -12m
         </text>
-        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           -6m (30s interval)
         </text>
-        <text x={width - padRight} y={height - 6} textAnchor="end" fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           now
         </text>
       </svg>
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
           }}
         >
-          <div className="text-[#6e6a62]">{formatClock(hovered.ts)}</div>
+          <div className="text-ink-muted">{formatClock(hovered.ts)}</div>
           <div className="mt-0.5 flex items-center gap-2">
             <span className="font-semibold">
               {hovered.latencyMs !== null ? `${hovered.latencyMs} ms` : "timeout"}
             </span>
-            <span className={hovered.lossPct > 0 ? "text-[#b45309]" : "text-[#54514b]"}>
+            <span className={hovered.lossPct > 0 ? "text-warn-ink" : "text-ink-soft"}>
               {hovered.lossPct}% loss
             </span>
           </div>
@@ -710,8 +710,8 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
           const val = Math.round(yMax * t);
           return (
             <g key={t}>
-              <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="#e5e5e7" strokeWidth={1} />
-              <text x={padLeft - 7} y={y + 3.5} textAnchor="end" fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+              <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="var(--color-inset)" strokeWidth={1} />
+              <text x={padLeft - 7} y={y + 3.5} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
                 {val >= 1000 ? `${(val / 1000).toFixed(1)}G` : `${val}M`}
               </text>
             </g>
@@ -719,15 +719,15 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
         })}
 
         <path d={inArea} fill="rgba(14, 14, 16, 0.065)" className="nodeus-live-line" />
-        <path d={inPath} fill="none" stroke="#0e0e10" strokeWidth={1.75} strokeLinejoin="round" className="nodeus-live-line" />
-        <path d={outPath} fill="none" stroke="#059669" strokeWidth={1.6} strokeDasharray="4 2" strokeLinejoin="round" className="nodeus-live-line" />
+        <path d={inPath} fill="none" stroke="var(--color-ink)" strokeWidth={1.75} strokeLinejoin="round" className="nodeus-live-line" />
+        <path d={outPath} fill="none" stroke="var(--color-up)" strokeWidth={1.6} strokeDasharray="4 2" strokeLinejoin="round" className="nodeus-live-line" />
         {inSeries.length > 0 && (
           <g pointerEvents="none">
             <circle
               cx={padLeft + (inSeries.length - 1) * stepX}
               cy={padTop + plotH - (inSeries[inSeries.length - 1] / yMax) * plotH}
               r={3.8}
-              fill="#0e0e10"
+              fill="var(--color-ink)"
               fillOpacity={0.45}
               className="nodeus-live-beacon"
             />
@@ -735,42 +735,42 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
               cx={padLeft + (inSeries.length - 1) * stepX}
               cy={padTop + plotH - (inSeries[inSeries.length - 1] / yMax) * plotH}
               r={2.5}
-              fill="#0e0e10"
+              fill="var(--color-ink)"
             />
           </g>
         )}
 
         {hoverIdx !== null && (
           <g pointerEvents="none">
-            <line x1={hoveredX} y1={padTop} x2={hoveredX} y2={padTop + plotH} stroke="#c4c4ca" strokeWidth={1} strokeDasharray="2 2" />
-            {inVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (inVal / yMax) * plotH} r={3.5} fill="#ffffff" stroke="#0e0e10" strokeWidth={1.5} />}
-            {outVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (outVal / yMax) * plotH} r={3.5} fill="#ffffff" stroke="#059669" strokeWidth={1.8} />}
+            <line x1={hoveredX} y1={padTop} x2={hoveredX} y2={padTop + plotH} stroke="var(--color-strong)" strokeWidth={1} strokeDasharray="2 2" />
+            {inVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (inVal / yMax) * plotH} r={3.5} fill="var(--color-surface)" stroke="var(--color-ink)" strokeWidth={1.5} />}
+            {outVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (outVal / yMax) * plotH} r={3.5} fill="var(--color-surface)" stroke="var(--color-up)" strokeWidth={1.8} />}
           </g>
         )}
 
-        <text x={padLeft} y={height - 6} fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           -2h
         </text>
-        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           SNMPv3 IF-MIB Counters
         </text>
-        <text x={width - padRight} y={height - 6} textAnchor="end" fill="#6e6a62" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
           now
         </text>
       </svg>
 
       {hoverIdx !== null && inVal !== null && outVal !== null && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
           }}
         >
-          <div className="text-[#6e6a62]">{minutesAgo === 0 ? "now" : `-${minutesAgo}m`}</div>
+          <div className="text-ink-muted">{minutesAgo === 0 ? "now" : `-${minutesAgo}m`}</div>
           <div className="mt-0.5 flex items-center gap-2.5">
-            <span className="text-[#0e0e10] font-semibold">In {inVal}M</span>
-            <span className="text-[#059669] font-semibold">Out {outVal}M</span>
+            <span className="text-ink font-semibold">In {inVal}M</span>
+            <span className="text-up font-semibold">Out {outVal}M</span>
           </div>
         </div>
       )}

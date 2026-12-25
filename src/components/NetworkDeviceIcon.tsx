@@ -11,19 +11,19 @@ interface NetworkDeviceIconProps {
 }
 
 function getStroke(status?: EffectiveDeviceStatus | "healthy", selected?: boolean): string {
-  if (selected) return "#0e0e10";
-  if (status === "down") return "#dc2626";
-  if (status === "degraded") return "#d97706";
-  if (status === "unreachable" || status === "maintenance") return "#6e6a62";
-  return "#0e0e10";
+  if (selected) return "var(--color-ink)";
+  if (status === "down") return "var(--color-down)";
+  if (status === "degraded") return "var(--color-warn)";
+  if (status === "unreachable" || status === "maintenance") return "var(--color-ink-muted)";
+  return "var(--color-ink)";
 }
 
 function getFill(status?: EffectiveDeviceStatus | "healthy", selected?: boolean): string {
   if (selected) return "#fef3c7";
   if (status === "down") return "#fef2f2";
-  if (status === "degraded") return "#fffbeb";
-  if (status === "unreachable" || status === "maintenance") return "#e9e9eb";
-  return "#ffffff";
+  if (status === "degraded") return "var(--color-warn-soft)";
+  if (status === "unreachable" || status === "maintenance") return "var(--color-inset)";
+  return "var(--color-surface)";
 }
 
 /**
@@ -40,12 +40,12 @@ export function NetworkDeviceIcon({
   const stroke = getStroke(status, selected);
   const fill = getFill(status, selected);
   const accent = selected
-    ? "#fcbd1c"
+    ? "var(--color-gold)"
     : status === "down"
-      ? "#dc2626"
+      ? "var(--color-down)"
       : status === "degraded"
-        ? "#d97706"
-        : "#059669";
+        ? "var(--color-warn)"
+        : "var(--color-up)";
 
   return (
     <svg
@@ -65,7 +65,7 @@ export function NetworkDeviceIcon({
             strokeWidth="1.6"
             strokeLinejoin="round"
           />
-          <circle cx="14" cy="19" r="1.4" fill="#fcbd1c" />
+          <circle cx="14" cy="19" r="1.4" fill="var(--color-gold)" />
           <circle cx="18.5" cy="16.5" r="1.4" fill={accent} />
           <circle cx="22.5" cy="19.5" r="1.4" fill={stroke} />
         </>
@@ -87,7 +87,7 @@ export function NetworkDeviceIcon({
           <rect x="4" y="7.5" width="28" height="21" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
           <path d="M4 14.5h28M4 21.5h28" stroke={stroke} strokeWidth="1.2" strokeOpacity="0.65" />
           <path d="M13 7.5v7M23 7.5v7M18 14.5v7M13 21.5v7M23 21.5v7" stroke={stroke} strokeWidth="1.2" strokeOpacity="0.65" />
-          <rect x="5.5" y="9" width="6" height="4" fill="#fcbd1c" fillOpacity="0.75" />
+          <rect x="5.5" y="9" width="6" height="4" fill="var(--color-gold)" fillOpacity="0.75" />
           <rect x="19.5" y="16" width="11" height="4" fill={accent} fillOpacity="0.32" />
         </>
       )}
@@ -95,7 +95,7 @@ export function NetworkDeviceIcon({
       {kind === "load_balancer" && (
         <>
           <rect x="4.5" y="7" width="27" height="22" rx="3" fill={fill} stroke={stroke} strokeWidth="1.6" />
-          <circle cx="11" cy="18" r="2.2" fill="#fcbd1c" stroke={stroke} strokeWidth="1.2" />
+          <circle cx="11" cy="18" r="2.2" fill="var(--color-gold)" stroke={stroke} strokeWidth="1.2" />
           <path d="M13.5 18h4l5-5.5m0 0h-3m3 0v3" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M17.5 18h6.5m0 0-2-2m2 2-2 2" stroke={accent} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M17.5 18l5 5.5m0 0h-3m3 0v-3" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -108,7 +108,7 @@ export function NetworkDeviceIcon({
           <rect x="8.5" y="8.5" width="19" height="19" rx="1.5" stroke={stroke} strokeWidth="1" strokeOpacity="0.28" />
           <path d="M12 12l12 12M24 12L12 24" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" />
           <path d="M18 9v18M9 18h18" stroke={accent} strokeWidth="1.3" strokeLinecap="round" strokeOpacity="0.85" />
-          <circle cx="18" cy="18" r="3.2" fill="#fcbd1c" stroke={stroke} strokeWidth="1.3" />
+          <circle cx="18" cy="18" r="3.2" fill="var(--color-gold)" stroke={stroke} strokeWidth="1.3" />
         </>
       )}
 
@@ -117,7 +117,7 @@ export function NetworkDeviceIcon({
           <rect x="4" y="9" width="28" height="18" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
           <path d="M9 15h11m0 0-2.4-2.4M20 15l-2.4 2.4" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M27 21H16m0 0 2.4-2.4M16 21l2.4 2.4" stroke={accent} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="26.5" cy="14" r="1.5" fill="#fcbd1c" />
+          <circle cx="26.5" cy="14" r="1.5" fill="var(--color-gold)" />
         </>
       )}
 
@@ -136,10 +136,10 @@ export function NetworkDeviceIcon({
         <>
           <rect x="4" y="12" width="28" height="14" rx="2.2" fill={fill} stroke={stroke} strokeWidth="1.6" />
           <path d="M13 12V9.5M23 12V9.5" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
-          <path d="M15.5 7.5a3.5 3.5 0 0 1 5 0" stroke="#fcbd1c" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M15.5 7.5a3.5 3.5 0 0 1 5 0" stroke="var(--color-gold)" strokeWidth="1.5" strokeLinecap="round" />
           <path d="M13.5 5.3a6.5 6.5 0 0 1 9 0" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" strokeOpacity="0.55" />
           <circle cx="9.5" cy="19" r="1.6" fill={accent} />
-          <circle cx="14.5" cy="19" r="1.6" fill="#fcbd1c" />
+          <circle cx="14.5" cy="19" r="1.6" fill="var(--color-gold)" />
           <path d="M20 19h8" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
         </>
       )}
@@ -149,18 +149,18 @@ export function NetworkDeviceIcon({
           <circle cx="18" cy="21" r="4.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
           <circle cx="18" cy="21" r="1.6" fill={accent} />
           <path d="M12.2 15.2a8.2 8.2 0 0 1 11.6 0" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M8.5 11.5a13.4 13.4 0 0 1 19 0" stroke="#fcbd1c" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M8.5 11.5a13.4 13.4 0 0 1 19 0" stroke="var(--color-gold)" strokeWidth="1.6" strokeLinecap="round" />
           <path d="M18 25.5v4.5" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
         </>
       )}
 
       {kind === "cluster" && (
         <>
-          <rect x="8.5" y="5.5" width="22" height="17" rx="2.5" fill="#e9e9eb" stroke={stroke} strokeWidth="1.2" strokeOpacity="0.55" />
+          <rect x="8.5" y="5.5" width="22" height="17" rx="2.5" fill="var(--color-inset)" stroke={stroke} strokeWidth="1.2" strokeOpacity="0.55" />
           <rect x="6" y="8.5" width="22" height="17" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.4" strokeOpacity="0.82" />
           <rect x="3.5" y="11.5" width="22" height="17" rx="2.5" fill={fill} stroke={stroke} strokeWidth="1.6" />
           <path d="M8 17.5h13M8 22h8" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
-          <circle cx="21" cy="22" r="2.2" fill="#fcbd1c" stroke={stroke} strokeWidth="1" />
+          <circle cx="21" cy="22" r="2.2" fill="var(--color-gold)" stroke={stroke} strokeWidth="1" />
         </>
       )}
     </svg>

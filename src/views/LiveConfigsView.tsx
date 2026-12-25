@@ -145,42 +145,42 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
 
   if (!canOperate) {
     return (
-      <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
         Your role cannot see config backups.
       </p>
     );
   }
   if (!configured) {
     return (
-      <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
         Config history is off. Set OXIDIZED_URL to the backup service to turn it on.
       </p>
     );
   }
   const device = devices.find((d) => d.hostname === name);
-  const select = "rounded-md border border-[#d7d7db] bg-white px-2 py-1.5 text-xs text-[#0e0e10]";
+  const select = "rounded-md border border-hairline bg-surface px-2 py-1.5 text-xs text-ink";
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <section className="lg:col-span-4 rounded-lg border border-[#d7d7db] bg-white overflow-hidden">
-        <h2 className="border-b border-[#d7d7db] px-4 py-3 text-sm font-semibold text-[#0e0e10]">
+      <section className="lg:col-span-4 rounded-lg border border-hairline bg-surface overflow-hidden">
+        <h2 className="border-b border-hairline px-4 py-3 text-sm font-semibold text-ink">
           Config backups
         </h2>
-        {backups === null && <p className="p-4 text-xs text-[#6e6a62]">{note ? "Could not load backups." : "Loading..."}</p>}
+        {backups === null && <p className="p-4 text-xs text-ink-muted">{note ? "Could not load backups." : "Loading..."}</p>}
         {backups?.length === 0 && (
-          <p className="p-4 text-xs text-[#6e6a62]">No backups yet. New devices are picked up from NetBox.</p>
+          <p className="p-4 text-xs text-ink-muted">No backups yet. New devices are picked up from NetBox.</p>
         )}
-        <ul className="nodeus-stagger divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
+        <ul className="nodeus-stagger divide-y divide-hairline/70 max-h-[620px] overflow-y-auto">
           {backups?.map((b) => (
             <li key={b.name}>
               <button
                 type="button"
                 onClick={() => openDevice(b.name)}
                 aria-pressed={b.name === name}
-                className={`w-full px-4 py-3 text-left ${b.name === name ? "bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"}`}
+                className={`w-full px-4 py-3 text-left ${b.name === name ? "bg-inset" : "hover:bg-canvas"}`}
               >
-                <span className="block font-mono text-xs font-semibold text-[#0e0e10]">{b.name}</span>
-                <span className={`text-[11px] ${b.status === "success" ? "text-[#6e6a62]" : "text-[#b91c1c]"}`}>
+                <span className="block font-mono text-xs font-semibold text-ink">{b.name}</span>
+                <span className={`text-[11px] ${b.status === "success" ? "text-ink-muted" : "text-down-ink"}`}>
                   {b.status === "success"
                     ? b.at ? `changed ${formatRelativeTime(b.at)}` : `backed up ${formatRelativeTime(b.runAt ?? "")}`
                     : b.status === "never"
@@ -193,8 +193,8 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
         </ul>
       </section>
 
-      <section className="lg:col-span-8 rounded-lg border border-[#d7d7db] bg-white p-4 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#54514b]">
+      <section className="lg:col-span-8 rounded-lg border border-hairline bg-surface p-4 space-y-4">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
           <label className="inline-flex items-center gap-1.5">
             Compare
             <select value={from} onChange={(e) => setFrom(e.target.value)} className={select}>
@@ -222,12 +222,12 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
             type="button"
             onClick={() => void backupNow()}
             disabled={!name || busy}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 font-medium text-white hover:bg-ink-hover disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Back up now
           </button>
         </div>
-        {note && <p role="status" className="text-xs text-[#54514b]">{note}</p>}
+        {note && <p role="status" className="text-xs text-ink-soft">{note}</p>}
         {diff && (
           <ConfigDiffViewer
             key={`${name}${from}${to}`}

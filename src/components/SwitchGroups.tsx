@@ -18,9 +18,9 @@ export interface GroupActions {
 export const DRAG_TYPE = "application/x-nodeus-switches";
 
 const plain =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-white px-2.5 py-1 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md border border-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-inset transition-colors disabled:opacity-50";
 const dark =
-  "inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors disabled:opacity-50";
 
 /** The groups as a tree, for a select */
 export function GroupOptions({ groups, prefix = "" }: { groups: SwitchGroup[]; prefix?: string }) {
@@ -36,9 +36,9 @@ export function GroupOptions({ groups, prefix = "" }: { groups: SwitchGroup[]; p
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <Modal label={title} onClose={onClose} className="flex items-center justify-center bg-[#0e0e10]/35 p-4">
-      <div className="nodeus-pop-in w-full max-w-md space-y-4 rounded-lg border border-[#c4c4ca] bg-white p-5 shadow-xl">
-        <h3 className="text-sm font-semibold text-[#0e0e10]">{title}</h3>
+    <Modal label={title} onClose={onClose} className="flex items-center justify-center bg-ink/35 p-4">
+      <div className="nodeus-pop-in w-full max-w-md space-y-4 rounded-lg border border-strong bg-surface p-5 shadow-xl">
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {children}
       </div>
     </Modal>
@@ -81,7 +81,7 @@ export function GroupDialog({
           void run(() => (group ? actions.rename(group.id, clean) : actions.create(clean, deviceIds)));
         }}
       >
-        <label className="block space-y-1 text-xs font-medium text-[#0e0e10]">
+        <label className="block space-y-1 text-xs font-medium text-ink">
           <span>Name</span>
           <input
             value={name}
@@ -89,28 +89,28 @@ export function GroupDialog({
             required
             maxLength={60}
             autoFocus
-            className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
           />
         </label>
-        <label className="block space-y-1 text-xs font-medium text-[#0e0e10]">
+        <label className="block space-y-1 text-xs font-medium text-ink">
           <span>Inside</span>
           <select
             value={parent}
             onChange={(e) => setParent(e.target.value)}
-            className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
           >
             <option value="">No other group</option>
             <GroupOptions groups={group ? groups.filter((g) => !inGroup(g.name, group.name)) : groups} />
           </select>
         </label>
         {deviceIds.length > 0 && (
-          <p className="text-xs text-[#54514b]">
+          <p className="text-xs text-ink-soft">
             {deviceIds.length} selected {deviceIds.length === 1 ? "switch goes" : "switches go"} into it.
           </p>
         )}
         <ActionError error={action.error} />
         {group && deleting ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-[#b91c1c]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-down-ink">
             <span>
               Delete the group{within > 0 && ` and the ${within} inside it`}? Its {size}{" "}
               {size === 1 ? "switch goes" : "switches go"} to {parentGroup(group.name) || "no group"}.
@@ -121,7 +121,7 @@ export function GroupDialog({
                 type="button"
                 disabled={action.busy}
                 onClick={() => void run(() => actions.remove(group.id))}
-                className="rounded-md bg-[#dc2626] px-2.5 py-1 font-medium text-white hover:bg-[#b91c1c] disabled:opacity-50"
+                className="rounded-md bg-down px-2.5 py-1 font-medium text-white hover:bg-down-ink disabled:opacity-50"
               >
                 Delete
               </button>
@@ -130,7 +130,7 @@ export function GroupDialog({
         ) : (
           <div className="flex items-center justify-end gap-2">
             {group && (
-              <button type="button" onClick={() => setDeleting(true)} className="mr-auto text-xs font-medium text-[#b91c1c] hover:underline">
+              <button type="button" onClick={() => setDeleting(true)} className="mr-auto text-xs font-medium text-down-ink hover:underline">
                 Delete group
               </button>
             )}
@@ -186,15 +186,15 @@ function AutoGroupDialog({
             <label
               key={n}
               className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-xs ${
-                depth === n ? "border-[#0e0e10] bg-[#f0f0f1]" : "border-[#d7d7db] hover:bg-[#f5f5f6]"
+                depth === n ? "border-ink bg-canvas" : "border-hairline hover:bg-subtle"
               }`}
             >
-              <input type="radio" name="depth" checked={depth === n} onChange={() => setDepth(n)} className="accent-[#0e0e10]" />
+              <input type="radio" name="depth" checked={depth === n} onChange={() => setDepth(n)} className="accent-ink" />
               <span className="min-w-0 flex-1">
-                <span className="block font-medium text-[#0e0e10]">{text}</span>
-                {example && <span className="block truncate text-[11px] text-[#6e6a62]">like {example.group}</span>}
+                <span className="block font-medium text-ink">{text}</span>
+                {example && <span className="block truncate text-[11px] text-ink-muted">like {example.group}</span>}
               </span>
-              <span className="tabular-nums text-[#54514b]">
+              <span className="tabular-nums text-ink-soft">
                 {p.tree.length} {p.tree.length === 1 ? "group" : "groups"}
               </span>
             </label>
@@ -202,26 +202,26 @@ function AutoGroupDialog({
         })}
       </fieldset>
       {plan.moves.length > 0 ? (
-        <ul key={depth} aria-label="Groups to fill" className="nodeus-stagger max-h-52 divide-y divide-[#d7d7db]/70 overflow-y-auto rounded-md border border-[#d7d7db] text-xs">
+        <ul key={depth} aria-label="Groups to fill" className="nodeus-stagger max-h-52 divide-y divide-hairline/70 overflow-y-auto rounded-md border border-hairline text-xs">
           {plan.tree.map((t) => {
             const path = groupPath(t.group);
             return (
               <li key={t.group} className="flex justify-between gap-3 px-3 py-1.5">
                 <span
-                  className={`truncate text-[#0e0e10] ${path.length === 1 ? "font-semibold" : ""}`}
+                  className={`truncate text-ink ${path.length === 1 ? "font-semibold" : ""}`}
                   style={{ paddingLeft: `${(path.length - 1) * 16}px` }}
                 >
                   {path[path.length - 1]}
                 </span>
-                <span className="tabular-nums text-[#6e6a62]">{t.size}</span>
+                <span className="tabular-nums text-ink-muted">{t.size}</span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="text-xs text-[#54514b]">Nothing to group.</p>
+        <p className="text-xs text-ink-soft">Nothing to group.</p>
       )}
-      {notes.length > 0 && <p className="text-[11px] leading-relaxed text-[#6e6a62]">{notes.join(" ")}</p>}
+      {notes.length > 0 && <p className="text-[11px] leading-relaxed text-ink-muted">{notes.join(" ")}</p>}
       <ActionError error={action.error} />
       <div className="flex justify-end gap-2">
         <button type="button" className={plain} onClick={onClose}>Cancel</button>
@@ -261,10 +261,10 @@ export function GroupButtons({ devices, groups, actions }: { devices: SwitchDevi
 }
 
 const DOT: Array<[SwitchDevice["effectiveStatus"], string]> = [
-  ["down", "bg-[#dc2626] nodeus-beat nodeus-beat-fast"],
-  ["unreachable", "bg-[#6e6a62]"],
-  ["degraded", "bg-[#d97706]"],
-  ["up", "bg-[#059669]"],
+  ["down", "bg-down nodeus-beat nodeus-beat-fast"],
+  ["unreachable", "bg-ink-muted"],
+  ["degraded", "bg-warn"],
+  ["up", "bg-up"],
 ];
 
 /** A group in the table: opens and closes, takes dropped switches. */
@@ -294,7 +294,7 @@ export function GroupTableRow({
   const [over, setOver] = useState(false);
   const name = groupPath(group).pop() ?? NO_GROUP;
   const chosen = devices.filter((d) => picked.has(d.id)).length;
-  const dot = DOT.find(([status]) => devices.some((d) => d.effectiveStatus === status))?.[1] ?? "bg-[#c4c4ca]";
+  const dot = DOT.find(([status]) => devices.some((d) => d.effectiveStatus === status))?.[1] ?? "bg-strong";
   return (
     <tr
       onDragOver={(e) => {
@@ -311,7 +311,7 @@ export function GroupTableRow({
       }}
       onClick={onToggle}
       className={`cursor-pointer transition-colors ${
-        over ? "bg-[#fffbeb] shadow-[inset_0_0_0_2px_#fcbd1c]" : depth === 0 ? "bg-[#f5f5f6] hover:bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"
+        over ? "bg-warn-soft shadow-[inset_0_0_0_2px_var(--color-gold)]" : depth === 0 ? "bg-subtle hover:bg-inset" : "hover:bg-canvas"
       }`}
     >
       {onPick && (
@@ -325,7 +325,7 @@ export function GroupTableRow({
               if (el) el.indeterminate = chosen > 0 && chosen < devices.length;
             }}
             onChange={(e) => onPick(e.target.checked)}
-            className="ml-4 block accent-[#0e0e10]"
+            className="ml-4 block accent-ink"
           />
         </td>
       )}
@@ -340,15 +340,15 @@ export function GroupTableRow({
           className="flex items-center gap-2 text-left"
         >
           <ChevronRight
-            className={`h-3.5 w-3.5 shrink-0 text-[#6e6a62] transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+            className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150 ${open ? "rotate-90" : ""}`}
             aria-hidden="true"
           />
           <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
-          <span className={`text-[#0e0e10] ${depth === 0 ? "text-[13px] font-semibold" : "font-medium"}`}>{name}</span>
-          <span className="tabular-nums text-[#6e6a62]">{devices.length}</span>
+          <span className={`text-ink ${depth === 0 ? "text-[13px] font-semibold" : "font-medium"}`}>{name}</span>
+          <span className="tabular-nums text-ink-muted">{devices.length}</span>
         </button>
       </td>
-      <td colSpan={2} className="px-3 py-2 text-[11px] text-[#54514b]">
+      <td colSpan={2} className="px-3 py-2 text-[11px] text-ink-soft">
         {devices.length ? countLine(devices) : "Empty"}
       </td>
       <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -357,7 +357,7 @@ export function GroupTableRow({
             type="button"
             onClick={onEdit}
             aria-label={`Edit group ${name}`}
-            className="inline-flex items-center gap-1 rounded border border-[#d7d7db] bg-white px-2 py-0.5 text-[11px] font-medium text-[#54514b] hover:bg-[#e9e9eb]"
+            className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-inset"
           >
             <Pencil className="h-3 w-3" aria-hidden="true" />
             Edit

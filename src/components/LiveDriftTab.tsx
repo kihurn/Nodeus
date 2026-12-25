@@ -24,8 +24,8 @@ export function LiveDriftTab({ device }: { device: SwitchDevice }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-[#d7d7db] bg-white p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-[#0e0e10]">{title}</h3>
+    <section className="rounded-lg border border-hairline bg-surface p-4 space-y-3">
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -33,7 +33,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 function Note({ children, bad }: { children: ReactNode; bad?: boolean }) {
   return (
-    <p role={bad ? "alert" : undefined} className={`text-xs ${bad ? "text-[#b91c1c]" : "text-[#54514b]"}`}>
+    <p role={bad ? "alert" : undefined} className={`text-xs ${bad ? "text-down-ink" : "text-ink-soft"}`}>
       {children}
     </p>
   );

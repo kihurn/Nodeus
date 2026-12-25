@@ -86,13 +86,13 @@ export function SshHostKeysSection({
   return (
     <section
       aria-label="SSH host-key pinning"
-      className="rounded-lg border border-[#e8e8ec] bg-white p-6 space-y-4"
+      className="rounded-lg border border-inset bg-surface p-6 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 max-w-2xl">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#0e0e10]">
+            <KeyRound className="h-4 w-4 text-ink" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-ink">
               Known switch identities (SSH keys)
             </h2>
             {driftCount > 0 && (
@@ -102,7 +102,7 @@ export function SshHostKeysSection({
               </span>
             )}
           </div>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs text-ink-soft leading-relaxed">
             First-seen SSH fingerprints are pinned per host. Unexpected key changes automatically
             block discovery probing until an admin verifies and re-trusts the new fingerprint.
           </p>
@@ -112,7 +112,7 @@ export function SshHostKeysSection({
           type="button"
           onClick={() => void loadKeys()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md border border-inset bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh</span>
@@ -126,19 +126,19 @@ export function SshHostKeysSection({
       )}
 
       {isSandbox ? (
-        <div className="rounded-md border border-[#e8e8ec] bg-[#fafafa] px-4 py-3 text-xs text-[#52525b]">
+        <div className="rounded-md border border-inset bg-subtle px-4 py-3 text-xs text-ink-soft">
           SSH host-key verification is disabled inside Sample Sandbox mode.
         </div>
       ) : keys.length === 0 ? (
-        <div className="rounded-md border border-[#e8e8ec] bg-[#fafafa] px-4 py-4 text-xs text-[#52525b]">
+        <div className="rounded-md border border-inset bg-subtle px-4 py-4 text-xs text-ink-soft">
           No pinned SSH host keys recorded yet. Fingerprints populate automatically after your first
           seed preflight or discovery scan.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-[#e8e8ec]">
+        <div className="overflow-x-auto rounded-md border border-inset">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#e8e8ec] bg-[#fafafa] text-[11px] font-medium text-[#71717a]">
+              <tr className="border-b border-inset bg-subtle text-[11px] font-medium text-ink-muted">
                 <th className="py-2 px-3">Host</th>
                 <th className="py-2 px-3">Key Type</th>
                 <th className="py-2 px-3">SHA-256 Fingerprint</th>
@@ -147,19 +147,19 @@ export function SshHostKeysSection({
                 <th className="py-2 px-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e8e8ec]">
+            <tbody className="divide-y divide-inset">
               {keys.map((item) => (
-                <tr key={item.id} className="hover:bg-[#fafafa]">
+                <tr key={item.id} className="hover:bg-subtle">
                   <td className="py-2.5 px-3 whitespace-nowrap">
-                    <div className="font-mono font-semibold text-[#0e0e10]">{item.host_ip}</div>
+                    <div className="font-mono font-semibold text-ink">{item.host_ip}</div>
                     {item.hostname && (
-                      <div className="font-mono text-[10px] text-[#71717a]">{item.hostname}</div>
+                      <div className="font-mono text-[10px] text-ink-muted">{item.hostname}</div>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#52525b]">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-ink-soft">
                     {item.key_type}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[10px] text-[#52525b] max-w-[280px]">
+                  <td className="py-2.5 px-3 font-mono text-[10px] text-ink-soft max-w-[280px]">
                     <div className="truncate" title={item.fingerprint_sha256}>
                       {item.fingerprint_sha256}
                     </div>
@@ -185,7 +185,7 @@ export function SshHostKeysSection({
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#71717a] tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
                     {formatRelativeTime(item.last_seen_at)}
                   </td>
                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
@@ -194,13 +194,13 @@ export function SshHostKeysSection({
                         type="button"
                         disabled={trustingId === item.id}
                         onClick={() => void handleReTrust(item.id)}
-                        className="inline-flex items-center gap-1 rounded bg-[#0e0e10] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#27272a] transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded bg-ink px-2.5 py-1 text-[11px] font-medium text-white hover:bg-ink-hover transition-colors disabled:opacity-50"
                       >
                         <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                         <span>Re-trust Key</span>
                       </button>
                     ) : (
-                      <span className="text-[11px] text-[#71717a]">—</span>
+                      <span className="text-[11px] text-ink-muted">—</span>
                     )}
                   </td>
                 </tr>

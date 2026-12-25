@@ -104,15 +104,15 @@ export function CampusMapView({
 
   if (!allowSunwayMap) {
     return (
-      <div className="rounded-lg border border-[#e8e8ec] bg-white px-6 py-16 text-center space-y-4">
-        <div className="mx-auto h-11 w-11 rounded-lg border border-[#e8e8ec] bg-[#fafafa] flex items-center justify-center">
-          <MapIcon className="h-5 w-5 text-[#52525b]" aria-hidden="true" />
+      <div className="rounded-lg border border-inset bg-surface px-6 py-16 text-center space-y-4">
+        <div className="mx-auto h-11 w-11 rounded-lg border border-inset bg-subtle flex items-center justify-center">
+          <MapIcon className="h-5 w-5 text-ink-soft" aria-hidden="true" />
         </div>
         <div className="max-w-md mx-auto space-y-1.5">
-          <h2 className="text-sm font-semibold text-[#0e0e10]">
+          <h2 className="text-sm font-semibold text-ink">
             No 3D site map configured for this workspace
           </h2>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs text-ink-soft leading-relaxed">
             Site map packs are opt-in per installation. Use logical Topology to inspect core-to-edge
             LLDP/CDP links across your approved devices.
           </p>
@@ -122,7 +122,7 @@ export function CampusMapView({
             <button
               type="button"
               onClick={onOpenTopology}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover transition-colors whitespace-nowrap"
             >
               <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Open Topology</span>
@@ -198,7 +198,7 @@ export function CampusMapView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
-            className="inline-flex items-center gap-1 rounded-lg border border-[#d7d7db] bg-[#e9e9eb] p-1"
+            className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-inset p-1"
             role="tablist"
             aria-label="Campus 3D viewer mode"
           >
@@ -209,8 +209,8 @@ export function CampusMapView({
               onClick={() => setMode("campus")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "campus"
-                  ? "bg-[#0e0e10] text-white font-semibold"
-                  : "text-[#54514b] hover:text-[#0e0e10]"
+                  ? "bg-ink text-white font-semibold"
+                  : "text-ink-soft hover:text-ink"
               }`}
             >
               Campus
@@ -222,8 +222,8 @@ export function CampusMapView({
               onClick={() => setMode("college-floors")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "college-floors"
-                  ? "bg-[#0e0e10] text-white font-semibold"
-                  : "text-[#54514b] hover:text-[#0e0e10]"
+                  ? "bg-ink text-white font-semibold"
+                  : "text-ink-soft hover:text-ink"
               }`}
             >
               College floors
@@ -236,16 +236,16 @@ export function CampusMapView({
               href={activeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-inset transition-colors whitespace-nowrap"
             >
               <span>Open 3D Map in New Tab</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             </a>
           )}
         </div>
 
         {mode === "campus" && onMap.missing.length > 0 && (
-          <span className="text-xs text-[#6e6a62]" title={onMap.missing.join("\n")}>
+          <span className="text-xs text-ink-muted" title={onMap.missing.join("\n")}>
             {onMap.missing.length} switches are not on this map: no floor on record, or a building it does not have
           </span>
         )}
@@ -273,7 +273,7 @@ export function CampusMapView({
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-surface px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Retry</span>
@@ -282,7 +282,7 @@ export function CampusMapView({
               href={activeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors"
             >
               <span>Open 3D Map in New Tab</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -304,7 +304,7 @@ export function CampusMapView({
             reason: "Iframe failed to load",
           })
         }
-        className="w-full h-[calc(100vh-140px)] min-h-[600px] border border-[#c4c4ca] rounded-lg bg-[#ffffff]"
+        className="w-full h-[calc(100vh-140px)] min-h-[600px] border border-strong rounded-lg bg-surface"
       />
     </div>
   );

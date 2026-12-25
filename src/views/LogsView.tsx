@@ -53,43 +53,43 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
   return (
     <div className="space-y-5">
       {/* Header + Event Volume Chart */}
-      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
         <div className="lg:col-span-6 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-[#0e0e10]">Event Logs</h2>
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-0.5 font-mono text-[11px] text-[#54514b]">
-              <ScrollText className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-ink">Event Logs</h2>
+            <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-inset px-2.5 py-0.5 font-mono text-[11px] text-ink-soft">
+              <ScrollText className="h-3 w-3 text-ink-muted" aria-hidden="true" />
               {filtered.length} / {logs.length}
             </span>
           </div>
-          <p className="text-xs text-[#6e6a62]">
+          <p className="text-xs text-ink-muted">
             Status changes, switch logs, and who did what in Nodeus.
           </p>
         </div>
 
         <div className="lg:col-span-6 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-mono text-[#6e6a62]">
+          <div className="flex items-center justify-between text-[11px] font-mono text-ink-muted">
             <span>2h Event Volume</span>
             <div className="flex items-center gap-3 tabular-nums">
               {criticalCount > 0 && (
-                <span className="text-[#dc2626] font-semibold">{criticalCount} crit</span>
+                <span className="text-down font-semibold">{criticalCount} crit</span>
               )}
               {warningCount > 0 && (
-                <span className="text-[#d97706] font-semibold">{warningCount} warn</span>
+                <span className="text-warn font-semibold">{warningCount} warn</span>
               )}
               <span>{filtered.length} shown</span>
             </div>
           </div>
-          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-2">
+          <div className="rounded-md border border-hairline bg-canvas px-3 py-2">
             <EventVolumeBars logs={filtered} />
           </div>
         </div>
       </section>
 
       {/* Filter Toolbar */}
-      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border border-[#d7d7db] bg-[#e9e9eb] p-0.5 text-xs">
+          <div className="inline-flex rounded-md border border-hairline bg-inset p-0.5 text-xs">
             {(["all", "critical", "warning", "info"] as const).map((sev) => (
               <button
                 key={sev}
@@ -97,8 +97,8 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                 onClick={() => setSeverityFilter(sev)}
                 className={`rounded px-2.5 py-1 font-medium capitalize transition-colors whitespace-nowrap ${
                   severityFilter === sev
-                    ? "bg-[#0e0e10] text-white font-semibold shadow-2xs"
-                    : "text-[#54514b] hover:text-[#0e0e10]"
+                    ? "bg-ink text-white font-semibold shadow-2xs"
+                    : "text-ink-soft hover:text-ink"
                 }`}
               >
                 {sev}
@@ -110,7 +110,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
             aria-label="Filter by log source"
-            className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
+            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none"
           >
             <option value="all">All Sources</option>
             <option value="icmp_probe">ICMP Probes</option>
@@ -123,7 +123,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             value={buildingFilter}
             onChange={(e) => setBuildingFilter(e.target.value as BuildingCode | "all")}
             aria-label="Filter by building"
-            className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
+            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none"
           >
             <option value="all">All buildings</option>
             {buildingOptions.map(([code, name]) => (
@@ -136,7 +136,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
 
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6e6a62]"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-muted"
             aria-hidden="true"
           />
           <input
@@ -145,17 +145,17 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search facility, message, device..."
             aria-label="Filter logs"
-            className="w-full rounded-md border border-[#d7d7db] bg-[#f0f0f1] pl-8 pr-3 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
+            className="w-full rounded-md border border-hairline bg-canvas pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none"
           />
         </div>
       </section>
 
       {/* Log Table */}
-      <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden">
+      <section className="rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#d7d7db] bg-[#e9e9eb]/70 text-[11px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+              <tr className="border-b border-hairline bg-inset/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 <th className="py-2.5 px-4">Time</th>
                 <th className="py-2.5 px-3">Device</th>
                 <th className="py-2.5 px-3">Source</th>
@@ -164,19 +164,19 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                 <th className="py-2.5 px-4">Message</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d7d7db]/60">
+            <tbody className="divide-y divide-hairline/60">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 px-4 text-center text-xs text-[#6e6a62]">
+                  <td colSpan={6} className="py-6 px-4 text-center text-xs text-ink-muted">
                     No log entries match the active filters.
                   </td>
                 </tr>
               ) : (
                 filtered.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-[#e9e9eb]/50 transition-colors">
-                    <td className="py-2.5 px-4 font-mono text-[11px] text-[#54514b] whitespace-nowrap tabular-nums">
+                  <tr key={entry.id} className="hover:bg-inset/50 transition-colors">
+                    <td className="py-2.5 px-4 font-mono text-[11px] text-ink-soft whitespace-nowrap tabular-nums">
                       <div>{formatClock(entry.timestamp)}</div>
-                      <div className="text-[10px] text-[#6e6a62]">
+                      <div className="text-[10px] text-ink-muted">
                         {formatRelativeTime(entry.timestamp, nowMs)}
                       </div>
                     </td>
@@ -185,14 +185,14 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                         <button
                           type="button"
                           onClick={() => onSelectDevice(entry.deviceId)}
-                          className="font-mono font-semibold text-[#0e0e10] hover:text-[#b45309] hover:underline decoration-[#c4c4ca] decoration-2 underline-offset-2 text-left"
+                          className="font-mono font-semibold text-ink hover:text-warn-ink hover:underline decoration-strong decoration-2 underline-offset-2 text-left"
                         >
                           {entry.hostname}
                         </button>
                       ) : (
-                        <span className="font-mono font-semibold text-[#0e0e10]">{entry.hostname}</span>
+                        <span className="font-mono font-semibold text-ink">{entry.hostname}</span>
                       )}
-                      <div className="text-[10px] text-[#6e6a62]">
+                      <div className="text-[10px] text-ink-muted">
                         {entry.buildingCode.toUpperCase()} · {floorShort(entry.floor)}
                       </div>
                     </td>
@@ -200,14 +200,14 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                       <span
                         className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${
                           entry.source === "discovery"
-                            ? "border-[#c4c4ca] bg-[#e9e9eb] text-[#0e0e10] font-semibold"
-                            : "border-[#d7d7db] bg-[#f0f0f1] text-[#54514b]"
+                            ? "border-strong bg-inset text-ink font-semibold"
+                            : "border-hairline bg-canvas text-ink-soft"
                         }`}
                       >
                         {SOURCE_LABELS[entry.source]}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-[#54514b] whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-ink-soft whitespace-nowrap">
                       {entry.facility}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
@@ -224,7 +224,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                         compact
                       />
                     </td>
-                    <td className="py-2.5 px-4 text-[#0e0e10] leading-relaxed min-w-[280px]">
+                    <td className="py-2.5 px-4 text-ink leading-relaxed min-w-[280px]">
                       {entry.message}
                     </td>
                   </tr>

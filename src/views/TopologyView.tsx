@@ -39,28 +39,28 @@ interface TopologyViewProps {
 const PAGE = 60;
 
 const BAR: Array<[EffectiveDeviceStatus[], string]> = [
-  [["down"], "bg-[#dc2626]"],
-  [["unreachable"], "bg-[#6e6a62]"],
-  [["degraded"], "bg-[#d97706]"],
-  [["up"], "bg-[#059669]"],
-  [["maintenance", "prepared", "unknown"], "bg-[#d7d7db]"],
+  [["down"], "bg-down"],
+  [["unreachable"], "bg-ink-muted"],
+  [["degraded"], "bg-warn"],
+  [["up"], "bg-up"],
+  [["maintenance", "prepared", "unknown"], "bg-hairline"],
 ];
 
 const LINE: Record<LinkTone, { color: string; className: string }> = {
-  group: { color: "#a8a29e", className: "nodeus-flow" },
-  unknown: { color: "#6e6a62", className: "nodeus-flow" },
-  up: { color: "#059669", className: "nodeus-flow" },
-  degraded: { color: "#d97706", className: "nodeus-flow" },
+  group: { color: "var(--color-faint)", className: "nodeus-flow" },
+  unknown: { color: "var(--color-ink-muted)", className: "nodeus-flow" },
+  up: { color: "var(--color-up)", className: "nodeus-flow" },
+  degraded: { color: "var(--color-warn)", className: "nodeus-flow" },
   // Nothing flows over a broken link
-  down: { color: "#dc2626", className: "nodeus-link-fault" },
+  down: { color: "var(--color-down)", className: "nodeus-link-fault" },
 };
 
 function tileClasses(status: EffectiveDeviceStatus, selected: boolean): string {
-  if (selected) return "border-[#0e0e10] ring-2 ring-[#fcbd1c]/50 bg-[#ffffff]";
+  if (selected) return "border-ink ring-2 ring-gold/50 bg-surface";
   if (status === "down") return "border-red-300 bg-red-50 hover:border-red-400";
-  if (status === "degraded") return "border-amber-300 bg-amber-50 hover:border-[#d97706]";
-  if (status === "unreachable") return "border-[#c4c4ca] bg-[#e9e9eb] hover:border-[#6e6a62]";
-  return "border-[#c4c4ca] bg-[#ffffff] hover:border-[#0e0e10]/50";
+  if (status === "degraded") return "border-amber-300 bg-amber-50 hover:border-warn";
+  if (status === "unreachable") return "border-strong bg-inset hover:border-ink-muted";
+  return "border-strong bg-surface hover:border-ink/50";
 }
 
 function StatusBar({ devices }: { devices: SwitchDevice[] }) {
@@ -148,11 +148,11 @@ export function TopologyView({
 
   if (!grouped) {
     return (
-      <section className="nodeus-stagger space-y-4 rounded-lg border border-[#d7d7db] bg-white px-6 py-12 text-center nodeus-card-depth">
-        <GitBranch className="mx-auto h-6 w-6 text-[#54514b]" aria-hidden="true" />
+      <section className="nodeus-stagger space-y-4 rounded-lg border border-hairline bg-surface px-6 py-12 text-center nodeus-card-depth">
+        <GitBranch className="mx-auto h-6 w-6 text-ink-soft" aria-hidden="true" />
         <div className="mx-auto max-w-md space-y-1.5">
-          <h2 className="text-sm font-semibold text-[#0e0e10]">Group your switches to see the topology</h2>
-          <p className="text-xs leading-relaxed text-[#54514b]">
+          <h2 className="text-sm font-semibold text-ink">Group your switches to see the topology</h2>
+          <p className="text-xs leading-relaxed text-ink-soft">
             The topology is drawn from your groups.{" "}
             {canOperate && groups
               ? "Auto group makes them from the switch names. You can change them later in Devices."
@@ -170,20 +170,20 @@ export function TopologyView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface nodeus-card-depth px-3.5 py-2.5">
         <nav aria-label="Topology level" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
           {path.map((step, i) => {
             const last = i === path.length - 1;
             return (
               <span key={i} className="inline-flex items-center gap-1">
-                {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />}
+                {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />}
                 <button
                   type="button"
                   disabled={last}
                   aria-current={last ? "page" : undefined}
                   onClick={() => open(step.scope)}
                   className={`rounded px-1.5 py-0.5 ${
-                    last ? "font-semibold text-[#0e0e10]" : "text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10]"
+                    last ? "font-semibold text-ink" : "text-ink-soft hover:bg-inset hover:text-ink"
                   }`}
                 >
                   {step.label}
@@ -191,7 +191,7 @@ export function TopologyView({
               </span>
             );
           })}
-          <span className="ml-1 text-xs text-[#6e6a62]">
+          <span className="ml-1 text-xs text-ink-muted">
             {picture.total} {picture.total === 1 ? "device" : "devices"}
           </span>
         </nav>
@@ -210,8 +210,8 @@ export function TopologyView({
             }}
             className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
               problemsOnly
-                ? "border-[#0e0e10] bg-[#0e0e10] text-white"
-                : "border-[#c4c4ca] bg-[#ffffff] text-[#0e0e10] hover:bg-[#e9e9eb]"
+                ? "border-ink bg-ink text-white"
+                : "border-strong bg-surface text-ink hover:bg-inset"
             }`}
           >
             Problems only ({problems})
@@ -221,7 +221,7 @@ export function TopologyView({
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         <div
-          className={`rounded-lg border border-[#c4c4ca] bg-[#f0f0f1] py-5 ${selected ? "xl:col-span-8" : "xl:col-span-12"}`}
+          className={`rounded-lg border border-strong bg-canvas py-5 ${selected ? "xl:col-span-8" : "xl:col-span-12"}`}
         >
           <div ref={canvasRef} className="relative" style={{ height }}>
             {width > 0 && (
@@ -231,23 +231,23 @@ export function TopologyView({
                     key={b.key}
                     aria-label={b.title}
                     style={{ top: b.y, height: b.height }}
-                    className="nodeus-fade-in absolute inset-x-1 rounded-lg border border-[#d7d7db] bg-[#f7f7f8] px-4 pt-2.5"
+                    className="nodeus-fade-in absolute inset-x-1 rounded-lg border border-hairline bg-subtle px-4 pt-2.5"
                   >
-                    <p className="truncate text-xs text-[#6e6a62]">
-                      <span className="font-semibold text-[#0e0e10]">{b.title}</span> · {b.note}
+                    <p className="truncate text-xs text-ink-muted">
+                      <span className="font-semibold text-ink">{b.title}</span> · {b.note}
                     </p>
                   </section>
                 ))}
                 <svg key={JSON.stringify(scope)} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
                   {strokes.map((s) => (
                     <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
-                      <path d={s.d} stroke={boxes.length ? "#f7f7f8" : "#f0f0f1"} strokeWidth={4} />
+                      <path d={s.d} stroke={boxes.length ? "var(--color-subtle)" : "var(--color-canvas)"} strokeWidth={4} />
                       {s.tone !== "group" && <path d={s.d} strokeWidth={1.5} strokeOpacity={0.25} />}
                       <path d={s.d} strokeWidth={s.tone === "group" ? 1.25 : 2} className={LINE[s.tone].className} />
                     </g>
                   ))}
                   {lit.map((l) => (
-                    <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#0e0e10" strokeWidth={2} />
+                    <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="var(--color-ink)" strokeWidth={2} />
                   ))}
                 </svg>
                 {placed.map(({ tile, x, y, row }) => (
@@ -272,31 +272,31 @@ export function TopologyView({
                     <NetworkDeviceIcon kind={tile.kind} status={tile.status} size={28} />
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`font-semibold leading-tight text-[#0e0e10] ${
+                        className={`font-semibold leading-tight text-ink ${
                           tile.open ? "line-clamp-2 text-[13px]" : "block truncate font-mono text-[11px]"
                         }`}
                       >
                         {tile.title}
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] leading-tight text-[#54514b]">
+                      <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-soft">
                         {tile.open ? countLine(tile.devices) : tile.subtitle}
                       </span>
                       {tile.open ? (
                         <StatusBar devices={tile.devices} />
                       ) : (
-                        <span className="mt-0.5 block truncate text-[11px] leading-tight text-[#54514b]">
+                        <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-soft">
                           {countLine(tile.devices).replace(/^1 (.)/, (_, c: string) => c.toUpperCase())}
                         </span>
                       )}
                     </span>
-                    {tile.open && tile.id !== HERE && <ChevronRight className="h-4 w-4 shrink-0 text-[#6e6a62]" aria-hidden="true" />}
+                    {tile.open && tile.id !== HERE && <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />}
                   </button>
                 ))}
               </>
             )}
           </div>
 
-          <div className="space-y-2 px-5 text-center text-xs text-[#54514b]">
+          <div className="space-y-2 px-5 text-center text-xs text-ink-soft">
             {placed.length === 0 && (
               <p className="py-10">{problemsOnly ? "No problems here." : "No switches here."}</p>
             )}
@@ -304,7 +304,7 @@ export function TopologyView({
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + PAGE)}
-                className="mt-4 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
+                className="mt-4 rounded-md border border-strong bg-surface px-3 py-1.5 font-medium text-ink hover:bg-inset"
               >
                 Show more ({hidden} left)
               </button>
@@ -318,12 +318,12 @@ export function TopologyView({
         </div>
 
         {selected && (
-          <div className="fixed inset-y-0 right-0 z-30 w-[min(24rem,100vw)] overflow-y-auto border-l border-[#c4c4ca] bg-[#f0f0f1] p-4 shadow-lg xl:sticky xl:inset-auto xl:top-4 xl:z-auto xl:col-span-4 xl:w-auto xl:self-start xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none">
+          <div className="fixed inset-y-0 right-0 z-30 w-[min(24rem,100vw)] overflow-y-auto border-l border-strong bg-canvas p-4 shadow-lg xl:sticky xl:inset-auto xl:top-4 xl:z-auto xl:col-span-4 xl:w-auto xl:self-start xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none">
             <div className="mb-2 flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="inline-flex items-center gap-1 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2 py-1 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
+                className="inline-flex items-center gap-1 rounded-md border border-strong bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-inset"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
                 Close

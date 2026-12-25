@@ -88,21 +88,21 @@ export function SshAllowlistSection({
   return (
     <section
       aria-label="Read-only SSH command allowlist"
-      className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth p-6 space-y-4"
+      className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-6 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#0e0e10]">
+            <Terminal className="h-4 w-4 text-ink" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-ink">
               Read-Only SSH Command Guardrail
             </h2>
-            <span className="inline-flex items-center gap-1 rounded border border-[#d7d7db] bg-[#f5f5f6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#54514b]">
+            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-soft">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
               ALLOWLIST ONLY
             </span>
           </div>
-          <p className="text-xs text-[#54514b]">
+          <p className="text-xs text-ink-soft">
             Free-form CLI strings and write/config/reload keywords are blocked at the server before
             reaching any switch.
           </p>
@@ -110,7 +110,7 @@ export function SshAllowlistSection({
       </div>
 
       {isOfflineOrPreview ? (
-        <p className="text-xs text-[#6e6a62]">
+        <p className="text-xs text-ink-muted">
           Sign in with an authenticated Operator or Admin account to test live allowlist parameter
           validation against <span className="font-mono">/api/diagnostics/preview-command</span>.
         </p>
@@ -123,7 +123,7 @@ export function SshAllowlistSection({
               onChange={(e) =>
                 setVendor(e.target.value as "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx")
               }
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
             >
               <option value="cisco_iosxe">Cisco IOS-XE</option>
               <option value="huawei_vrp">Huawei VRP</option>
@@ -140,7 +140,7 @@ export function SshAllowlistSection({
                 setParamValue(nextSpec?.params[0]?.placeholder ?? "");
                 setResult(null);
               }}
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
             >
               {actions.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -156,13 +156,13 @@ export function SshAllowlistSection({
               value={activeParam ? paramValue : ""}
               onChange={(e) => setParamValue(e.target.value)}
               aria-label="Command parameter"
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-xs text-ink disabled:opacity-50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
             />
 
             <button
               type="submit"
               disabled={checking || actions.length === 0}
-              className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 whitespace-nowrap"
+              className="rounded-md border border-ink bg-ink px-3 py-2 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-60 whitespace-nowrap"
             >
               {checking ? "Validating..." : "Validate Command"}
             </button>
@@ -196,8 +196,8 @@ export function SshAllowlistSection({
             </div>
           )}
 
-          <p className="text-[11px] text-[#6e6a62]">
-            Try entering <span className="font-mono text-[#0e0e10]">Gi1/0/1; reload</span> to verify
+          <p className="text-[11px] text-ink-muted">
+            Try entering <span className="font-mono text-ink">Gi1/0/1; reload</span> to verify
             command injection attempts are rejected and audited.
           </p>
         </>

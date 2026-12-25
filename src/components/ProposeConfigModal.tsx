@@ -30,7 +30,7 @@ export function ProposeConfigModal({
   return (
     <Modal label={`Change preview for ${hostname}`} onClose={onClose} className="flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-[#0e0e10]/35 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-ink/35 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -41,26 +41,26 @@ export function ProposeConfigModal({
             onClose();
           }
         }}
-        className="nodeus-pop-in relative z-10 w-full max-w-2xl rounded-lg border border-[#c4c4ca] bg-[#ffffff] shadow-xl overflow-hidden">
-        <div className="border-b border-[#d7d7db] px-5 py-4 flex items-start justify-between gap-4 bg-[#e9e9eb]/60">
+        className="nodeus-pop-in relative z-10 w-full max-w-2xl rounded-lg border border-strong bg-surface shadow-xl overflow-hidden">
+        <div className="border-b border-hairline px-5 py-4 flex items-start justify-between gap-4 bg-inset/60">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0e0e10]">
-                <Lock className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-strong bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                <Lock className="h-3 w-3 text-ink-muted" aria-hidden="true" />
                 Approval Required
               </span>
-              <span className="font-mono text-xs text-[#6e6a62]">
+              <span className="font-mono text-xs text-ink-muted">
                 {hostname}
                 {ip ? ` (${ip})` : ""}
               </span>
             </div>
-            <h3 className="text-sm font-semibold text-[#0e0e10]">{title}</h3>
+            <h3 className="text-sm font-semibold text-ink">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close change preview"
-            className="rounded-md border border-[#d7d7db] bg-[#ffffff] p-1.5 text-[#6e6a62] hover:text-[#0e0e10] transition-colors"
+            className="rounded-md border border-hairline bg-surface p-1.5 text-ink-muted hover:text-ink transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -78,50 +78,50 @@ export function ProposeConfigModal({
           </div>
 
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6a62]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Intent
             </p>
-            <p className="text-xs text-[#0e0e10] leading-relaxed">{summary}</p>
+            <p className="text-xs text-ink leading-relaxed">{summary}</p>
           </div>
 
-          <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb]/60 overflow-hidden">
-            <div className="border-b border-[#d7d7db] bg-[#ffffff] px-3.5 py-2 flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#0e0e10]">
-                <Terminal className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+          <div className="rounded-md border border-hairline bg-inset/60 overflow-hidden">
+            <div className="border-b border-hairline bg-surface px-3.5 py-2 flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <Terminal className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                 Candidate CLI Preview
               </span>
-              <span className="font-mono text-[10px] text-[#6e6a62]">dry-run</span>
+              <span className="font-mono text-[10px] text-ink-muted">dry-run</span>
             </div>
-            <pre className="p-3.5 font-mono text-xs text-[#0e0e10] overflow-x-auto leading-relaxed">
+            <pre className="p-3.5 font-mono text-xs text-ink overflow-x-auto leading-relaxed">
               {cliPreview.join("\n")}
             </pre>
           </div>
 
           {rollbackPreview && rollbackPreview.length > 0 && (
-            <div className="rounded-md border border-[#d7d7db] bg-[#e9e9eb]/45 overflow-hidden">
-              <div className="border-b border-[#d7d7db] bg-[#ffffff] px-3.5 py-2 flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#54514b]">
-                  <Undo2 className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+            <div className="rounded-md border border-hairline bg-inset/45 overflow-hidden">
+              <div className="border-b border-hairline bg-surface px-3.5 py-2 flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
+                  <Undo2 className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                   Rollback Sequence
                 </span>
-                <span className="font-mono text-[10px] text-[#6e6a62]">auto-prepared</span>
+                <span className="font-mono text-[10px] text-ink-muted">auto-prepared</span>
               </div>
-              <pre className="p-3.5 font-mono text-xs text-[#54514b] overflow-x-auto leading-relaxed">
+              <pre className="p-3.5 font-mono text-xs text-ink-soft overflow-x-auto leading-relaxed">
                 {rollbackPreview.join("\n")}
               </pre>
             </div>
           )}
         </div>
 
-        <div className="border-t border-[#d7d7db] bg-[#e9e9eb]/60 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11px] text-[#6e6a62] font-mono">
+        <div className="border-t border-hairline bg-inset/60 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-[11px] text-ink-muted font-mono">
             Read-only SSH · {isMac ? "Esc Close · ⌘↵ Submit" : "Esc Close · Ctrl+Enter Submit"}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#6e6a62] cursor-not-allowed whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs font-medium text-ink-muted cursor-not-allowed whitespace-nowrap"
             >
               <Lock className="h-3 w-3" aria-hidden="true" />
               <span>Commit Disabled</span>
@@ -129,7 +129,7 @@ export function ProposeConfigModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
+              className="rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors whitespace-nowrap"
             >
               Close Preview
             </button>

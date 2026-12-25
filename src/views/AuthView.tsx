@@ -186,33 +186,33 @@ export function AuthView({
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f0f1] text-[#0e0e10] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Left Obsidian Brand Panel */}
-      <aside className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-[#0e0e10] border-r border-[#2e2e33] text-[#f5f4f0] flex-col justify-between p-10 xl:p-14">
+      <aside className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-ink border-r border-side-line text-side-ink flex-col justify-between p-10 xl:p-14">
         <div className="space-y-8">
           <NodeusLogo tone="dark" />
           <div className="space-y-3 max-w-md pt-6">
-            <div className="h-[2px] w-10 bg-[#fcbd1c] rounded-full" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-[#f5f4f0] leading-tight">
+            <div className="h-[2px] w-10 bg-gold rounded-full" aria-hidden="true" />
+            <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-side-ink leading-tight">
               Campus network telemetry, gated for operators.
             </h1>
-            <p className="text-sm text-[#b0aca5] leading-relaxed">
+            <p className="text-sm text-side-muted leading-relaxed">
               Sign in with your assigned Nodeus account, authenticator app, or registered passkey
               to inspect live switch health, topology reachability, and assurance logs.
             </p>
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-[#2e2e33] pt-6 text-xs text-[#b0aca5]">
+        <div className="space-y-3 border-t border-side-line pt-6 text-xs text-side-muted">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="h-4 w-4 text-[#fcbd1c] shrink-0 mt-0.5" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-gold shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
               Public self-registration is disabled. Access is provisioned by an administrator and
               tracked in an append-only security audit log.
             </p>
           </div>
           <div className="flex items-start gap-2.5">
-            <Lock className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" aria-hidden="true" />
+            <Lock className="h-4 w-4 text-up shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-relaxed">
               Stateful HTTP-only sessions protect all telemetry endpoints. Operators and admins
               require MFA for write actions.
@@ -227,15 +227,15 @@ export function AuthView({
           <NodeusLogo tone="light" />
         </div>
 
-        <div key={step} className="nodeus-rise w-full max-w-[420px] rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth p-7 sm:p-8 space-y-6">
+        <div key={step} className="nodeus-rise w-full max-w-[420px] rounded-lg border border-hairline bg-surface nodeus-card-depth p-7 sm:p-8 space-y-6">
           {step === "two-factor" ? (
             <>
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 text-[#0e0e10]">
-                  <KeyRound className="h-4 w-4 text-[#d97706]" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 text-ink">
+                  <KeyRound className="h-4 w-4 text-warn" aria-hidden="true" />
                   <h2 className="text-lg font-semibold tracking-tight">Two-Factor Verification</h2>
                 </div>
-                <p className="text-xs text-[#54514b] leading-relaxed">
+                <p className="text-xs text-ink-soft leading-relaxed">
                   {useBackupCode
                     ? "Enter one of your single-use recovery backup codes."
                     : "Enter the 6-digit code from your authenticator app to complete sign-in."}
@@ -256,7 +256,7 @@ export function AuthView({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="nodeus-2fa-code"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     {useBackupCode ? "Backup recovery code" : "Authenticator code"}
                   </label>
@@ -269,17 +269,17 @@ export function AuthView({
                     placeholder={useBackupCode ? "XXXXX-XXXXX" : "123456"}
                     value={twoFactorCode}
                     onChange={(e) => setTwoFactorCode(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-sm tracking-widest text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-sm tracking-widest text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-[#54514b] cursor-pointer select-none">
+                <label className="flex items-center gap-2 text-xs text-ink-soft cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={trustDevice}
                     onChange={(e) => setTrustDevice(e.target.checked)}
-                    className="rounded border-[#c4c4ca] text-[#0e0e10] focus:ring-[#fcbd1c]/70"
+                    className="rounded border-strong text-ink focus:ring-gold/70"
                   />
                   <span>Trust this device for 30 days</span>
                 </label>
@@ -287,13 +287,13 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-[#0e0e10] bg-[#0e0e10] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2a2a2e] disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 >
                   {busy ? "Verifying..." : "Verify & Continue"}
                 </button>
               </form>
 
-              <div className="flex items-center justify-between gap-2 border-t border-[#d7d7db] pt-4 text-xs">
+              <div className="flex items-center justify-between gap-2 border-t border-hairline pt-4 text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -301,7 +301,7 @@ export function AuthView({
                     setTwoFactorCode("");
                     setError(null);
                   }}
-                  className="text-[#54514b] hover:text-[#0e0e10] underline underline-offset-2"
+                  className="text-ink-soft hover:text-ink underline underline-offset-2"
                 >
                   {useBackupCode ? "Use authenticator code" : "Use backup code"}
                 </button>
@@ -312,7 +312,7 @@ export function AuthView({
                     setTwoFactorCode("");
                     setError(null);
                   }}
-                  className="text-[#6e6a62] hover:text-[#0e0e10]"
+                  className="text-ink-muted hover:text-ink"
                 >
                   Back to sign in
                 </button>
@@ -321,11 +321,11 @@ export function AuthView({
           ) : bootstrapMode ? (
             <>
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 text-[#0e0e10]">
-                  <UserPlus className="h-4 w-4 text-[#d97706]" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 text-ink">
+                  <UserPlus className="h-4 w-4 text-warn" aria-hidden="true" />
                   <h2 className="text-lg font-semibold tracking-tight">Initial Admin Setup</h2>
                 </div>
-                <p className="text-xs text-[#54514b] leading-relaxed">
+                <p className="text-xs text-ink-soft leading-relaxed">
                   No accounts exist yet. Create the first administrator account — this setup page
                   locks permanently after completion.
                 </p>
@@ -345,7 +345,7 @@ export function AuthView({
                 <div className="space-y-1">
                   <label
                     htmlFor="bootstrap-name"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     Full name
                   </label>
@@ -356,7 +356,7 @@ export function AuthView({
                     placeholder="Alex Tan"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
@@ -364,7 +364,7 @@ export function AuthView({
                 <div className="space-y-1">
                   <label
                     htmlFor="bootstrap-email"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     Work email
                   </label>
@@ -375,7 +375,7 @@ export function AuthView({
                     placeholder="admin@campus.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
@@ -383,7 +383,7 @@ export function AuthView({
                 <div className="space-y-1">
                   <label
                     htmlFor="bootstrap-password"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     Password (minimum 12 characters)
                   </label>
@@ -395,7 +395,7 @@ export function AuthView({
                     placeholder="Use a strong passphrase"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
@@ -403,22 +403,22 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-[#0e0e10] bg-[#0e0e10] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2a2a2e] disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 >
                   {busy ? "Creating administrator..." : "Create Admin Account"}
                 </button>
               </form>
 
-              <p className="text-[11px] text-[#6e6a62] border-t border-[#d7d7db] pt-3.5 leading-relaxed">
+              <p className="text-[11px] text-ink-muted border-t border-hairline pt-3.5 leading-relaxed">
                 After signing in, enroll an authenticator app or passkey in Settings &rarr; Security
                 to unlock operator actions.
               </p>
 
               {import.meta.env.DEV && onDevPreviewLogin && (
-                <div className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-[#54514b]">
-                    Dev preview: <span className="font-mono font-semibold text-[#0e0e10]">admin</span> /{" "}
-                    <span className="font-mono font-semibold text-[#0e0e10]">admin</span>
+                <div className="rounded-md border border-hairline bg-subtle px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-ink-soft">
+                    Dev preview: <span className="font-mono font-semibold text-ink">admin</span> /{" "}
+                    <span className="font-mono font-semibold text-ink">admin</span>
                   </span>
                   <button
                     type="button"
@@ -428,7 +428,7 @@ export function AuthView({
                       setPassword("admin");
                       setError(null);
                     }}
-                    className="rounded border border-[#d7d7db] bg-white px-2 py-1 font-medium text-[#0e0e10] hover:bg-[#e9e9eb] whitespace-nowrap"
+                    className="rounded border border-hairline bg-surface px-2 py-1 font-medium text-ink hover:bg-inset whitespace-nowrap"
                   >
                     Use Sign In
                   </button>
@@ -438,10 +438,10 @@ export function AuthView({
           ) : (
             <>
               <div className="space-y-1.5">
-                <h2 className="text-lg font-semibold tracking-tight text-[#0e0e10]">
+                <h2 className="text-lg font-semibold tracking-tight text-ink">
                   Sign in to Nodeus
                 </h2>
-                <p className="text-xs text-[#54514b]">
+                <p className="text-xs text-ink-soft">
                   Administrators and engineers sign in here.
                 </p>
               </div>
@@ -469,7 +469,7 @@ export function AuthView({
                 <div className="space-y-1">
                   <label
                     htmlFor="signin-email"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     {import.meta.env.DEV ? "Email or username" : "Email"}
                   </label>
@@ -480,7 +480,7 @@ export function AuthView({
                     placeholder={import.meta.env.DEV ? "admin or operator@campus.edu" : "operator@campus.edu"}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
@@ -488,7 +488,7 @@ export function AuthView({
                 <div className="space-y-1">
                   <label
                     htmlFor="signin-password"
-                    className="block text-xs font-medium text-[#0e0e10]"
+                    className="block text-xs font-medium text-ink"
                   >
                     Password
                   </label>
@@ -499,7 +499,7 @@ export function AuthView({
                     placeholder="••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                     required
                   />
                 </div>
@@ -507,46 +507,46 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-[#0e0e10] bg-[#0e0e10] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2a2a2e] disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 >
                   {busy ? "Signing in..." : "Sign in"}
                 </button>
               </form>
 
               <div className="relative flex items-center py-0.5">
-                <div className="grow border-t border-[#d7d7db]" />
-                <span className="mx-3 text-[10px] font-mono uppercase tracking-wider text-[#6e6a62]">
+                <div className="grow border-t border-hairline" />
+                <span className="mx-3 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
                   or
                 </span>
-                <div className="grow border-t border-[#d7d7db]" />
+                <div className="grow border-t border-hairline" />
               </div>
 
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handlePasskeySignIn()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-4 py-2 text-xs font-semibold text-[#0e0e10] hover:bg-[#e9e9eb] disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-hairline bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:bg-inset disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
               >
-                <Fingerprint className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
+                <Fingerprint className="h-4 w-4 text-ink" aria-hidden="true" />
                 <span>Sign in with Passkey</span>
               </button>
 
-              <p className="text-[11px] text-[#6e6a62] leading-relaxed">
+              <p className="text-[11px] text-ink-muted leading-relaxed">
                 No account? Ask an administrator. Administrators who are locked out can run{" "}
-                <span className="font-mono text-[#0e0e10]">nodeus admin create</span> on the server.
+                <span className="font-mono text-ink">nodeus admin create</span> on the server.
               </p>
 
               {import.meta.env.DEV && onDevPreviewLogin && (
-                <div className="flex items-center justify-between gap-2 border-t border-[#d7d7db] pt-3 text-[11px] text-[#6e6a62]">
+                <div className="flex items-center justify-between gap-2 border-t border-hairline pt-3 text-[11px] text-ink-muted">
                   <span>
-                    Dev preview: <span className="font-mono text-[#0e0e10]">admin</span> /{" "}
-                    <span className="font-mono text-[#0e0e10]">admin</span>
+                    Dev preview: <span className="font-mono text-ink">admin</span> /{" "}
+                    <span className="font-mono text-ink">admin</span>
                   </span>
                   {needsBootstrap && (
                     <button
                       type="button"
                       onClick={() => setBootstrapMode(true)}
-                      className="text-[#54514b] hover:text-[#0e0e10] underline underline-offset-2"
+                      className="text-ink-soft hover:text-ink underline underline-offset-2"
                     >
                       Admin setup
                     </button>

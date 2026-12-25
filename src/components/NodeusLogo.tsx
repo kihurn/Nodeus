@@ -22,12 +22,12 @@ export function NodeusLogo({
         <span
           className={`font-display font-bold tracking-[-0.03em] leading-none whitespace-nowrap ${
             compact ? "text-[17px]" : "text-[20px]"
-          } ${isDark ? "text-[#f5f4f0]" : "text-[#0e0e10]"}`}
+          } ${isDark ? "text-side-ink" : "text-ink"}`}
         >
           Nodeus
         </span>
         {!compact && (
-          <span className="mt-1 font-mono text-[9.5px] font-medium tracking-[0.14em] uppercase text-[#6e6a62] leading-none whitespace-nowrap">
+          <span className="mt-1 font-mono text-[9.5px] font-medium tracking-[0.14em] uppercase text-ink-muted leading-none whitespace-nowrap">
             NETWORK DIAGNOSTICS
           </span>
         )}

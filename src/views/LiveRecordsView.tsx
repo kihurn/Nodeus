@@ -42,10 +42,10 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
     }
   };
 
-  if (!state) return <p className="text-xs text-[#6e6a62]">{error || "Loading..."}</p>;
+  if (!state) return <p className="text-xs text-ink-muted">{error || "Loading..."}</p>;
   if (!state.configured) {
     return (
-      <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+      <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
         NetBox is not connected. Set NETBOX_URL and NETBOX_TOKEN to compare the record with the real
         switches.
       </p>
@@ -53,11 +53,11 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
   }
   const problem = error || state.error;
   return (
-    <section className="rounded-lg border border-[#d7d7db] bg-white overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
+    <section className="rounded-lg border border-hairline bg-surface overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-[#0e0e10]">Record against reality</h2>
-          <p className="text-xs text-[#6e6a62]">
+          <h2 className="text-base font-semibold text-ink">Record against reality</h2>
+          <p className="text-xs text-ink-muted">
             NetBox site {state.site}, {state.at ? `compared ${formatRelativeTime(state.at)}` : "not compared yet"}. Nodeus never
             overwrites NetBox: correct the record there, or fix the switch.
           </p>
@@ -67,25 +67,25 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
           type="button"
           onClick={() => void sync()}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {busy ? "Comparing..." : "Compare now"}
         </button>
         )}
       </div>
-      {problem && <p role="alert" className="px-5 py-3 text-xs text-[#b91c1c]">{problem}</p>}
+      {problem && <p role="alert" className="px-5 py-3 text-xs text-down-ink">{problem}</p>}
       {state.differences.length === 0 && (!state.at || problem) ? (
-        <p className="px-5 py-6 text-xs text-[#54514b]">
+        <p className="px-5 py-6 text-xs text-ink-soft">
           {problem ? "The record could not be compared." : "No comparison yet."}
         </p>
       ) : state.differences.length === 0 ? (
-        <p className="flex items-center gap-2 px-5 py-6 text-xs text-[#54514b]">
-          <CheckCircle2 className="h-4 w-4 text-[#059669]" aria-hidden="true" /> Every device matches its
+        <p className="flex items-center gap-2 px-5 py-6 text-xs text-ink-soft">
+          <CheckCircle2 className="h-4 w-4 text-up" aria-hidden="true" /> Every device matches its
           record.
         </p>
       ) : (
         <table className="w-full text-left text-xs">
-          <thead className="bg-[#f0f0f1] text-[#54514b]">
+          <thead className="bg-canvas text-ink-soft">
             <tr>
               <th className="px-5 py-2.5 font-semibold">Device</th>
               <th className="px-3 py-2.5 font-semibold">Difference</th>
@@ -93,7 +93,7 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
               <th className="px-3 py-2.5 font-semibold">On the switch</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#d7d7db]/60">
+          <tbody className="divide-y divide-hairline/60">
             {state.differences.map((d) => (
               <tr key={d.id}>
                 <td className="px-5 py-3">

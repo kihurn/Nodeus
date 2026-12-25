@@ -523,9 +523,9 @@ export function App() {
 
   if (authGate.mode === "checking") {
     return (
-      <div className="min-h-screen bg-[#fafafa] text-[#0e0e10] flex items-center justify-center p-6">
-        <div className="rounded-lg border border-[#e8e8ec] bg-white px-5 py-4 text-xs font-mono flex items-center gap-2.5">
-          <span className="h-2 w-2 rounded-full bg-[#fcbd1c] nodeus-status-degraded" aria-hidden="true" />
+      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+        <div className="rounded-lg border border-inset bg-surface px-5 py-4 text-xs font-mono flex items-center gap-2.5">
+          <span className="h-2 w-2 rounded-full bg-gold nodeus-status-degraded" aria-hidden="true" />
           Checking session...
         </div>
       </div>
@@ -534,10 +534,10 @@ export function App() {
 
   if (authGate.mode === "unavailable-prod") {
     return (
-      <div className="min-h-screen bg-[#fafafa] text-[#0e0e10] flex items-center justify-center p-6">
-        <div className="max-w-md rounded-lg border border-[#e8e8ec] bg-white p-6 space-y-2 text-center">
-          <h1 className="text-base font-semibold text-[#0e0e10]">Authentication Unavailable</h1>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+        <div className="max-w-md rounded-lg border border-inset bg-surface p-6 space-y-2 text-center">
+          <h1 className="text-base font-semibold text-ink">Authentication Unavailable</h1>
+          <p className="text-xs text-ink-soft leading-relaxed">
             Nodeus cannot verify your session because the authentication service is unreachable.
             Please verify the backend server is running and reload this page.
           </p>
@@ -564,9 +564,9 @@ export function App() {
 
   if (!displayOverview) {
     return (
-      <div className="min-h-screen bg-[#fafafa] text-[#0e0e10] flex items-center justify-center p-6">
-        <div className="rounded-lg border border-[#e8e8ec] bg-white px-5 py-4 text-xs font-mono flex items-center gap-2.5">
-          <span className="h-2 w-2 rounded-full bg-[#fcbd1c] nodeus-status-degraded" aria-hidden="true" />
+      <div className="min-h-screen bg-subtle text-ink flex items-center justify-center p-6">
+        <div className="rounded-lg border border-inset bg-surface px-5 py-4 text-xs font-mono flex items-center gap-2.5">
+          <span className="h-2 w-2 rounded-full bg-gold nodeus-status-degraded" aria-hidden="true" />
           Loading workspace...
         </div>
       </div>
@@ -643,7 +643,7 @@ export function App() {
           <button
             type="button"
             onClick={() => void loadLiveWorkspace()}
-            className="inline-flex items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-medium text-red-900 hover:bg-red-100/50"
+            className="inline-flex items-center gap-1 rounded border border-red-300 bg-surface px-2.5 py-1 text-[11px] font-medium text-red-900 hover:bg-red-100/50"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             <span>Retry</span>
@@ -744,7 +744,7 @@ export function App() {
             }}
           />
         ) : securityStatus?.role === "viewer" && !isSandbox ? (
-          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+          <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
             Only engineers can scan for switches.
           </p>
         ) : (
@@ -762,7 +762,7 @@ export function App() {
 
       {activeTab === "add-switch" &&
         (isDemoActive || !securityStatus || securityStatus.role === "viewer" ? (
-          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+          <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
             {isDemoActive
               ? "Console setup works on real switches only. Leave the sample data to use it."
               : "Only engineers can set up switches."}
@@ -777,7 +777,7 @@ export function App() {
 
       {activeTab === "changes" &&
         (isDemoActive || !securityStatus || securityStatus.role === "viewer" ? (
-          <p className="rounded-lg border border-[#d7d7db] bg-white p-6 text-xs text-[#54514b]">
+          <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
             {isDemoActive ? "Leave the sample data to make real changes." : "Only engineers can change switches."}
           </p>
         ) : (

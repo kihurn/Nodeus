@@ -470,18 +470,18 @@ export function OnboardingWizard({
   return (
     <section
       aria-label="Guided setup wizard"
-      className="rounded-lg border border-[#e8e8ec] bg-white overflow-hidden"
+      className="rounded-lg border border-inset bg-surface overflow-hidden"
     >
       {/* Header + Stepper */}
-      <div className="border-b border-[#e8e8ec] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="border-b border-inset px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-[#0e0e10]">Guided Setup Wizard</h2>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#71717a] border border-[#e8e8ec] bg-[#fafafa] rounded px-1.5 py-0.5">
+            <h2 className="text-base font-semibold text-ink">Guided Setup Wizard</h2>
+            <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-ink-muted border border-inset bg-subtle rounded px-1.5 py-0.5">
               {isSandbox ? "Sandbox" : "Live"}
             </span>
           </div>
-          <p className="text-xs text-[#52525b]">
+          <p className="text-xs text-ink-soft">
             Name your site and subnets, test one switch, scan, then approve what was found.
           </p>
         </div>
@@ -489,15 +489,15 @@ export function OnboardingWizard({
         <button
           type="button"
           onClick={onEnterSandbox}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#fafafa] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-md border border-inset bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle transition-colors whitespace-nowrap"
         >
-          <FlaskConical className="h-3.5 w-3.5 text-[#52525b]" aria-hidden="true" />
+          <FlaskConical className="h-3.5 w-3.5 text-ink-soft" aria-hidden="true" />
           <span>Explore Sample Sandbox</span>
         </button>
       </div>
 
       {/* Stepper bar */}
-      <div className="border-b border-[#e8e8ec] bg-[#fafafa] px-4 py-2.5 overflow-x-auto">
+      <div className="border-b border-inset bg-subtle px-4 py-2.5 overflow-x-auto">
         <ol className="flex items-center gap-2 min-w-max">
           {STEP_LABELS.map((label, i) => {
             const num = i + 1;
@@ -510,17 +510,17 @@ export function OnboardingWizard({
                   onClick={() => setStep(num)}
                   className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-[#0e0e10] text-white"
+                      ? "bg-ink text-white"
                       : done
-                        ? "text-emerald-700 hover:bg-white"
-                        : "text-[#52525b] hover:bg-white"
+                        ? "text-emerald-700 hover:bg-surface"
+                        : "text-ink-soft hover:bg-surface"
                   }`}
                 >
                   <span className="font-mono text-[10px] tabular-nums">{num}</span>
                   <span>{label}</span>
                 </button>
                 {num < STEP_LABELS.length && (
-                  <span className="text-[#d4d4d8]" aria-hidden="true">
+                  <span className="text-hairline" aria-hidden="true">
                     /
                   </span>
                 )}
@@ -550,7 +550,7 @@ export function OnboardingWizard({
         )}
 
         {needsMfa && (
-          <div className="rounded-lg border border-[#fcbd1c]/60 bg-[#fffbeb] p-5 space-y-3 text-xs text-[#78350f]">
+          <div className="rounded-lg border border-gold/60 bg-warn-soft p-5 space-y-3 text-xs text-warn-deep">
             <p className="font-semibold">First, turn on two-step login for your account.</p>
             <p>
               Nodeus stores switch logins, so setup is locked until your account has an
@@ -559,7 +559,7 @@ export function OnboardingWizard({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 font-medium text-white hover:bg-[#27272a]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 font-medium text-white hover:bg-ink-hover"
             >
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Set up two-step login</span>
@@ -571,7 +571,7 @@ export function OnboardingWizard({
         {!needsMfa && step === 1 && (
           <div className="nodeus-stagger space-y-5">
             <div className="space-y-1.5">
-              <label htmlFor="site-name-input" className="text-xs font-semibold text-[#0e0e10]">
+              <label htmlFor="site-name-input" className="text-xs font-semibold text-ink">
                 Site name
               </label>
               <input
@@ -581,11 +581,11 @@ export function OnboardingWizard({
                 onChange={(e) => setSiteName(e.target.value)}
                 disabled={isSandbox || !isAdmin}
                 placeholder="Primary Site"
-                className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                className="w-full rounded-md border border-inset bg-subtle px-3 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="switch-list-input" className="text-xs font-semibold text-[#0e0e10]">
+              <label htmlFor="switch-list-input" className="text-xs font-semibold text-ink">
                 Existing switch list (optional)
               </label>
               <input
@@ -598,13 +598,13 @@ export function OnboardingWizard({
                   e.target.value = "";
                   if (file) void handleSwitchList(file);
                 }}
-                className="block w-full text-xs text-[#52525b]"
+                className="block w-full text-xs text-ink-soft"
               />
-              <p className="text-[11px] text-[#71717a]">
+              <p className="text-[11px] text-ink-muted">
                 Adds the switches and fills in this page. Nothing is contacted until you start a scan.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-xs text-[#52525b]">
+            <label className="flex items-center gap-2 text-xs text-ink-soft">
               <input
                 type="checkbox"
                 checked={showMap}
@@ -615,7 +615,7 @@ export function OnboardingWizard({
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label htmlFor="cidrs-input" className="text-xs font-semibold text-[#0e0e10]">
+                <label htmlFor="cidrs-input" className="text-xs font-semibold text-ink">
                   Private Management Subnets (RFC1918 CIDRs)
                 </label>
                 <input
@@ -627,15 +627,15 @@ export function OnboardingWizard({
                     setLargeCidrsWarning([]);
                   }}
                   placeholder="10.10.0.0/24, 192.168.10.0/24"
-                  className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 font-mono text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                 />
-                <p className="text-[11px] text-[#71717a]">
+                <p className="text-[11px] text-ink-muted">
                   Only private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) are allowed.
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="seeds-input" className="text-xs font-semibold text-[#0e0e10]">
+                <label htmlFor="seeds-input" className="text-xs font-semibold text-ink">
                   Seed Core / Gateway IPs
                 </label>
                 <input
@@ -649,16 +649,16 @@ export function OnboardingWizard({
                     }
                   }}
                   placeholder="10.10.0.1, 10.10.0.2"
-                  className="w-full rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-2 font-mono text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
                 />
-                <p className="text-[11px] text-[#71717a]">
+                <p className="text-[11px] text-ink-muted">
                   Used as Layer-3 LLDP/CDP crawl anchors and for the 1-host preflight check.
                 </p>
               </div>
             </div>
 
             {largeCidrsWarning.length > 0 && (
-              <label className="rounded-md border border-[#fcbd1c]/70 bg-[#fffbeb] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#78350f] cursor-pointer">
+              <label className="rounded-md border border-gold/70 bg-warn-soft px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-warn-deep cursor-pointer">
                 <input
                   type="checkbox"
                   checked={confirmLargeScope}
@@ -674,17 +674,17 @@ export function OnboardingWizard({
             )}
 
             {/* Hostname pattern helper + live sample tester */}
-            <details className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-3">
-              <summary className="cursor-pointer text-xs font-semibold text-[#0e0e10]">
+            <details className="rounded-lg border border-inset bg-subtle p-4 space-y-3">
+              <summary className="cursor-pointer text-xs font-semibold text-ink">
                 Optional: how to read building and floor from hostnames
               </summary>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
-                  <p className="text-[11px] text-[#52525b]">
+                  <p className="text-[11px] text-ink-soft">
                     No hardcoded campus names — choose a preset, custom regex, or manual tagging.
                   </p>
                 </div>
-                <div className="inline-flex rounded-md border border-[#e8e8ec] bg-white p-0.5 text-[11px]">
+                <div className="inline-flex rounded-md border border-inset bg-surface p-0.5 text-[11px]">
                   {(
                     [
                       { id: "standard", label: "Standard" },
@@ -698,8 +698,8 @@ export function OnboardingWizard({
                       onClick={() => setPatternMode(m.id)}
                       className={`rounded px-2.5 py-1 font-medium transition-colors ${
                         patternMode === m.id
-                          ? "bg-[#0e0e10] text-white"
-                          : "text-[#52525b] hover:text-[#0e0e10]"
+                          ? "bg-ink text-white"
+                          : "text-ink-soft hover:text-ink"
                       }`}
                     >
                       {m.label}
@@ -715,9 +715,9 @@ export function OnboardingWizard({
                     value={patternRegex}
                     onChange={(e) => setPatternRegex(e.target.value)}
                     placeholder="^(?<building>[a-z]+)-(?<floor>[a-z0-9]+)-(?<role>[a-z]+)-\\d+$"
-                    className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs text-[#0e0e10]"
+                    className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs text-ink"
                   />
-                  <p className="text-[10px] text-[#71717a]">
+                  <p className="text-[10px] text-ink-muted">
                     Named groups: <span className="font-mono">building</span>,{" "}
                     <span className="font-mono">floor</span>,{" "}
                     <span className="font-mono">role</span>. Unsafe nested quantifiers are blocked.
@@ -727,7 +727,7 @@ export function OnboardingWizard({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1.5">
-                  <label htmlFor="sample-hosts" className="text-[11px] font-medium text-[#52525b]">
+                  <label htmlFor="sample-hosts" className="text-[11px] font-medium text-ink-soft">
                     Test Sample Hostnames (one per line)
                   </label>
                   <textarea
@@ -735,41 +735,41 @@ export function OnboardingWizard({
                     rows={3}
                     value={samplesInput}
                     onChange={(e) => setSamplesInput(e.target.value)}
-                    className="w-full rounded-md border border-[#e8e8ec] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#0e0e10]"
+                    className="w-full rounded-md border border-inset bg-surface px-2.5 py-1.5 font-mono text-[11px] text-ink"
                   />
                   <button
                     type="button"
                     onClick={() => void handlePreviewHostnames()}
-                    className="rounded-md border border-[#e8e8ec] bg-white px-3 py-1 text-[11px] font-medium text-[#0e0e10] hover:bg-[#f4f4f5]"
+                    className="rounded-md border border-inset bg-surface px-3 py-1 text-[11px] font-medium text-ink hover:bg-subtle"
                   >
                     Test Pattern
                   </button>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium text-[#52525b]">Preview Output</p>
+                  <p className="text-[11px] font-medium text-ink-soft">Preview Output</p>
                   {previewError ? (
                     <div className="rounded border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] text-red-700">
                       {previewError}
                     </div>
                   ) : previewRows.length === 0 ? (
-                    <div className="rounded border border-[#e8e8ec] bg-white px-2.5 py-2 text-[11px] text-[#71717a]">
+                    <div className="rounded border border-inset bg-surface px-2.5 py-2 text-[11px] text-ink-muted">
                       Click &ldquo;Test Pattern&rdquo; to preview building, floor, and role parsing.
                     </div>
                   ) : (
-                    <ul className="divide-y divide-[#e8e8ec] rounded border border-[#e8e8ec] bg-white text-[11px]">
+                    <ul className="divide-y divide-inset rounded border border-inset bg-surface text-[11px]">
                       {previewRows.map((row) => (
                         <li
                           key={row.hostname}
                           className="px-2.5 py-1.5 flex items-center justify-between gap-2"
                         >
-                          <span className="font-mono text-[#0e0e10] truncate">{row.hostname}</span>
+                          <span className="font-mono text-ink truncate">{row.hostname}</span>
                           {row.matched ? (
                             <span className="font-mono text-emerald-700 shrink-0">
                               {row.building ?? "?"} / {floorShort(row.floor)} / {row.role ?? "?"}
                             </span>
                           ) : (
-                            <span className="font-mono text-[#b45309] shrink-0">
+                            <span className="font-mono text-warn-ink shrink-0">
                               Needs Review
                             </span>
                           )}
@@ -781,7 +781,7 @@ export function OnboardingWizard({
               </div>
             </details>
 
-            <div className="flex justify-end pt-2 border-t border-[#e8e8ec]">
+            <div className="flex justify-end pt-2 border-t border-inset">
               <button
                 type="button"
                 disabled={busy}
@@ -805,7 +805,7 @@ export function OnboardingWizard({
                     2,
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50"
               >
                 <span>Save &amp; Continue</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -817,7 +817,7 @@ export function OnboardingWizard({
         {/* STEP 2: Read-Only Credentials & 1-Host Seed Preflight */}
         {!needsMfa && step === 2 && (
           <div className="nodeus-stagger space-y-5">
-            <div className="rounded-md border border-[#fcbd1c]/60 bg-[#fffbeb] px-4 py-3 text-xs text-[#78350f] flex items-start gap-2.5">
+            <div className="rounded-md border border-gold/60 bg-warn-soft px-4 py-3 text-xs text-warn-deep flex items-start gap-2.5">
               <Lock className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="leading-relaxed">
                 <strong>Use a Read-Only (privilege 1 / viewer) account.</strong> Secrets are
@@ -827,13 +827,13 @@ export function OnboardingWizard({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-3">
+              <div className="rounded-lg border border-inset bg-subtle p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#0e0e10] flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     Read-Only SSH Credentials
                   </span>
-                  <span className="font-mono text-[10px] text-[#71717a]">
+                  <span className="font-mono text-[10px] text-ink-muted">
                     {status?.credentials.sshConfigured ? "Configured in vault" : "Not configured"}
                   </span>
                 </div>
@@ -844,7 +844,7 @@ export function OnboardingWizard({
                   onChange={(e) => setSshUser(e.target.value)}
                   placeholder="Username (e.g. nodeus_ro)"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs"
                 />
                 <input
                   type="password"
@@ -853,7 +853,7 @@ export function OnboardingWizard({
                   onChange={(e) => setSshPassword(e.target.value)}
                   placeholder="SSH password (optional if key provided)"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs"
                 />
                 <textarea
                   rows={2}
@@ -861,16 +861,16 @@ export function OnboardingWizard({
                   onChange={(e) => setSshKey(e.target.value)}
                   placeholder="Read-only SSH private key PEM (optional)"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-[11px]"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-[11px]"
                 />
               </div>
 
-              <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-4 space-y-3">
+              <div className="rounded-lg border border-inset bg-subtle p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#0e0e10]">
+                  <span className="text-xs font-semibold text-ink">
                     Optional SNMPv3 (Read-Only)
                   </span>
-                  <span className="font-mono text-[10px] text-[#71717a]">
+                  <span className="font-mono text-[10px] text-ink-muted">
                     {status?.credentials.snmpv3Configured ? "Configured" : "Optional"}
                   </span>
                 </div>
@@ -881,7 +881,7 @@ export function OnboardingWizard({
                   onChange={(e) => setSnmpv3User(e.target.value)}
                   placeholder="SNMPv3 RO user"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs"
                 />
                 <input
                   type="password"
@@ -890,7 +890,7 @@ export function OnboardingWizard({
                   onChange={(e) => setSnmpv3Auth(e.target.value)}
                   placeholder="Auth passphrase"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs"
                 />
                 <input
                   type="password"
@@ -899,18 +899,18 @@ export function OnboardingWizard({
                   onChange={(e) => setSnmpv3Priv(e.target.value)}
                   placeholder="Privacy passphrase"
                   disabled={isSandbox || !isAdmin}
-                  className="w-full rounded-md border border-[#e8e8ec] bg-white px-3 py-1.5 font-mono text-xs"
+                  className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs"
                 />
               </div>
             </div>
 
             {/* Mandatory 1-Host Seed Preflight */}
-            <div className="rounded-lg border border-[#e8e8ec] bg-white p-4 space-y-3">
+            <div className="rounded-lg border border-inset bg-surface p-4 space-y-3">
               <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-[#0e0e10]">
+                <p className="text-xs font-semibold text-ink">
                   Test one switch first
                 </p>
-                <p className="text-[11px] text-[#52525b]">
+                <p className="text-[11px] text-ink-soft">
                   Saves the login above (encrypted), then checks it on one switch before the scan uses
                   it on the whole subnet.{" "}
                   {status?.vaultPersistent
@@ -924,14 +924,14 @@ export function OnboardingWizard({
                   value={preflightIp}
                   onChange={(e) => setPreflightIp(e.target.value)}
                   placeholder="10.10.0.1"
-                  className="rounded-md border border-[#e8e8ec] bg-[#fafafa] px-3 py-1.5 font-mono text-xs w-44"
+                  className="rounded-md border border-inset bg-subtle px-3 py-1.5 font-mono text-xs w-44"
                 />
                 <select
                   value={preflightVendor}
                   onChange={(e) =>
                     setPreflightVendor(e.target.value)
                   }
-                  className="rounded-md border border-[#e8e8ec] bg-[#fafafa] px-2.5 py-1.5 text-xs"
+                  className="rounded-md border border-inset bg-subtle px-2.5 py-1.5 text-xs"
                 >
                   <option value="cisco_iosxe">Cisco IOS-XE</option>
                   <option value="huawei_vrp">Huawei VRP</option>
@@ -944,7 +944,7 @@ export function OnboardingWizard({
                   type="button"
                   disabled={isSandbox || busy}
                   onClick={() => void handleSaveAndTest()}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50"
                 >
                   <Radar className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Save &amp; test one switch</span>
@@ -971,11 +971,11 @@ export function OnboardingWizard({
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
+            <div className="flex items-center justify-between pt-2 border-t border-inset">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-inset bg-surface px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Back</span>
@@ -984,7 +984,7 @@ export function OnboardingWizard({
                 type="button"
                 disabled={liveTransportAttached && !hasPreflightPassed}
                 onClick={() => void persistProfile({}, 3)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50"
               >
                 <span>Continue to Scan</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -996,10 +996,10 @@ export function OnboardingWizard({
         {/* STEP 3: One-Push Network Scan */}
         {!needsMfa && step === 3 && (
           <div className="nodeus-stagger space-y-5">
-            <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="rounded-lg border border-inset bg-subtle p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1 max-w-xl">
-                <h3 className="text-sm font-semibold text-[#0e0e10]">Scan the network</h3>
-                <p className="text-xs text-[#52525b] leading-relaxed">
+                <h3 className="text-sm font-semibold text-ink">Scan the network</h3>
+                <p className="text-xs text-ink-soft leading-relaxed">
                   Read-only probes only (ICMP, LLDP/CDP, allowlisted show/display commands). Zero
                   configuration writes are ever sent to network gear.
                 </p>
@@ -1009,7 +1009,7 @@ export function OnboardingWizard({
                   type="button"
                   disabled={isSandbox || busy}
                   onClick={() => void handleStartScan()}
-                  className="inline-flex items-center gap-2 rounded-md bg-[#0e0e10] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#27272a] disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50 whitespace-nowrap"
                 >
                   <Radar className="h-4 w-4" aria-hidden="true" />
                   <span>Start Network Scan</span>
@@ -1019,7 +1019,7 @@ export function OnboardingWizard({
                     <button
                       type="button"
                       onClick={() => void handleScanAction("pause")}
-                      className="rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#0e0e10]"
+                      className="rounded-md border border-inset bg-surface px-3 py-2 text-xs font-medium text-ink"
                     >
                       <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -1036,16 +1036,16 @@ export function OnboardingWizard({
             </div>
 
             {!liveTransportAttached && (
-              <div className="rounded-md border border-[#e8e8ec] bg-white px-4 py-3 text-xs text-[#52525b] flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-md border border-inset bg-surface px-4 py-3 text-xs text-ink-soft flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong className="text-[#0e0e10]">Live transport not attached.</strong> In live
+                  <strong className="text-ink">Live transport not attached.</strong> In live
                   mode Nodeus will report this honestly instead of fabricating switches. You can
                   preview the full workflow in Sample Sandbox anytime.
                 </span>
                 <button
                   type="button"
                   onClick={onEnterSandbox}
-                  className="rounded border border-[#e8e8ec] bg-[#fafafa] px-2.5 py-1 text-[11px] font-medium text-[#0e0e10] hover:bg-[#f4f4f5]"
+                  className="rounded border border-inset bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-subtle"
                 >
                   Open Sample Sandbox
                 </button>
@@ -1064,21 +1064,21 @@ export function OnboardingWizard({
               ).map((st) => (
                 <div
                   key={st.stage}
-                  className="rounded-md border border-[#e8e8ec] bg-white p-3 space-y-1"
+                  className="rounded-md border border-inset bg-surface p-3 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#0e0e10]">{st.label}</span>
+                    <span className="text-[11px] font-semibold text-ink">{st.label}</span>
                     {st.status === "done" ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     ) : st.status === "failed" ? (
                       <XCircle className="h-3.5 w-3.5 text-red-600 shrink-0" />
                     ) : (
-                      <span className="font-mono text-[10px] text-[#71717a] uppercase">
+                      <span className="font-mono text-[10px] text-ink-muted uppercase">
                         {st.status}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#52525b] leading-snug">{st.detail}</p>
+                  <p className="text-[11px] text-ink-soft leading-snug">{st.detail}</p>
                 </div>
               ))}
             </div>
@@ -1102,7 +1102,7 @@ export function OnboardingWizard({
                     type="button"
                     disabled={isSandbox || busy}
                     onClick={() => void handleScanAction("retry-failed")}
-                    className="inline-flex items-center gap-1.5 rounded border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-medium text-[#0e0e10] hover:bg-amber-100/50"
+                    className="inline-flex items-center gap-1.5 rounded border border-amber-300 bg-surface px-3 py-1.5 text-[11px] font-medium text-ink hover:bg-amber-100/50"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     <span>Retry Failed Subnets Only ({failedSubnets.length})</span>
@@ -1111,11 +1111,11 @@ export function OnboardingWizard({
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
+            <div className="flex items-center justify-between pt-2 border-t border-inset">
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-inset bg-surface px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Back</span>
@@ -1123,7 +1123,7 @@ export function OnboardingWizard({
               <button
                 type="button"
                 onClick={() => void persistProfile({}, 4)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#27272a]"
+                className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover"
               >
                 <span>Open Review &amp; Approve</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1151,11 +1151,11 @@ export function OnboardingWizard({
               }}
             />
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#e8e8ec]">
+            <div className="flex items-center justify-between pt-2 border-t border-inset">
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#e8e8ec] bg-white px-3 py-2 text-xs font-medium text-[#52525b] hover:text-[#0e0e10]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-inset bg-surface px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Back to Scan</span>
@@ -1163,7 +1163,7 @@ export function OnboardingWizard({
               <button
                 type="button"
                 onClick={() => void onManagedChanged()}
-                className="rounded-md border border-[#e8e8ec] bg-white px-3.5 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#fafafa]"
+                className="rounded-md border border-inset bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:bg-subtle"
               >
                 Refresh Live Workspace
               </button>

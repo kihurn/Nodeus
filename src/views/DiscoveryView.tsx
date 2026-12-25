@@ -158,27 +158,27 @@ export function DiscoveryView({
   return (
     <div className="space-y-6">
       {/* One-Click Auto-Discovery Bar */}
-      <section className="rounded-lg border border-[#c4c4ca] bg-[#ffffff] p-5 space-y-4">
+      <section className="rounded-lg border border-strong bg-surface p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#0e0e10]">Auto-Discovery</h2>
+              <h2 className="text-base font-semibold text-ink">Auto-Discovery</h2>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${
                   isLive && connectionInfo?.sshKeyConfigured
                     ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-amber-200 bg-amber-50 text-[#b45309]"
+                    : "border-amber-200 bg-amber-50 text-warn-ink"
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isLive && connectionInfo?.sshKeyConfigured ? "bg-[#059669]" : "bg-[#d97706]"
+                    isLive && connectionInfo?.sshKeyConfigured ? "bg-up" : "bg-warn"
                   }`}
                 />
                 {isLive ? "Live Collector" : "Demo Mode"}
               </span>
             </div>
-            <p className="text-xs text-[#54514b]">
+            <p className="text-xs text-ink-soft">
               One-click sweep using ICMP, LLDP/CDP neighbors, and read-only SSH — new devices queue below for approval.
             </p>
           </div>
@@ -190,13 +190,13 @@ export function DiscoveryView({
               onChange={(e) => setSubnetInput(e.target.value)}
               aria-label="Target CIDR subnets"
               placeholder="10.10.0.0/21"
-              className="w-56 rounded-md border border-[#d7d7db] bg-[#e9e9eb]/70 px-3 py-2 font-mono text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-56 rounded-md border border-hairline bg-inset/70 px-3 py-2 font-mono text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
             />
             <button
               type="button"
               disabled={scanning}
               onClick={() => void handleScanClick()}
-              className="inline-flex items-center gap-2 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-70 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-70 transition-colors whitespace-nowrap shrink-0"
             >
               <Radar className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} aria-hidden="true" />
               <span>{scanning ? "Scanning..." : "Scan Network"}</span>
@@ -212,13 +212,13 @@ export function DiscoveryView({
                 key={stage}
                 className={`rounded-md border px-3 py-2 text-[11px] font-mono flex items-center gap-2 transition-colors ${
                   idx <= scanStageIdx
-                    ? "border-[#0e0e10]/25 bg-[#e9e9eb] text-[#0e0e10]"
-                    : "border-[#d7d7db] bg-[#f0f0f1] text-[#6e6a62]"
+                    ? "border-ink/25 bg-inset text-ink"
+                    : "border-hairline bg-canvas text-ink-muted"
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    idx <= scanStageIdx ? "bg-[#d97706]" : "bg-[#c4c4ca]"
+                    idx <= scanStageIdx ? "bg-warn" : "bg-strong"
                   }`}
                 />
                 <span className="truncate">{stage}</span>
@@ -235,9 +235,9 @@ export function DiscoveryView({
         )}
 
         {lastScan && !scanning && (
-          <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#54514b]">
-            <span className="inline-flex items-center gap-1.5 text-[#0e0e10] font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
+          <div className="rounded-md border border-hairline bg-canvas px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-soft">
+            <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 text-up" aria-hidden="true" />
               Last scan found {lastScan.newCandidatesCount} new{" "}
               {lastScan.newCandidatesCount === 1 ? "device" : "devices"}
             </span>
@@ -248,45 +248,45 @@ export function DiscoveryView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6e6a62] font-mono pt-1 border-t border-[#d7d7db]/70">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted font-mono pt-1 border-t border-hairline/70">
           <span>Sample data. Nothing here touches a real network.</span>
         </div>
       </section>
 
       {/* KPI Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-lg border border-[#c4c4ca]/70 bg-amber-50/70 px-4 py-3">
-          <p className="text-[11px] uppercase tracking-wider font-medium text-[#6e6a62]">
+        <div className="rounded-lg border border-strong/70 bg-amber-50/70 px-4 py-3">
+          <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Pending Review
           </p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0e0e10]">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
             {counts.pending}
           </p>
         </div>
-        <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-4 py-3">
-          <p className="text-[11px] uppercase tracking-wider font-medium text-[#6e6a62]">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+          <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Exact Matches
           </p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#059669]">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-up">
             {counts.exact}
           </p>
         </div>
-        <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-4 py-3">
-          <p className="text-[11px] uppercase tracking-wider font-medium text-[#6e6a62]">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+          <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Needs Placement
           </p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#b45309]">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-warn-ink">
             {counts.needsPlacement}
           </p>
         </div>
-        <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-4 py-3">
-          <p className="text-[11px] uppercase tracking-wider font-medium text-[#6e6a62]">
+        <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-4 py-3">
+          <p className="text-[11px] uppercase tracking-wider font-medium text-ink-muted">
             Approved
           </p>
           <button
             type="button"
             onClick={onNavigateDevices}
-            className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0e0e10] hover:underline"
+            className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink hover:underline"
           >
             {counts.approved}
           </button>
@@ -295,7 +295,7 @@ export function DiscoveryView({
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-md border border-[#d7d7db] bg-[#e9e9eb] p-0.5 text-xs">
+        <div className="inline-flex rounded-md border border-hairline bg-inset p-0.5 text-xs">
           {(["pending", "approved", "dismissed"] as const).map((tab) => (
             <button
               key={tab}
@@ -303,15 +303,15 @@ export function DiscoveryView({
               onClick={() => setFilter(tab)}
               className={`rounded px-3 py-1 font-medium capitalize transition-colors whitespace-nowrap ${
                 filter === tab
-                  ? "bg-[#0e0e10] text-white font-semibold"
-                  : "text-[#54514b] hover:text-[#0e0e10]"
+                  ? "bg-ink text-white font-semibold"
+                  : "text-ink-soft hover:text-ink"
               }`}
             >
               {tab} ({counts[tab]})
             </button>
           ))}
         </div>
-        <p className="font-mono text-[11px] text-[#6e6a62]">
+        <p className="font-mono text-[11px] text-ink-muted">
           Pattern: &lt;building&gt;-level_&lt;floor&gt;-&lt;room&gt;[-&lt;type&gt;]
         </p>
       </div>
@@ -319,8 +319,8 @@ export function DiscoveryView({
       {/* Candidate List */}
       <div key={filter} className="nodeus-stagger space-y-3">
         {visible.length === 0 ? (
-          <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-5 py-8 text-center text-xs text-[#6e6a62]">
-            No {filter} discovery candidates. Click <strong className="text-[#0e0e10]">Scan Network</strong> to sweep configured subnets.
+          <div className="rounded-lg border border-hairline bg-surface nodeus-card-depth px-5 py-8 text-center text-xs text-ink-muted">
+            No {filter} discovery candidates. Click <strong className="text-ink">Scan Network</strong> to sweep configured subnets.
           </div>
         ) : (
           visible.map((c) => {
@@ -329,7 +329,7 @@ export function DiscoveryView({
               c.parseConfidence === "exact"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : c.parseConfidence === "partial"
-                  ? "border-[#c4c4ca] bg-[#e9e9eb] text-[#0e0e10]"
+                  ? "border-strong bg-inset text-ink"
                   : "border-red-200 bg-red-50 text-red-800";
 
             const liveHostnamePreview = buildUniformHostname(
@@ -343,14 +343,14 @@ export function DiscoveryView({
             return (
               <div
                 key={c.id}
-                className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth overflow-hidden"
+                className="rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden"
               >
                 <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3 min-w-0">
                     <NetworkDeviceIcon kind={c.suggestedRole} status="up" size={34} />
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold text-[#0e0e10]">
+                        <span className="font-mono text-sm font-semibold text-ink">
                           {c.rawHostname}
                         </span>
                         <span
@@ -358,20 +358,20 @@ export function DiscoveryView({
                         >
                           {c.parseConfidence}
                         </span>
-                        <span className="rounded border border-[#d7d7db] bg-[#e9e9eb] px-1.5 py-0.5 font-mono text-[10px] text-[#54514b]">
+                        <span className="rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-[10px] text-ink-soft">
                           {SOURCE_LABELS[c.source]}
                         </span>
                       </div>
 
-                      <p className="font-mono text-[11px] text-[#54514b]">
+                      <p className="font-mono text-[11px] text-ink-soft">
                         {c.ip} · {c.vendor} {c.model} · {ROLE_LABELS[c.suggestedRole]} ·{" "}
                         {formatRelativeTime(c.detectedAt)}
                       </p>
 
-                      <p className="text-xs text-[#6e6a62]">
+                      <p className="text-xs text-ink-muted">
                         {c.parseReason}
                         {c.observedUplinkDeviceId ? (
-                          <span className="font-mono text-[#0e0e10]">
+                          <span className="font-mono text-ink">
                             {" "}
                             · Uplink: {c.observedUplinkDeviceId}
                             {c.observedUplinkPort ? ` (${c.observedUplinkPort})` : ""}
@@ -386,15 +386,15 @@ export function DiscoveryView({
                       <button
                         type="button"
                         onClick={() => (isEditing ? setEditingId(null) : startEdit(c))}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-inset transition-colors whitespace-nowrap"
                       >
-                        <Edit3 className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
+                        <Edit3 className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                         <span>{isEditing ? "Cancel Edit" : "Edit Placement"}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => void onDismiss(c.id)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#6e6a62] hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-red-700 hover:border-red-200 transition-colors whitespace-nowrap"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Dismiss</span>
@@ -409,7 +409,7 @@ export function DiscoveryView({
                           void onApprove(c.id, isEditing ? editDraft : undefined);
                           setEditingId(null);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors whitespace-nowrap"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{c.parseConfidence === "manual" && !isEditing ? "Place & Add" : "Approve & Add"}</span>
@@ -421,7 +421,7 @@ export function DiscoveryView({
                     <button
                       type="button"
                       onClick={() => void onRestore(c.id)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-inset transition-colors whitespace-nowrap"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Restore</span>
@@ -437,10 +437,10 @@ export function DiscoveryView({
                 </div>
 
                 {isEditing && c.status === "pending" && (
-                  <div className="border-t border-[#d7d7db] bg-[#f0f0f1] px-4 py-3.5 space-y-3">
+                  <div className="border-t border-hairline bg-canvas px-4 py-3.5 space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-[#54514b]">Building</span>
+                        <span className="text-[11px] font-medium text-ink-soft">Building</span>
                         <select
                           value={editDraft.buildingCode}
                           onChange={(e) => {
@@ -451,7 +451,7 @@ export function DiscoveryView({
                               room: `${b.toUpperCase()}-${prev.floor}IDF-01`,
                             }));
                           }}
-                          className="w-full rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10]"
+                          className="w-full rounded-md border border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
                         >
                           {Object.entries(BUILDING_DIRECTORY).map(([code, name]) => (
                             <option key={code} value={code}>
@@ -462,7 +462,7 @@ export function DiscoveryView({
                       </label>
 
                       <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-[#54514b]">Floor</span>
+                        <span className="text-[11px] font-medium text-ink-soft">Floor</span>
                         <select
                           value={editDraft.floor}
                           onChange={(e) =>
@@ -471,7 +471,7 @@ export function DiscoveryView({
                               floor: e.target.value as CampusFloor,
                             }))
                           }
-                          className="w-full rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10]"
+                          className="w-full rounded-md border border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
                         >
                           {FLOOR_VALUES.map((fl) => (
                             <option key={fl} value={fl}>
@@ -482,19 +482,19 @@ export function DiscoveryView({
                       </label>
 
                       <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-[#54514b]">Room / Closet</span>
+                        <span className="text-[11px] font-medium text-ink-soft">Room / Closet</span>
                         <input
                           type="text"
                           value={editDraft.room}
                           onChange={(e) =>
                             setEditDraft((prev) => ({ ...prev, room: e.target.value }))
                           }
-                          className="w-full rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 font-mono text-xs text-[#0e0e10]"
+                          className="w-full rounded-md border border-strong bg-surface px-2.5 py-1.5 font-mono text-xs text-ink"
                         />
                       </label>
 
                       <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-[#54514b]">Device Role</span>
+                        <span className="text-[11px] font-medium text-ink-soft">Device Role</span>
                         <select
                           value={editDraft.role}
                           onChange={(e) =>
@@ -503,7 +503,7 @@ export function DiscoveryView({
                               role: e.target.value as DeviceRole,
                             }))
                           }
-                          className="w-full rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10]"
+                          className="w-full rounded-md border border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
                         >
                           {ROLE_OPTIONS.map((role) => (
                             <option key={role} value={role}>
@@ -514,7 +514,7 @@ export function DiscoveryView({
                       </label>
 
                       <label className="space-y-1">
-                        <span className="text-[11px] font-medium text-[#54514b]">Parent Uplink</span>
+                        <span className="text-[11px] font-medium text-ink-soft">Parent Uplink</span>
                         <select
                           value={editDraft.uplinkParentId ?? ""}
                           onChange={(e) =>
@@ -523,7 +523,7 @@ export function DiscoveryView({
                               uplinkParentId: e.target.value || undefined,
                             }))
                           }
-                          className="w-full rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 font-mono text-[11px] text-[#0e0e10]"
+                          className="w-full rounded-md border border-strong bg-surface px-2.5 py-1.5 font-mono text-[11px] text-ink"
                         >
                           <option value="">Auto-assign</option>
                           {parentOptions.map((p) => (
@@ -536,9 +536,9 @@ export function DiscoveryView({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="font-mono text-[11px] text-[#54514b]">
+                      <span className="font-mono text-[11px] text-ink-soft">
                         Normalized hostname:{" "}
-                        <strong className="text-[#0e0e10] bg-[#e9e9eb] px-1.5 py-0.5 rounded">
+                        <strong className="text-ink bg-inset px-1.5 py-0.5 rounded">
                           {liveHostnamePreview}
                         </strong>
                       </span>
@@ -548,7 +548,7 @@ export function DiscoveryView({
                           void onApprove(c.id, editDraft);
                           setEditingId(null);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-hover transition-colors"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Save &amp; Approve</span>
