@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import type { Request, Response } from "express";
+import express, { type Request, type Response } from "express";
 
 // Use an isolated temporary SQLite database for onboarding tests
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-onboarding-test-"));
@@ -45,7 +45,7 @@ const {
   SimulatedScanTransport,
   UnattachedLiveScanTransport,
 } = await import("../server/discovery/scan-engine.js");
-const { rejectInSandboxMode } = await import("../server/discovery/routes.js");
+const { registerDiscoveryRoutes, rejectInSandboxMode } = await import("../server/discovery/routes.js");
 const { listAuditEvents } = await import("../server/security-audit.js");
 
 after(() => {
@@ -171,6 +171,14 @@ describe("3. Configurable Hostname Parser & ReDoS Guard", () => {
     assert.equal(validateSafeRegex("^(a+)+$").ok, false);
     assert.equal(validateSafeRegex("^(a|aa)+$").ok, false);
     assert.equal(validateSafeRegex("(?=lookahead)[a-z]+").ok, false);
+  });
+
+  it("stops a slow pattern that the shape checks miss", () => {
+    for (const slow of ["^((a+))+$", "^a*a*a*a*a*a*a*a*a*a*$"]) {
+      assert.equal(validateSafeRegex(slow).ok, false);
+    }
+    // Quick on the probe text, slow on a name: interrupted at match time, so simply not matched
+    assert.equal(parseHostnameByMode("b".repeat(64) + "!", "custom", "^((b+))+$").matched, false);
   });
 
   it("falls back to LLDP sysLocation in manual mode", () => {
@@ -505,5 +513,52 @@ describe("7. Scan Engine, Preflight & Honest Unattached Live Transport", () => {
     });
     assert.equal(res.ok, false);
     assert.equal(getSshHostKeyByIp("10.40.2.50"), null);
+  });
+});
+
+describe("Scan and sandbox routes", () => {
+  it("does not audit anonymous sandbox requests", () => {
+    const before = listAuditEvents(1).total;
+    const res = { status() { return this; }, json() { return this; } } as unknown as Response;
+    const req = { method: "POST", path: "/x", headers: { "x-nodeus-sandbox": "1" }, query: {}, body: {} };
+    rejectInSandboxMode(() => "127.0.0.1")(req as never, res, () => assert.fail("let through"));
+    assert.equal(listAuditEvents(1).total, before);
+  });
+
+  it("does not start a paused scan again while it is still running", async () => {
+    let release = () => {};
+    const slow = new SimulatedScanTransport({ hosts: [] });
+    slow.probeSubnet = () =>
+      new Promise((resolve) => (release = () => resolve({ hostsProbed: 0, aliveHosts: [] })));
+    const app = express();
+    app.use(express.json());
+    const pass = (req: unknown, _res: unknown, next: () => void) => {
+      (req as { nodeusUser: object }).nodeusUser = { id: "u", email: "t@example.test", role: "admin" };
+      next();
+    };
+    registerDiscoveryRoutes(app, {
+      requireAuth: pass,
+      requireRole: () => pass,
+      requireMfaForMutations: pass,
+      getClientIp: () => "127.0.0.1",
+      liveTransport: slow,
+    });
+    updateSiteProfile({ seedPreflightPassedAt: new Date().toISOString() }, null);
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise((r) => server.once("listening", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/discovery/scans`;
+    const post = (url: string, body: object = {}) =>
+      fetch(base + url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    try {
+      const { job } = (await (await post("", { cidrs: ["10.9.0.0/30"] })).json()) as { job: { id: string } };
+      await post(`/${job.id}/pause`);
+      assert.equal((await post(`/${job.id}/resume`)).status, 409);
+      release();
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal((await post(`/${job.id}/resume`)).status, 202);
+      release();
+    } finally {
+      server.close();
+    }
   });
 });

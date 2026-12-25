@@ -45,19 +45,3 @@ export async function apiJson<T>(
   if (!res.ok) throw new Error(data.message ?? data.error ?? `Request failed (HTTP ${res.status}).`);
   return data;
 }
-
-export async function recordClientAuditEvent(
-  action: string,
-  target?: string,
-  outcome: "success" | "failure" | "denied" = "success",
-  metadata?: Record<string, unknown>,
-): Promise<void> {
-  try {
-    await apiFetch("/api/security/audit-event", {
-      method: "POST",
-      body: JSON.stringify({ action, target, outcome, metadata }),
-    });
-  } catch {
-    // Best-effort audit logging from client-initiated plugin flows
-  }
-}

@@ -12,6 +12,7 @@ import {
   listDiscoveryBatches,
   undoApprovalBatch,
 } from "./batch-service.js";
+import { netboxConfigured, retireBatchInNetbox } from "../netbox.js";
 import { validateDeclaredCidrs, validateSeedIp } from "./cidr-guard.js";
 import {
   addIgnoreRule,
@@ -102,14 +103,17 @@ export function rejectInSandboxMode(getClientIp: (req: Request) => string) {
       return;
     }
     if (isSandboxRequest(req)) {
-      recordAuditEvent({
-        actorUserId: req.nodeusUser?.id ?? null,
-        actorEmail: req.nodeusUser?.email ?? null,
-        action: "sandbox_mutation_blocked",
-        target: req.path,
-        ipAddress: getClientIp(req),
-        outcome: "denied",
-      });
+      // This runs before sign-in is checked: without a user it would let anyone fill the audit log
+      if (req.nodeusUser) {
+        recordAuditEvent({
+          actorUserId: req.nodeusUser.id,
+          actorEmail: req.nodeusUser.email,
+          action: "sandbox_mutation_blocked",
+          target: req.path,
+          ipAddress: getClientIp(req),
+          outcome: "denied",
+        });
+      }
       res.status(403).json({
         error: "sandbox_read_only",
         message: "Sample Sandbox is strictly read-only. Exit to Live Setup to save changes.",
@@ -139,6 +143,9 @@ export function registerDiscoveryRoutes<
     `UPDATE discovery_scan_jobs SET status = 'failed', error_summary = 'Nodeus restarted during this scan.' WHERE status = 'running'`,
   ).run();
 
+  // A paused scan keeps running until its current step ends; its job must not be started again before then
+  const activeScans = new Set<string>();
+
   /** Starts the scan and answers at once; the UI follows it through GET /scans/:id. */
   const startScan = (
     res: Response,
@@ -147,6 +154,11 @@ export function registerDiscoveryRoutes<
     ipAddress: string,
   ) => {
     const jobId = scan.existingJobId ?? crypto.randomUUID();
+    if (activeScans.has(jobId)) {
+      res.status(409).json({ error: "This scan is still running. Try again in a moment." });
+      return;
+    }
+    activeScans.add(jobId);
     void executeDiscoveryScan({
       ...scan,
       newJobId: jobId,
@@ -157,7 +169,7 @@ export function registerDiscoveryRoutes<
       db.prepare(
         `UPDATE discovery_scan_jobs SET status = 'failed', finished_at = ?, error_summary = ? WHERE id = ?`,
       ).run(new Date().toISOString(), err instanceof Error ? err.message : "Scan failed.", jobId);
-    });
+    }).finally(() => activeScans.delete(jobId));
     res.status(202).json(describeJob(getScanJob(jobId)!));
   };
 
@@ -811,8 +823,10 @@ export function registerDiscoveryRoutes<
     requireAuth,
     requireRole(["admin", "operator"]),
     requireMfaForMutations,
-    (req: DiscoveryAuthedRequest, res) => {
+    async (req: DiscoveryAuthedRequest, res) => {
       const user = req.nodeusUser!;
+      // NetBox first: if it does not answer, nothing changes here and undo can be tried again
+      if (netboxConfigured) await retireBatchInNetbox(paramStr(req.params.id));
       try {
         const result = undoApprovalBatch(paramStr(req.params.id), {
           userId: user.id,

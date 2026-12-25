@@ -416,6 +416,30 @@ export function saveAiSettings(input: UpdateAiSettingsInput, updatedBy: string |
         : Boolean(prev.presidioStrict),
   };
 
+  // Check everything before the first write, so a refused save changes nothing
+  let nextHeaders: Record<string, string> | null = null;
+  if (!input.clearExtraHeaders && typeof input.extraHeadersJson === "string" && input.extraHeadersJson.trim()) {
+    nextHeaders = parseExtraHeaders(input.extraHeadersJson);
+    if (Object.keys(nextHeaders).length === 0) {
+      throw new Error("Custom headers JSON must be an object with at least one valid header.");
+    }
+  }
+
+  // A saved secret was entered for one gateway; it must not follow the address to another
+  const origin = (url: string) => (url ? new URL(url).origin : "");
+  const prevUrl = resolveAiConfig().baseUrl;
+  if (nextSettings.baseUrl && origin(nextSettings.baseUrl) !== origin(prevUrl)) {
+    const keyKept =
+      getEncryptedSecretEnvelope(SECRET_AI_API_KEY) && !input.clearApiKey && !input.apiKey?.trim();
+    const headersKept =
+      getEncryptedSecretEnvelope(SECRET_AI_EXTRA_HEADERS) && !input.clearExtraHeaders && !nextHeaders;
+    if (keyKept || headersKept) {
+      throw new Error(
+        `The gateway address changed. Enter the ${keyKept ? "API key" : "custom headers"} again, or clear ${keyKept ? "it" : "them"}.`,
+      );
+    }
+  }
+
   setSettingJson(AI_SETTINGS_KEY, nextSettings, updatedBy);
 
   if (input.clearApiKey) {
@@ -426,12 +450,8 @@ export function saveAiSettings(input: UpdateAiSettingsInput, updatedBy: string |
 
   if (input.clearExtraHeaders) {
     deleteEncryptedSecret(SECRET_AI_EXTRA_HEADERS);
-  } else if (typeof input.extraHeadersJson === "string" && input.extraHeadersJson.trim().length > 0) {
-    const parsed = parseExtraHeaders(input.extraHeadersJson);
-    if (Object.keys(parsed).length === 0) {
-      throw new Error("Custom headers JSON must be an object with at least one valid header.");
-    }
-    writeEncryptedSecret(SECRET_AI_EXTRA_HEADERS, JSON.stringify(parsed), updatedBy);
+  } else if (nextHeaders) {
+    writeEncryptedSecret(SECRET_AI_EXTRA_HEADERS, JSON.stringify(nextHeaders), updatedBy);
   }
 }
 

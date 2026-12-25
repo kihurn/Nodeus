@@ -4,6 +4,7 @@ import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
 import { reloadBackupList } from "./configs.js";
 import { UpstreamError } from "./hardening.js";
 import { listLiveDevices, type LiveDevice } from "./collector.js";
+import { validateSeedIp } from "./discovery/cidr-guard.js";
 
 /**
  * NetBox is the record of what should exist. Nodeus imports devices from it, adds the ones an
@@ -19,8 +20,14 @@ if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name =
   db.exec(`ALTER TABLE managed_devices ADD COLUMN netbox_id INTEGER`);
 }
 
+// Set when Nodeus made the record. Undoing a batch leaves records alone that were there before.
+if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = 'netbox_added'`).get()) {
+  db.exec(`ALTER TABLE managed_devices ADD COLUMN netbox_added INTEGER`);
+}
+
 export interface NbDevice {
   id: number;
+  status?: { value: string };
   name: string | null;
   serial: string;
   role: { slug: string };
@@ -221,7 +228,25 @@ function importDevice(r: NbDevice): void {
 
 /** Marks the record as no longer in use. The record itself stays, for history. */
 export async function retireInNetbox(netboxId: number, nb: Fetcher = netboxFetch): Promise<void> {
-  await nb(`dcim/devices/${netboxId}/`, "PATCH", { status: "decommissioning" });
+  try {
+    await nb(`dcim/devices/${netboxId}/`, "PATCH", { status: "decommissioning" });
+  } catch (err) {
+    // Already deleted in NetBox: nothing left to mark
+    if (!(err instanceof UpstreamError && err.message.includes("(HTTP 404)"))) throw err;
+  }
+}
+
+/** Before a batch is undone: without this the next sync would import the records Nodeus made for it. */
+export async function retireBatchInNetbox(batchId: string, nb: Fetcher = netboxFetch): Promise<void> {
+  // A sync already under way could still add these switches back
+  await running;
+  const rows = db
+    .prepare(
+      `SELECT d.netbox_id FROM managed_devices d JOIN discovery_batches b ON b.id = d.approved_batch_id
+       WHERE b.id = ? AND b.status = 'committed' AND d.netbox_added = 1`,
+    )
+    .all(batchId) as Array<{ netbox_id: number }>;
+  for (const row of rows) await retireInNetbox(row.netbox_id, nb);
 }
 
 let running: Promise<void> | null = null;
@@ -236,40 +261,60 @@ export function syncNetbox(nb: Fetcher = netboxFetch): Promise<void> {
 async function doSync(nb: Fetcher): Promise<void> {
   try {
     const records: NbDevice[] = [];
-    let next: string | null = `dcim/devices/?site=${slug(SITE)}&status=active&limit=200`;
+    let next: string | null = `dcim/devices/?site=${slug(SITE)}&limit=200`;
     while (next) {
       const page: { results: NbDevice[]; next: string | null } = await nb(next);
       records.push(...page.results);
       // NetBox builds "next" from its own idea of its address; keep only the query
       next = page.next ? `dcim/devices/?${page.next.split("?")[1]}` : null;
     }
-    const usable = records.filter((r) => r.name && r.primary_ip4);
+    // Only active records are imported and compared. The others still count as "already recorded".
+    const usable = records.filter(
+      (r) => (r.status?.value ?? "active") === "active" && r.name && r.primary_ip4,
+    );
+    const address = (r: NbDevice) => r.primary_ip4?.address.split("/")[0];
     const match = (r: NbDevice, rows: ManagedDeviceRow[]) =>
       rows.find((d) => (d as ManagedDeviceRow & { netbox_id: number | null }).netbox_id === r.id) ??
-      rows.find((d) => d.hostname.toLowerCase() === r.name!.toLowerCase()) ??
-      rows.find((d) => d.mgmt_ip === r.primary_ip4!.address.split("/")[0]);
+      // A retired record is free for a replacement of the same name or address
+      (r.status?.value === "decommissioning"
+        ? undefined
+        : (rows.find((d) => d.hostname.toLowerCase() === r.name?.toLowerCase()) ??
+          // An inactive record must not claim another switch that took over its address
+          ((r.status?.value ?? "active") === "active"
+            ? rows.find((d) => d.mgmt_ip === address(r))
+            : undefined)));
 
+    const problems: string[] = [];
     let rows = listManagedDevices();
     for (const r of usable) {
       const hit = match(r, rows);
       if (hit) db.prepare(`UPDATE managed_devices SET netbox_id = ? WHERE id = ?`).run(r.id, hit.id);
-      else importDevice(r);
+      else if (validateSeedIp(address(r)!).ok) importDevice(r);
+      else problems.push(`${r.name} was not imported: ${address(r)} is not a private address.`);
     }
     rows = listManagedDevices();
-    const linked = new Set(usable.map((r) => match(r, rows)?.id));
+    const linked = new Set(records.map((r) => match(r, rows)?.id));
     const live = listLiveDevices();
     const missing = live.filter((d) => !linked.has(d.id));
+    let added = 0;
     for (const d of missing) {
-      const id = await addToNetbox(d, nb);
-      db.prepare(`UPDATE managed_devices SET netbox_id = ? WHERE id = ?`).run(id, d.id);
+      // One record NetBox refuses must not hold back the others
+      try {
+        const id = await addToNetbox(d, nb);
+        db.prepare(`UPDATE managed_devices SET netbox_id = ?, netbox_added = 1 WHERE id = ?`).run(id, d.id);
+        added++;
+      } catch (err) {
+        problems.push(`${d.hostname}: ${err instanceof Error ? err.message : "not added."}`);
+      }
     }
-    if (missing.length) await reloadBackupList().catch(() => {});
+    if (added) await reloadBackupList().catch(() => {});
     netboxState.differences = usable.flatMap((r) => {
       const d = live.find((x) => x.id === match(r, rows)?.id);
       return d ? compareRecord(r, d) : [];
     });
     netboxState.at = new Date().toISOString();
-    netboxState.error = null;
+    netboxState.error = problems.length ? problems.slice(0, 3).join(" ") : null;
+    if (problems.length) console.error("[netbox]", netboxState.error);
   } catch (err) {
     netboxState.error = err instanceof Error ? err.message : "NetBox sync failed.";
     console.error("[netbox]", netboxState.error);

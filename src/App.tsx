@@ -5,7 +5,7 @@ import type { AuthSecurityStatus } from "./components/SecuritySettingsSection";
 import { GuidedTour } from "./components/GuidedTour";
 import { Shell } from "./components/Shell";
 import { useSimulatedLiveStream } from "./hooks/useSimulatedLiveStream";
-import { apiFetch, authClient, recordClientAuditEvent } from "./lib/auth-client";
+import { apiFetch, authClient } from "./lib/auth-client";
 import { leaveGuard } from "./lib/console-link";
 import { AppContext } from "./components/AppContext";
 import { tourSteps } from "./lib/tour";
@@ -403,7 +403,6 @@ export function App() {
       setAuthGate({ mode: "unauthenticated" });
       return;
     }
-    await recordClientAuditEvent("sign_out");
     await authClient.signOut();
     setAuthGate({ mode: "unauthenticated" });
   }, [authGate.mode]);
@@ -609,6 +608,7 @@ export function App() {
       authRole={securityStatus?.role ?? null}
       mfaRequired={securityStatus?.mfaRequired ?? false}
       mfaEnrolled={securityStatus?.mfaEnrolled ?? false}
+      hasPasskey={Boolean(securityStatus?.passkeyCount)}
       onSignOut={securityStatus ? () => void handleSignOut() : undefined}
       onOpenGuide={() => setTourOpen(true)}
       authOfflineBanner={authGate.mode === "offline-dev"}

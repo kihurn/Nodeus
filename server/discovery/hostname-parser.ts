@@ -1,3 +1,4 @@
+import vm from "node:vm";
 import type { HostnamePatternMode } from "./db.js";
 
 export interface ParsedHostnameLocation {
@@ -16,6 +17,19 @@ export interface HostnameRegexValidation {
 
 const MAX_REGEX_LENGTH = 160;
 const MAX_SAMPLE_LENGTH = 128;
+const MATCH_TIME_LIMIT_MS = 50;
+
+/**
+ * Runs a user's pattern with a hard time limit: no list of banned shapes catches every slow one.
+ * Returns "timeout" when the limit interrupted the match.
+ */
+function execWithLimit(re: RegExp, input: string): RegExpExecArray | null | "timeout" {
+  try {
+    return vm.runInNewContext("re.exec(input)", { re, input }, { timeout: MATCH_TIME_LIMIT_MS }) as RegExpExecArray | null;
+  } catch {
+    return "timeout";
+  }
+}
 
 // Generic, non-campus-specific naming preset:
 // e.g. hq-f2-access-01, bldg1-l3-core-02, sitea-g-dist-01, west-01-sw-04
@@ -115,9 +129,7 @@ export function validateSafeRegex(rawPattern: string): HostnameRegexValidation {
   }
 
   // Quick sanity smoke check on a synthetic worst-case input
-  const started = Date.now();
-  compiled.test("a".repeat(64) + "!");
-  if (Date.now() - started > 25) {
+  if (execWithLimit(compiled, "a".repeat(64) + "!") === "timeout") {
     return {
       ok: false,
       error: "Regex took too long during safety verification.",
@@ -187,7 +199,8 @@ export function parseHostnameByMode(
     re = new RegExp((customRegex ?? "").trim(), "i");
   }
 
-  const m = re.exec(safeHost);
+  const result = mode === "custom" ? execWithLimit(re, safeHost) : re.exec(safeHost);
+  const m = result === "timeout" ? null : result;
   if (m && m.groups) {
     const building = m.groups.building ? m.groups.building.trim().toUpperCase().slice(0, 32) : null;
     const floor = m.groups.floor ? m.groups.floor.trim().toUpperCase().slice(0, 16) : null;

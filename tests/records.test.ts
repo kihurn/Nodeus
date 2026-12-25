@@ -8,8 +8,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nodeus-records-test-"));
 process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
 const { db } = await import("../server/db.js");
 const { listManagedDevices } = await import("../server/discovery/db.js");
-const { listLiveDevices, recordFacts } = await import("../server/collector.js");
-const { addToNetbox, netboxState, syncNetbox } = await import("../server/netbox.js");
+const { Collector, listLiveDevices, recordFacts } = await import("../server/collector.js");
+const { addToNetbox, netboxState, retireBatchInNetbox, retireInNetbox, syncNetbox } = await import("../server/netbox.js");
+const { commitApprovalBatch, undoApprovalBatch } = await import("../server/discovery/batch-service.js");
+const { UpstreamError } = await import("../server/hardening.js");
 const { diffLines } = await import("../server/configs.js");
 after(() => {
   db.close();
@@ -73,4 +75,113 @@ it("finds a one-line change and a moved block", () => {
   assert.deepEqual(kinds([], ["a"]), ["aa"]);
   assert.deepEqual(kinds(["a", "b"], ["a", "b"]), []);
   assert.equal(diffLines(["a", "b", "c"], ["a", "c"]).filter((l) => l.kind === "context").length, 2);
+});
+
+type Rec = ReturnType<typeof record> & { status?: { value: string } };
+
+/** A NetBox that keeps its records and, like the real one, refuses a second device of one name. */
+function fakeNetbox(records: Rec[]) {
+  return async (p: string, method = "GET", body?: { name?: string; status?: string }) => {
+    const [route, query] = p.split("?");
+    const q = new URLSearchParams(query);
+    if (method === "GET") {
+      if (route !== "dcim/devices/") return { results: [] };
+      return {
+        results: records.filter(
+          (r) => (!q.get("name") || r.name === q.get("name")) && (!q.get("status") || r.status?.value === q.get("status")),
+        ),
+        next: null,
+      };
+    }
+    if (method === "POST" && route === "dcim/devices/") {
+      if (records.some((r) => r.name === body!.name)) throw new UpstreamError("name must be unique");
+      const made = { ...record(500 + records.length, body!.name!, "10.0.1.200"), status: { value: "active" } };
+      records.push(made);
+      return { id: made.id };
+    }
+    const one = /^dcim\/devices\/(\d+)\/$/.exec(route);
+    const hit = records.find((r) => r.id === Number(one?.[1]));
+    if (hit && body?.status) hit.status = { value: body.status };
+    return { id: 900 };
+  };
+}
+
+const addDevice = (id: string, name: string, ip: string) =>
+  db.prepare(
+    `INSERT INTO managed_devices (id, hostname, mgmt_ip, created_at, updated_at) VALUES (?, ?, ?, 'now', 'now')`,
+  ).run(id, name, ip);
+const clearDevices = () => db.exec(`DELETE FROM managed_devices`);
+const row = (name: string) =>
+  listManagedDevices().find((d) => d.hostname === name) as { polling_enabled: number } | undefined;
+
+it("leaves out public addresses, so one of them cannot stop the ping round", async () => {
+  clearDevices();
+  addDevice("p", "stored-public", "100.64.0.1");
+  const records: Rec[] = [record(1, "stored-public", "100.64.0.1"), record(2, "new-public", "8.8.8.8")];
+  await syncNetbox(fakeNetbox(records) as never);
+  assert.equal(row("new-public"), undefined);
+  assert.match(netboxState.error ?? "", /new-public was not imported/);
+
+  addDevice("q", "private", "10.0.1.7");
+  let asked: string[] = [];
+  await new Collector({ ping: async (ips: string[]) => ((asked = ips), []), facts: async () => ({}) } as never).pingAll();
+  assert.deepEqual(asked, ["10.0.1.7"]);
+});
+
+it("does not add an offline record again, and one refusal does not stop the rest", async () => {
+  clearDevices();
+  addDevice("o", "offline-one", "10.0.1.1");
+  addDevice("r", "a-refused", "10.0.1.2");
+  addDevice("n", "brand-new", "10.0.1.3");
+  addDevice("t", "took-over", "10.0.1.4");
+  const records: Rec[] = [
+    { ...record(3, "offline-one", "10.0.1.1"), status: { value: "offline" } },
+    { ...record(4, "old-switch", "10.0.1.4"), status: { value: "offline" } },
+  ];
+  const nb = fakeNetbox(records);
+  await syncNetbox((async (p: string, m?: string, b?: { name?: string }) => {
+    if (m === "POST" && b?.name === "a-refused") throw new UpstreamError("refused");
+    return nb(p, m, b);
+  }) as never);
+  assert.ok(records.some((r) => r.name === "brand-new"));
+  assert.ok(records.some((r) => r.name === "took-over"));
+  assert.equal(netboxState.error, "a-refused: refused");
+});
+
+it("keeps an undone batch undone after the next sync", async () => {
+  clearDevices();
+  db.prepare(
+    `INSERT INTO discovery_candidates (id, hostname, mgmt_ip, created_at, updated_at) VALUES ('c1', 'undo-me', '10.0.1.9', 'now', 'now')`,
+  ).run();
+  const nb = fakeNetbox([]);
+  const { batch } = commitApprovalBatch({ candidateIds: ["c1"], batchType: "manual_approved", actor: {} });
+  await syncNetbox(nb as never);
+  await retireBatchInNetbox(batch.id, nb as never);
+  undoApprovalBatch(batch.id, {});
+  await syncNetbox(nb as never);
+  assert.equal(row("undo-me"), undefined);
+});
+
+it("leaves a NetBox record alone that was there before the batch", async () => {
+  clearDevices();
+  db.prepare(
+    `INSERT INTO discovery_candidates (id, hostname, mgmt_ip, created_at, updated_at) VALUES ('c2', 'known', '10.0.1.8', 'now', 'now')`,
+  ).run();
+  const records: Rec[] = [record(50, "known", "10.0.1.8")];
+  const nb = fakeNetbox(records);
+  const { batch } = commitApprovalBatch({ candidateIds: ["c2"], batchType: "manual_approved", actor: {} });
+  await syncNetbox(nb as never);
+  await retireBatchInNetbox(batch.id, nb as never);
+  assert.notEqual(records[0].status?.value, "decommissioning");
+});
+
+it("retires a switch whose record is already gone from NetBox", async () => {
+  const gone = async () => {
+    throw new UpstreamError("NetBox refused PATCH (HTTP 404): Not found.");
+  };
+  await retireInNetbox(1, gone as never);
+  const broken = async () => {
+    throw new UpstreamError("NetBox does not answer.");
+  };
+  await assert.rejects(retireInNetbox(1, broken as never));
 });

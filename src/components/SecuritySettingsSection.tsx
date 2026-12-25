@@ -18,7 +18,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { apiFetch, authClient, recordClientAuditEvent } from "../lib/auth-client";
+import { apiFetch, authClient } from "../lib/auth-client";
 import {
   ROLE_DISPLAY_LABELS,
   type NodeusRole,
@@ -288,7 +288,6 @@ export function SecuritySettingsSection({
         showErr(res.error.message || "Invalid 6-digit code. Try again.");
         return;
       }
-      await recordClientAuditEvent("totp_enabled", securityStatus.user.email, "success");
       setTotpQrDataUrl(null);
       setTotpVerifyCode("");
       setTotpStage("idle");
@@ -312,7 +311,6 @@ export function SecuritySettingsSection({
         showErr(res.error.message || "Could not disable authenticator app.");
         return;
       }
-      await recordClientAuditEvent("totp_disabled", securityStatus.user.email, "success");
       setTotpPassword("");
       setTotpBackupCodes(null);
       setTotpStage("idle");
@@ -340,11 +338,6 @@ export function SecuritySettingsSection({
       setTotpBackupCodes(data.backupCodes ?? []);
       setTotpPassword("");
       setTotpStage("idle");
-      await recordClientAuditEvent(
-        "backup_codes_regenerated",
-        securityStatus.user.email,
-        "success",
-      );
       showOk("New backup codes generated. Previous backup codes are now invalid.");
       await loadAudit();
     } finally {
@@ -364,7 +357,6 @@ export function SecuritySettingsSection({
         return;
       }
       setNewPasskeyName("");
-      await recordClientAuditEvent("passkey_added", friendlyName, "success");
       showOk(`Registered passkey "${friendlyName}".`);
       await loadPasskeys();
       await onRefreshSecurityStatus();
@@ -386,7 +378,6 @@ export function SecuritySettingsSection({
         showErr(res.error.message || "Could not rename passkey.");
         return;
       }
-      await recordClientAuditEvent("passkey_renamed", nextName, "success");
       setRenamingId(null);
       setRenameDraft("");
       await loadPasskeys();
@@ -404,7 +395,6 @@ export function SecuritySettingsSection({
         showErr(res.error.message || "Could not delete passkey.");
         return;
       }
-      await recordClientAuditEvent("passkey_deleted", label, "success");
       showOk(`Removed passkey "${label}".`);
       await loadPasskeys();
       await onRefreshSecurityStatus();
@@ -449,7 +439,6 @@ export function SecuritySettingsSection({
         showErr(res.error.message || "Could not create user.");
         return;
       }
-      await recordClientAuditEvent("user_created", email, "success", { role: newUserRole });
       setNewUserName("");
       setNewUserEmail("");
       setNewUserPassword("");
@@ -469,7 +458,6 @@ export function SecuritySettingsSection({
       showErr(res.error.message || "Could not update role.");
       return;
     }
-    await recordClientAuditEvent("user_role_changed", email, "success", { role });
     showOk(`Updated ${email} to ${ROLE_DISPLAY_LABELS[role]}.`);
     await loadUsers();
     await loadAudit();
@@ -484,11 +472,6 @@ export function SecuritySettingsSection({
       showErr(res.error.message || "Could not update user status.");
       return;
     }
-    await recordClientAuditEvent(
-      currentlyBanned ? "user_unbanned" : "user_banned",
-      email,
-      "success",
-    );
     showOk(currentlyBanned ? `Restored ${email}.` : `Suspended ${email}.`);
     await loadUsers();
     await loadAudit();

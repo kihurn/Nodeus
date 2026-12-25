@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "./db.js";
+import { validateSeedIp } from "./discovery/cidr-guard.js";
 import { listManagedDevices, type ManagedDeviceRow } from "./discovery/db.js";
 import { verifyOrPinSshHostKey } from "./discovery/tofu.js";
 import type { DeviceFacts } from "./worker/drivers.js";
@@ -331,7 +332,8 @@ export class Collector {
     if (this.pinging) return; // the last round is still running
     this.pinging = true;
     try {
-      const devices = listManagedDevices().filter((d) => d.polling_enabled);
+      // The worker refuses a whole round if one address in it is not private
+      const devices = listManagedDevices().filter((d) => d.polling_enabled && validateSeedIp(d.mgmt_ip).ok);
       if (!devices.length) return;
       recordPings(devices, await this.worker.ping([...new Set(devices.map((d) => d.mgmt_ip))]));
       this.lastError = null;

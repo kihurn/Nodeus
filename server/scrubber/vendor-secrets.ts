@@ -19,6 +19,20 @@ export interface VendorSecretResult {
 
 const KNOWN_SECRET_PREFIXES = ["c0re_", "sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "AKIA", "-----BEGIN "];
 
+/** Each rule keeps group 1 and replaces group 2. */
+const COMMAND_SECRETS: Array<[string, RegExp]> = [
+  // inside a tacacs/radius server block; the type digit tells it from a key number
+  ["aaa_shared_key", /^(\s+key\s+[067]\s+)(\S+)(?=\s*$)/i],
+  ["neighbor_password", /^(\s*(?:neighbor|peer)\s+\S+\s+password(?:\s+(?:[0567]|cipher|simple|plain))?\s+)(%@%@[\s\S]*?%@%@|%\$%\$[\s\S]*?%\$%\$|\S+)/i],
+  ["routing_auth", /\b(message-digest-key\s+\d+\s+md5(?:\s+[07])?\s+)(%@%@[\s\S]*?%@%@|%\$%\$[\s\S]*?%\$%\$|\S+)/i],
+  ["routing_auth", /\b(authentication-mode\s+\S+(?:\s+\d+)?\s+(?:cipher|plain|simple)\s+)(%@%@[\s\S]*?%@%@|%\$%\$[\s\S]*?%\$%\$|\S+)/i],
+  ["snmp_community", /^(\s*snmp-agent\s+target-host\b.*?\bsecurityname(?:\s+cipher)?\s+)(%@%@[\s\S]*?%@%@|%\$%\$[\s\S]*?%\$%\$|\S+)/i],
+  [
+    "snmp_community",
+    /^(\s*snmp-server\s+host\s+\S+(?:\s+vrf\s+\S+)?(?:\s+(?:traps|informs))?(?:\s+version\s+(?:1|2c|3(?:\s+(?:auth|noauth|priv))?))?\s+)(?!(?:vrf|traps|informs|version)\b)(\S+)/i,
+  ],
+];
+
 function shannonEntropy(input: string): number {
   if (!input.length) return 0;
   const counts = new Map<string, number>();
@@ -96,6 +110,13 @@ export function stripVendorSecrets(rawText: string): VendorSecretResult {
   // Also catch unclosed PEM headers just in case of truncated configs
   working = working.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*/g, () => {
     track("pem_private_key");
+    return REDACTED_SECRET;
+  });
+
+  // Huawei %^%# blobs go before the keyword rules: those stop at a space and would leave half behind.
+  // A blob with no closing marker is redacted to the end of its line.
+  working = working.replace(/%\^%#(?:[^\r\n]*?%\^%#|[^\r\n]*)/g, () => {
+    track("huawei_cipher_blob");
     return REDACTED_SECRET;
   });
 
@@ -206,13 +227,24 @@ export function stripVendorSecrets(rawText: string): VendorSecretResult {
 
     // crypto isakmp key <value>, pre-shared-key <value>, wpa-psk <value>
     out = out.replace(
-      /^(\s*(?:crypto\s+isakmp\s+key|pre-shared-key|wpa-psk)(?:\s+(?:ascii|hex|0|6|7))?\s+)(\S+)(\s*.*)$/i,
+      /^(\s*(?:crypto\s+isakmp\s+key|pre-shared-key|wpa-psk)(?:\s+(?:ascii|hex|0|6|7|cipher|simple|plaintext|ciphertext|local|remote))*\s+)(%@%@[\s\S]*?%@%@|%\$%\$[\s\S]*?%\$%\$|\S+)(\s*.*)$/i,
       (full, prefix: string, val: string, rest: string) => {
         if (isPlaceholder(val)) return full;
         track("psk_secret");
         return `${prefix}${REDACTED_SECRET}${rest}`;
       },
     );
+
+    // Secrets that follow their own command. Free text in a description is left alone.
+    if (!/^\s*description\s/i.test(out)) {
+      for (const [category, rule] of COMMAND_SECRETS) {
+        out = out.replace(rule, (full, prefix: string, val: string) => {
+          if (isPlaceholder(val)) return full;
+          track(category);
+          return `${prefix}${REDACTED_SECRET}`;
+        });
+      }
+    }
 
     // --- Huawei VRP ---
     // Handle %@%@ ... %@%@ and %$%$ ... %$%$ cipher blobs (may contain spaces/symbols)

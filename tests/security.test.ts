@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { describe, it } from "node:test";
-import { diagnoseWithAi, testAiConnection } from "../server/ai-gateway.js";
+import { diagnoseWithAi, resolveAiConfig, saveAiSettings, testAiConnection } from "../server/ai-gateway.js";
 import { createCryptoVault } from "../server/crypto-vault.js";
 import { scrubForAi } from "../server/scrubber/pipeline.js";
 import {
@@ -493,5 +493,73 @@ describe("7. Strict Read-Only SSH Command Allowlist", () => {
     assert.equal(buildReadOnlyCommand("aruba_aoscx", "show_vlan_brief", { vlanId: 4095 }).ok, false);
     assert.equal(buildReadOnlyCommand("cisco_iosxe", "reload_device").ok, false);
     assert.equal(buildReadOnlyCommand("huawei_vrp", "show_version", { extra: "save" }).ok, false);
+  });
+});
+
+describe("Secrets in other command forms", () => {
+  const forms = [
+    " pre-shared-key cipher FakeSecret99",
+    " key 7 FakeSecret99",
+    " ospf authentication-mode md5 1 cipher %^%#FakeSecret99%^%#",
+    " ospf authentication-mode md5 1 plain FakeSecret99",
+    " neighbor 10.0.0.1 password 7 FakeSecret99",
+    " peer 10.0.0.1 password simple FakeSecret99",
+    " ip ospf message-digest-key 1 md5 7 FakeSecret99",
+    "ntp-service authentication-keyid 1 authentication-mode md5 cipher FakeSecret99",
+    "snmp-agent target-host trap-hostname nms address 10.0.0.9 trap-paramsname p1 securityname FakeSecret99 v2c",
+    "snmp-agent target-host trap address udp-domain 10.0.0.9 params securityname cipher FakeSecret99",
+    "snmp-server host 10.0.0.9 version 2c FakeSecret99",
+    "snmp-server host 10.0.0.9 vrf mgmt traps FakeSecret99",
+    " some new command %^%#Fake Secret99 with spaces%^%# tail",
+    " cut off %^%#FakeSecret99",
+    // cipher blobs with a space inside, both markers
+    ...["%@%@Fake Secret99%@%@", "%$%$Fake Secret99%$%$"].flatMap((blob) => [
+      `snmp-agent usm-user v3 u authentication-mode sha cipher ${blob}`,
+      ` peer 10.0.0.1 password cipher ${blob}`,
+      `snmp-agent target-host trap address udp-domain 10.0.0.9 params securityname cipher ${blob}`,
+      ` pre-shared-key cipher ${blob}`,
+    ]),
+  ];
+
+  it("removes each one and lets the cleaned text through the airlock", async () => {
+    for (const line of forms) {
+      const out = stripVendorSecrets(line).text;
+      assert.ok(!out.includes("Secret99"), out);
+      assert.equal(stripVendorSecrets(out).count, 0, out);
+    }
+    const res = await scrubForAi({ configText: forms.join("\n"), skipAudit: true });
+    assert.ok(!res.payload.configText.includes("Secret99"));
+    res.clear();
+  });
+
+  it("leaves harmless lines alone", () => {
+    for (const line of [
+      " description spare key 7 cabinet",
+      " description authentication-mode md5 cipher notes",
+      "key chain OSPF",
+      " key 1",
+      " ospf authentication-mode md5",
+      " neighbor 10.0.0.1 remote-as 65000",
+      "snmp-server enable traps",
+      "snmp-server host 10.0.0.9",
+    ]) {
+      assert.equal(stripVendorSecrets(line).text, line);
+    }
+  });
+});
+
+describe("AI settings saves", () => {
+  it("writes nothing when refused, and asks for the key again when the gateway changes", () => {
+    const actor = "t@example.test";
+    saveAiSettings({ mode: "local", baseUrl: "http://10.0.0.5/v1", apiKey: "fake-key-123456" }, actor);
+    assert.throws(() => saveAiSettings({ mode: "remote", extraHeadersJson: "[]" }, actor), /headers/);
+    assert.equal(resolveAiConfig().mode, "local");
+    assert.throws(() => saveAiSettings({ baseUrl: "http://10.0.0.6/v1" }, actor), /API key again/);
+    // Clearing the address first is no way around it
+    saveAiSettings({ baseUrl: "" }, actor);
+    assert.throws(() => saveAiSettings({ baseUrl: "http://10.0.0.6/v1" }, actor), /API key again/);
+    saveAiSettings({ baseUrl: "http://10.0.0.6/v1", apiKey: "fake-key-654321" }, actor);
+    saveAiSettings({ baseUrl: "http://10.0.0.6/v2" }, actor);
+    saveAiSettings({ mode: "disabled", baseUrl: "", clearApiKey: true }, actor);
   });
 });

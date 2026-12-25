@@ -18,6 +18,7 @@ import {
   ensureAuthSchema,
   getTotalUserCount,
   getUserPasskeyCount,
+  isMfaEnrolled,
   TRUSTED_PROXY_IP_HEADER,
 } from "./server/auth.js";
 import { isVaultPersistent } from "./server/crypto-vault.js";
@@ -58,20 +59,6 @@ const CAMPUS_TYPES: Record<string, string> = {
 const PORT = Number(process.env.PORT) || 3000;
 // Loopback by default: whoever opens a fresh install first becomes its admin.
 const HOST = process.env.HOST || "127.0.0.1";
-const ALLOWED_AUDIT_CLIENT_ACTIONS = new Set([
-  "totp_enabled",
-  "totp_disabled",
-  "backup_codes_regenerated",
-  "passkey_added",
-  "passkey_deleted",
-  "passkey_renamed",
-  "user_created",
-  "user_role_changed",
-  "user_banned",
-  "user_unbanned",
-  "sign_out",
-]);
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 let bootstrapInFlight = false;
@@ -192,7 +179,7 @@ async function resolveSession(req: Request): Promise<{
     const twoFactorEnabled = Boolean(rawUser.twoFactorEnabled);
     const passkeyCount = getUserPasskeyCount(rawUser.id);
     const mfaRequired = roleRequiresMfa(role);
-    const mfaEnrolled = twoFactorEnabled || passkeyCount > 0;
+    const mfaEnrolled = isMfaEnrolled(rawUser, result.session);
 
     return {
       user: {
@@ -272,7 +259,9 @@ function requireMfaForMutations(req: AuthedRequest, res: Response, next: NextFun
     });
     res.status(403).json({
       error: "mfa_required",
-      message: "Enable TOTP or register a passkey before performing this action.",
+      message: user.passkeyCount
+        ? "Sign out, then sign in with your passkey to do this."
+        : "Enable TOTP or register a passkey before performing this action.",
     });
     return;
   }
@@ -687,41 +676,6 @@ async function startServer() {
       console.error("[security] failed to revoke session:", err);
       res.status(500).json({ error: "Could not revoke session." });
     }
-  });
-
-  app.post("/api/security/audit-event", requireAuth, (req: AuthedRequest, res) => {
-    const user = req.nodeusUser!;
-    const body = (req.body ?? {}) as {
-      action?: unknown;
-      target?: unknown;
-      outcome?: unknown;
-      metadata?: unknown;
-    };
-    const action = typeof body.action === "string" ? body.action.trim() : "";
-    if (!ALLOWED_AUDIT_CLIENT_ACTIONS.has(action)) {
-      res.status(400).json({ error: "Unsupported audit action." });
-      return;
-    }
-
-    const outcome =
-      body.outcome === "failure" || body.outcome === "denied" ? body.outcome : "success";
-    const target = typeof body.target === "string" ? body.target.slice(0, 160) : null;
-    const metadata =
-      body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
-        ? (body.metadata as Record<string, unknown>)
-        : undefined;
-
-    recordAuditEvent({
-      actorUserId: user.id,
-      actorEmail: user.email,
-      action,
-      target,
-      ipAddress: getClientIp(req),
-      outcome,
-      metadata,
-    });
-
-    res.json({ ok: true });
   });
 
   // AI Gateway & Privacy Airlock settings (Admin only; secrets write-only & encrypted)

@@ -47,6 +47,7 @@ interface ShellProps {
   authRole?: NodeusRole | null;
   mfaRequired?: boolean;
   mfaEnrolled?: boolean;
+  hasPasskey?: boolean;
   onSignOut?: () => void;
   onOpenGuide: () => void;
   authOfflineBanner?: boolean;
@@ -137,6 +138,7 @@ export function Shell({
   authRole = null,
   mfaRequired = false,
   mfaEnrolled = false,
+  hasPasskey = false,
   onSignOut,
   onOpenGuide,
   authOfflineBanner = false,
@@ -589,8 +591,9 @@ export function Shell({
             <span className="inline-flex items-center gap-2">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                MFA required for operator actions &mdash; enroll an authenticator app or passkey in
-                Settings.
+                {hasPasskey
+                  ? "To make changes, sign out and sign in with your passkey."
+                  : "MFA required for operator actions: enroll an authenticator app or passkey in Settings."}
               </span>
             </span>
             <button
