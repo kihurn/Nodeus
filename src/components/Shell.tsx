@@ -358,7 +358,7 @@ export function Shell({
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-ink/40 backdrop-blur-[1px]"
+            className="nodeus-fade-in fixed inset-0 bg-ink/40 backdrop-blur-[1px]"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />

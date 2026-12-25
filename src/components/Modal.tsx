@@ -39,7 +39,8 @@ export function Modal({
       }}
       // Keep page shortcuts such as "/" and J/K quiet while it is open
       onKeyDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 backdrop:bg-transparent"
+      // clip, not hidden: focus moves to a panel that is still sliding in, and hidden would scroll along with it
+      className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-clip bg-transparent p-0 backdrop:bg-transparent"
     >
       <div className={`h-full w-full ${className}`}>{children}</div>
     </dialog>

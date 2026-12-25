@@ -207,7 +207,7 @@ export function DeviceInspectorDrawer({
   return createPortal(
     <Modal label={`Inspect ${device.hostname}`} onClose={onClose} className="flex justify-end">
       <div
-        className="fixed inset-0 bg-ink/30 backdrop-blur-[1px]"
+        className="nodeus-fade-in fixed inset-0 bg-ink/30 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />

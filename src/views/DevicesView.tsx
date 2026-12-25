@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Filter, GripVertical, Search, Wrench, X } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
 import { useAppInfo } from "../components/AppContext";
@@ -6,6 +6,7 @@ import { MaintenanceForm } from "../components/MaintenanceForm";
 import { Modal } from "../components/Modal";
 import { DRAG_TYPE, GroupButtons, GroupDialog, GroupOptions, GroupTableRow, type GroupActions } from "../components/SwitchGroups";
 import { ActionError, useAction } from "../hooks/useAction";
+import { ColumnEdge, ColumnsButton, useColumns } from "../components/DeviceColumns";
 import { DeviceInspectorDrawer } from "../components/DeviceInspectorDrawer";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
@@ -20,6 +21,7 @@ import type {
   EffectiveDeviceStatus,
   SwitchDevice,
 } from "../types/nodeus";
+import { COLUMNS, widthOf, type ColumnChoice, type ColumnId } from "../utils/deviceColumns";
 import { floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
 
@@ -61,21 +63,97 @@ const ROLES: DeviceRole[] = [
   "ap",
 ];
 
+const PICK_WIDTH = 56;
+const ACTIONS_WIDTH = 118;
+
 /** Rows drawn at once: thousands make every click slow */
 const PAGE = 200;
 
 type FilterStatus = EffectiveDeviceStatus | "all";
-type SortField = "device" | "location" | "status" | "rtt";
+type SortField = "device" | ColumnId;
 type SortDir = "asc" | "desc";
 
-const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
-  down: 0,
-  degraded: 1,
-  unreachable: 2,
-  unknown: 3,
-  prepared: 4,
-  maintenance: 5,
-  up: 6,
+interface CellInfo {
+  uplink?: string;
+  nowMs: number;
+  /** The rows stand under their group */
+  inGroups: boolean;
+  choice: ColumnChoice;
+}
+
+const text = (value: string, mono = false) => (
+  <div title={value} className={`truncate text-ink ${mono ? "font-mono text-[11px] font-medium" : ""}`}>
+    {value || "—"}
+  </div>
+);
+
+const CELLS: Record<ColumnId, (d: SwitchDevice, info: CellInfo) => ReactNode> = {
+  location: (d, { inGroups, choice }) => (
+    <>
+      <div className="text-ink">
+        {d.location.building} · {floorLabel(d.location.floor)}
+      </div>
+      <div className="font-mono text-[11px] font-medium text-ink-muted">{d.location.room}</div>
+      {d.group && !inGroups && choice.hidden.includes("group") && (
+        <span className="mt-0.5 inline-block max-w-full truncate rounded-full border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
+          {d.group}
+        </span>
+      )}
+    </>
+  ),
+  status: (d) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <StatusLabel status={d.effectiveStatus} compact />
+      <DeviceStateBadges
+        effectiveStatus={d.effectiveStatus}
+        stateType={d.stateType}
+        retryCount={d.retryCount}
+        isFlapping={d.isFlapping}
+        acknowledged={Boolean(d.acknowledgement?.acknowledged)}
+      />
+    </div>
+  ),
+  response: (d, { nowMs }) => (
+    <>
+      <div className="flex items-center gap-2">
+        <MiniRttSparkline
+          points={d.ping.history24}
+          status={
+            d.effectiveStatus === "unreachable" ||
+            d.effectiveStatus === "maintenance"
+              ? "down"
+              : d.ping.status
+          }
+        />
+        <span className="font-mono text-[11px] tabular-nums text-ink">
+          {d.effectiveStatus === "maintenance"
+            ? "muted"
+            : d.effectiveStatus === "unknown" || d.effectiveStatus === "prepared" || d.effectiveStatus === "unreachable"
+            ? "—"
+            : d.ping.latencyMs !== null
+              ? `${d.ping.latencyMs}ms`
+              : "timeout"}
+          {d.effectiveStatus !== "maintenance" && d.ping.packetLossPct > 0 && (
+            <span className="ml-1 text-red-700 font-semibold">
+              ({d.ping.packetLossPct}%)
+            </span>
+          )}
+        </span>
+      </div>
+      <div className="truncate font-mono text-[11px] font-medium text-ink-muted">
+        checked {formatRelativeTime(d.ping.lastPolledAt, nowMs)} · SSH{" "}
+        {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
+      </div>
+    </>
+  ),
+  address: (d) => text(d.ip, true),
+  model: (d) => text(`${d.vendor} ${d.model}`.trim()),
+  type: (d) => text(ROLE_LABELS[d.role]),
+  uplink: (_, { uplink }) => text(uplink ?? "", true),
+  group: (d) => text(d.group ?? ""),
+  software: (d) => text(d.osVersion),
+  pinged: (d, { nowMs }) => text(formatRelativeTime(d.ping.lastPolledAt, nowMs)),
+  ssh: (d, { nowMs }) => text(formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)),
 };
 
 export function DevicesView({
@@ -126,6 +204,9 @@ export function DevicesView({
   const floors = useMemo(() => [...new Set(devices.map((d) => d.location.floor))].sort(), [devices]);
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [choice, setChoice] = useColumns();
+  const shown = choice.order.filter((id) => !choice.hidden.includes(id));
+  const statusAt = shown.includes("status") ? shown.indexOf("status") : shown.length;
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
   const toggleSort = (field: SortField) => {
@@ -133,7 +214,7 @@ export function DevicesView({
       setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
       setSortField(field);
-      setSortDir(field === "rtt" ? "desc" : "asc");
+      setSortDir(field === "response" ? "desc" : "asc");
     }
   };
 
@@ -175,28 +256,19 @@ export function DevicesView({
   const sortedDevices = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
     const list = [...filteredDevices];
+    const uplink = (d: SwitchDevice) => (d.uplinkParentId ? deviceById.get(d.uplinkParentId)?.hostname : undefined);
+    const value = (d: SwitchDevice) => (sortField === "device" ? d.hostname : COLUMNS[sortField].sort(d, uplink(d)));
     list.sort((a, b) => {
-      switch (sortField) {
-        case "device":
-          return a.hostname.localeCompare(b.hostname) * dir;
-        case "location": {
-          const la = `${a.location.building} ${a.location.floor} ${a.location.room}`;
-          const lb = `${b.location.building} ${b.location.floor} ${b.location.room}`;
-          return la.localeCompare(lb) * dir;
-        }
-        case "status": {
-          const diff = (STATUS_SORT_RANK[a.effectiveStatus] - STATUS_SORT_RANK[b.effectiveStatus]) * dir;
-          return diff !== 0 ? diff : a.hostname.localeCompare(b.hostname);
-        }
-        case "rtt": {
-          const ra = a.ping.latencyMs ?? Number.POSITIVE_INFINITY;
-          const rb = b.ping.latencyMs ?? Number.POSITIVE_INFINITY;
-          return (ra - rb) * dir;
-        }
-      }
+      const x = value(a);
+      const y = value(b);
+      const diff =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), undefined, { numeric: true });
+      return diff * dir || a.hostname.localeCompare(b.hostname);
     });
     return list;
-  }, [filteredDevices, sortField, sortDir]);
+  }, [filteredDevices, sortField, sortDir, deviceById]);
 
   // Only what passes the filters can move, so no hidden switch goes along
   const pickedIds = sortedDevices.filter((d) => picked.has(d.id)).map((d) => d.id);
@@ -292,6 +364,29 @@ export function DevicesView({
   }, [shownDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget, maintTarget]);
 
   const nowMs = Date.now();
+  const resize = (id: ColumnId | "device") => (px?: number) => {
+    const widths = { ...choice.widths };
+    if (px === undefined) delete widths[id];
+    else widths[id] = px;
+    setChoice({ ...choice, widths });
+  };
+  const header = (id: ColumnId | "device", label: string) => (
+    <th
+      key={id}
+      aria-sort={sortField === id ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+      className={`relative py-2.5 ${id === "device" ? "px-4" : "px-3"}`}
+    >
+      <button
+        type="button"
+        onClick={() => toggleSort(id)}
+        className="flex max-w-full items-center gap-1 hover:text-ink transition-colors whitespace-nowrap"
+      >
+        <span className="truncate">{label}</span>
+        {renderSortIcon(id)}
+      </button>
+      <ColumnEdge label={label} width={widthOf(choice, id)} onResize={resize(id)} />
+    </th>
+  );
 
   return (
     <div className="space-y-4">
@@ -415,45 +510,44 @@ export function DevicesView({
         aria-label="Devices table"
         className="rounded-lg border border-hairline bg-surface nodeus-card-depth overflow-hidden"
       >
-        {groups && (canGroup || groups.length > 0) && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-5 py-2.5">
-            {groups.length > 0 ? (
-              <>
-                <div role="group" aria-label="Show as" className="flex rounded-md border border-strong bg-inset p-0.5">
-                  {[false, true].map((v) => (
-                    <button
-                      key={String(v)}
-                      type="button"
-                      aria-pressed={asList === v}
-                      onClick={() => setAsList(v)}
-                      className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                        asList === v ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
-                      }`}
-                    >
-                      {v ? "List" : "Groups"}
-                    </button>
-                  ))}
-                </div>
-                {inGroups && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-5 py-2.5">
+          {groups?.length ? (
+            <>
+              <div role="group" aria-label="Show as" className="flex rounded-md border border-strong bg-inset p-0.5">
+                {[false, true].map((v) => (
                   <button
+                    key={String(v)}
                     type="button"
-                    onClick={() => setOpen(groupNames, !anyOpen)}
-                    className="px-1 text-xs font-medium text-ink-soft hover:text-ink hover:underline"
+                    aria-pressed={asList === v}
+                    onClick={() => setAsList(v)}
+                    className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
+                      asList === v ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
+                    }`}
                   >
-                    {anyOpen ? "Close all" : "Open all"}
+                    {v ? "List" : "Groups"}
                   </button>
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-ink-muted">No groups yet. Auto group makes them from the switch names.</p>
-            )}
-            {canGroup && (
-              <div className="ml-auto flex flex-wrap gap-2">
-                <GroupButtons devices={devices} groups={groups} actions={groupActions} />
+                ))}
               </div>
-            )}
+              {inGroups && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(groupNames, !anyOpen)}
+                  className="px-1 text-xs font-medium text-ink-soft hover:text-ink hover:underline"
+                >
+                  {anyOpen ? "Close all" : "Open all"}
+                </button>
+              )}
+            </>
+          ) : (
+            canGroup && (
+              <p className="text-xs text-ink-muted">No groups yet. Auto group makes them from the switch names.</p>
+            )
+          )}
+          <div className="ml-auto flex flex-wrap gap-2">
+            <ColumnsButton choice={choice} onChange={setChoice} />
+            {canGroup && <GroupButtons devices={devices} groups={groups} actions={groupActions} />}
           </div>
-        )}
+        </div>
         {filteredDevices.length === 0 ? (
           <div className="p-10 text-center space-y-2.5">
             <p className="text-sm font-semibold text-ink">No matching devices</p>
@@ -467,7 +561,22 @@ export function DevicesView({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table
+              className="w-full table-fixed text-left border-collapse"
+              style={{
+                minWidth:
+                  PICK_WIDTH + ACTIONS_WIDTH + widthOf(choice, "device") + shown.reduce((sum, id) => sum + widthOf(choice, id), 0),
+              }}
+            >
+              <colgroup>
+                {canGroup && <col style={{ width: PICK_WIDTH }} />}
+                <col style={{ width: widthOf(choice, "device") }} />
+                {shown.map((id) => (
+                  <col key={id} style={{ width: widthOf(choice, id) }} />
+                ))}
+                {/* Actions takes the room that is left */}
+                <col />
+              </colgroup>
               <thead>
                 <tr className="border-b border-hairline bg-inset/65 text-[11px] font-medium text-ink-soft">
                   {canGroup && (
@@ -485,47 +594,9 @@ export function DevicesView({
                       />
                     </th>
                   )}
-                  <th className="py-2.5 px-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("device")}
-                      className="inline-flex items-center gap-1 hover:text-ink transition-colors whitespace-nowrap"
-                    >
-                      <span>Device</span>
-                      {renderSortIcon("device")}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("location")}
-                      className="inline-flex items-center gap-1 hover:text-ink transition-colors whitespace-nowrap"
-                    >
-                      <span>Location</span>
-                      {renderSortIcon("location")}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("status")}
-                      className="inline-flex items-center gap-1 hover:text-ink transition-colors whitespace-nowrap"
-                    >
-                      <span>Status</span>
-                      {renderSortIcon("status")}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("rtt")}
-                      className="inline-flex items-center gap-1 hover:text-ink transition-colors whitespace-nowrap"
-                    >
-                      <span>Response</span>
-                      {renderSortIcon("rtt")}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3 text-right">Actions</th>
+                  {header("device", "Device")}
+                  {shown.map((id) => header(id, COLUMNS[id].label))}
+                  <th className="py-2.5 pl-3 pr-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline/60 text-xs">
@@ -537,6 +608,8 @@ export function DevicesView({
                         key={`group:${row.group}`}
                         group={row.group}
                         depth={row.depth}
+                        before={statusAt}
+                        after={shown.length - statusAt}
                         devices={row.devices}
                         open={row.open}
                         picked={picked}
@@ -608,7 +681,7 @@ export function DevicesView({
                           </label>
                         </td>
                       )}
-                      <td className="py-2.5 px-4 whitespace-nowrap" style={{ paddingLeft: 16 + row.depth * 20 }}>
+                      <td className="py-2.5 px-4" style={{ paddingLeft: 16 + row.depth * 20 }}>
                         <div className="flex items-center gap-2.5">
                           <NetworkDeviceIcon
                             kind={d.role}
@@ -616,87 +689,42 @@ export function DevicesView({
                             size={24}
                             selected={selected}
                           />
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-semibold text-ink">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2">
+                              <span title={d.hostname} className="truncate font-mono font-semibold text-ink">
                                 {d.hostname}
                               </span>
-                              <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
-                                {ROLE_LABELS[d.role]}
-                              </span>
+                              {!choice.hidden.includes("name.type") && (
+                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                                  {ROLE_LABELS[d.role]}
+                                </span>
+                              )}
                             </div>
-                            <div className="font-mono text-[11px] font-medium text-ink-muted">
-                              {d.ip} · {d.vendor} {d.model}
-                            </div>
-                            <div className="font-mono text-[11px] font-medium text-ink-muted">
-                              {parent ? `↑ ${parent.hostname}` : "no uplink recorded"}
-                            </div>
+                            {!choice.hidden.includes("name.address") && (
+                              <div className="truncate font-mono text-[11px] font-medium text-ink-muted">
+                                {d.ip} · {d.vendor} {d.model}
+                              </div>
+                            )}
+                            {!choice.hidden.includes("name.uplink") && (
+                              <div className="truncate font-mono text-[11px] font-medium text-ink-muted">
+                                {parent ? `↑ ${parent.hostname}` : "no uplink recorded"}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3">
-                        <div className="text-ink">
-                          {d.location.building} · {floorLabel(d.location.floor)}
-                        </div>
-                        <div className="font-mono text-[11px] font-medium text-ink-muted">{d.location.room}</div>
-                        {d.group && !inGroups && (
-                          <span className="mt-0.5 inline-block rounded-full border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
-                            {d.group}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-2.5 px-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <StatusLabel status={d.effectiveStatus} compact />
-                          <DeviceStateBadges
-                            effectiveStatus={d.effectiveStatus}
-                            stateType={d.stateType}
-                            retryCount={d.retryCount}
-                            isFlapping={d.isFlapping}
-                            acknowledged={isAck}
-                          />
-                        </div>
-                      </td>
-
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <MiniRttSparkline
-                            points={d.ping.history24}
-                            status={
-                              d.effectiveStatus === "unreachable" ||
-                              d.effectiveStatus === "maintenance"
-                                ? "down"
-                                : d.ping.status
-                            }
-                          />
-                          <span className="font-mono text-[11px] tabular-nums text-ink">
-                            {d.effectiveStatus === "maintenance"
-                              ? "muted"
-                              : d.effectiveStatus === "unknown" || d.effectiveStatus === "prepared" || d.effectiveStatus === "unreachable"
-                              ? "—"
-                              : d.ping.latencyMs !== null
-                                ? `${d.ping.latencyMs}ms`
-                                : "timeout"}
-                            {d.effectiveStatus !== "maintenance" && d.ping.packetLossPct > 0 && (
-                              <span className="ml-1 text-red-700 font-semibold">
-                                ({d.ping.packetLossPct}%)
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="font-mono text-[11px] font-medium text-ink-muted">
-                          checked {formatRelativeTime(d.ping.lastPolledAt, nowMs)} · SSH{" "}
-                          {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
-                        </div>
-                      </td>
+                      {shown.map((id) => (
+                        <td key={id} className="overflow-hidden py-2.5 px-3">
+                          {CELLS[id](d, { uplink: parent?.hostname, nowMs, inGroups, choice })}
+                        </td>
+                      ))}
 
                       <td
-                        className="py-2.5 px-3 text-right whitespace-nowrap"
+                        className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           {canAck && (
                             <button
                               type="button"

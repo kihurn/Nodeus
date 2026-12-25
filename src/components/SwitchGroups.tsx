@@ -34,7 +34,7 @@ export function GroupOptions({ groups, prefix = "" }: { groups: SwitchGroup[]; p
   });
 }
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <Modal label={title} onClose={onClose} className="flex items-center justify-center bg-ink/35 p-4">
       <div className="nodeus-pop-in w-full max-w-md space-y-4 rounded-lg border border-strong bg-surface p-5 shadow-xl">
@@ -272,6 +272,8 @@ export function GroupTableRow({
   group,
   depth,
   devices,
+  before,
+  after,
   open,
   picked,
   onToggle,
@@ -283,6 +285,9 @@ export function GroupTableRow({
   group: string;
   depth: number;
   devices: SwitchDevice[];
+  /** Columns between the name and Status, and from Status on (0: Status is not shown) */
+  before: number;
+  after: number;
   open: boolean;
   picked: ReadonlySet<string>;
   onToggle: () => void;
@@ -295,6 +300,7 @@ export function GroupTableRow({
   const name = groupPath(group).pop() ?? NO_GROUP;
   const chosen = devices.filter((d) => picked.has(d.id)).length;
   const dot = DOT.find(([status]) => devices.some((d) => d.effectiveStatus === status))?.[1] ?? "bg-strong";
+  const summary = devices.length ? countLine(devices) : "Empty";
   return (
     <tr
       onDragOver={(e) => {
@@ -329,7 +335,7 @@ export function GroupTableRow({
           />
         </td>
       )}
-      <td colSpan={2} className="py-2 pr-3" style={{ paddingLeft: 16 + depth * 20 }}>
+      <td colSpan={1 + before} className="py-2 pr-3" style={{ paddingLeft: 16 + depth * 20 }}>
         <button
           type="button"
           aria-expanded={open}
@@ -346,11 +352,14 @@ export function GroupTableRow({
           <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
           <span className={`text-ink ${depth === 0 ? "text-[13px] font-semibold" : "font-medium"}`}>{name}</span>
           <span className="tabular-nums text-ink-muted">{devices.length}</span>
+          {after === 0 && <span className="text-[11px] text-ink-soft">{summary}</span>}
         </button>
       </td>
-      <td colSpan={2} className="px-3 py-2 text-[11px] text-ink-soft">
-        {devices.length ? countLine(devices) : "Empty"}
-      </td>
+      {after > 0 && (
+        <td colSpan={after} className="px-3 py-2 text-[11px] text-ink-soft">
+          {summary}
+        </td>
+      )}
       <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
         {onEdit && (
           <button
