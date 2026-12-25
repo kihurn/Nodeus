@@ -58,6 +58,8 @@ export function unexpectedLines(vendor: string, before: string[], after: string[
     .map((l) => l.text.trim())
     .filter((text) => {
       const line = text.replace(/^set \/ /, "");
+      // SR Linux lists a port without settings as a bare parent line, which comes and goes with its first setting
+      if (whole.some((a) => a.startsWith(`${line} `))) return false;
       return text && ![...asked, ...whole].some((a) => line === a || line.startsWith(`${a} `));
     });
 }

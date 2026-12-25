@@ -77,6 +77,12 @@ it("notices config lines nobody asked to change", () => {
     ["set / interface e2 admin-state enable", "set / interface e2 admin-state disable"],
   );
   assert.deepEqual(unexpectedLines("nokia_srl", before, before.slice(1), ["delete / interface e2 description"]), []);
+  // Real switch: a port without settings is one bare line, replaced by its first setting
+  const bare = ["set / interface e3"];
+  const first = ["set / interface e3 description a"];
+  assert.deepEqual(unexpectedLines("nokia_srl", bare, first, first), []);
+  assert.deepEqual(unexpectedLines("nokia_srl", first, bare, ["delete / interface e3 description"]), []);
+  assert.deepEqual(unexpectedLines("nokia_srl", ["set / interface e30"], first, first), ["set / interface e30"]);
   const vrpBefore = ["vlan batch 20 99", "#", PORT, " port default vlan 20", "#"];
   const vrpAfter = ["vlan batch 20 50 99", "#", PORT, " port default vlan 50", " description camera", "#"];
   const cmds = ["vlan batch 50", PORT, "description camera", "port default vlan 50", "quit"];
