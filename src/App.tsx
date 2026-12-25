@@ -824,7 +824,6 @@ export function App() {
             aiGateway={displayOverview.aiGateway}
             simulationActive={simulationState.active}
             focusedBuildingCode={selectedBuildingCode}
-            isSample={isDemoActive}
             onSelectDevice={handleSelectDevice}
           />
         ))}

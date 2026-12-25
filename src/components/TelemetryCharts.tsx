@@ -124,7 +124,7 @@ export function CampusLatencyAreaChart({
     })
     .join(" ");
 
-  const avgArea = `${avgPath} L ${(padLeft + plotW).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${padLeft} ${(padTop + plotH).toFixed(1)} Z`;
+  const avgArea = avgPath && `${avgPath} L ${(padLeft + plotW).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${padLeft} ${(padTop + plotH).toFixed(1)} Z`;
 
   const handleMouseMove = (e: MouseEvent<SVGSVGElement>) => {
     if (!points.length) return;

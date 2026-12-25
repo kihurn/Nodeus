@@ -20,14 +20,6 @@ import { BUILDING_DIRECTORY, parseUniformHostname } from "../utils/hostnameParse
 const NOW = Date.now();
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
-export const CAMPUS_BUILDING_FLOORS: Record<BuildingCode, CampusFloor[]> = {
-  nb: ["LG", "G", "1", "2", "3"],
-  sb: ["G", "1", "2", "3"],
-  nub: ["G", "1", "2", "3", "4", "5"],
-  eb: ["LG", "G", "1", "2"],
-  gc: ["G", "1", "2"],
-};
-
 export const SCALE_ROLE_COUNTS: Record<DeviceRole, number> = {
   router: 2,
   firewall: 2,

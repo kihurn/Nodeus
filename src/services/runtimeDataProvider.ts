@@ -8,11 +8,9 @@ import type {
 } from "../types/nodeus";
 import { floorLabel } from "../utils/hostnameParser";
 import { buildTrace } from "./summaries";
-import type { ScaleMembersQuery, ScaleMembersResult } from "./dataTypes";
 import {
   emptyLiveConfigSnapshots,
   emptyLiveDriftFindings,
-  emptyLiveScaleMembers,
   getEmptyAiGatewayConfig,
 } from "./liveDataAdapter";
 
@@ -91,9 +89,3 @@ export async function runRuntimeTrace(deviceId: string): Promise<UnreachableTrac
   return buildTrace(liveDevices, deviceId);
 }
 
-export function getRuntimeScaleClusterMembers(query: ScaleMembersQuery): ScaleMembersResult {
-  if (sandboxActive && loadedDemoService) {
-    return loadedDemoService.getScaleClusterMembers(query);
-  }
-  return emptyLiveScaleMembers(query);
-}

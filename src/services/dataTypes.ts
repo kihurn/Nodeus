@@ -2,7 +2,6 @@ import type {
   BuildingCode,
   CampusFloor,
   DeviceRole,
-  ScaleClusterMember,
 } from "../types/nodeus";
 
 export interface SimulationState {
@@ -38,25 +37,6 @@ export interface ApproveDiscoveryOverride {
   room: string;
   role: DeviceRole;
   uplinkParentId?: string;
-}
-
-export interface ScaleMembersQuery {
-  buildingCode?: BuildingCode;
-  role?: DeviceRole;
-  floor?: CampusFloor;
-  query?: string;
-  page?: number;
-  pageSize?: number;
-}
-
-export interface ScaleMembersResult {
-  items: ScaleClusterMember[];
-  total: number;
-  page: number;
-  pageSize: number;
-  upCount: number;
-  degradedCount: number;
-  downCount: number;
 }
 
 export interface ManagedAuditLogItem {

@@ -132,29 +132,6 @@
   }
 }
 
-@keyframes nodeusSvgPing {
-  from {
-    opacity: 0.72;
-  }
-  to {
-    opacity: 0;
-    transform: scale(3);
-  }
-}
-
-@keyframes nodeusSvgWarnBreath {
-  50% {
-    opacity: 0.4;
-    transform: scale(1.22);
-  }
-}
-
-@keyframes nodeusLinkFaultPulse {
-  50% {
-    stroke-opacity: 0.45;
-  }
-}
-
 @keyframes nodeusLiveBeacon {
   to {
     opacity: 0;
@@ -210,28 +187,9 @@
   animation: nodeusPulse 1.2s ease-in-out infinite;
 }
 
-.nodeus-svg-ping-down,
-.nodeus-svg-warn-breath,
 .nodeus-live-beacon {
   transform-box: fill-box;
   transform-origin: center;
-}
-
-.nodeus-svg-ping-down {
-  animation: nodeusSvgPing 1.25s ease-out infinite;
-}
-
-.nodeus-svg-warn-breath {
-  animation: nodeusSvgWarnBreath 1.8s ease-in-out infinite;
-}
-
-.nodeus-dash {
-  stroke-dasharray: 5 7;
-}
-
-.nodeus-link-fault {
-  stroke-dasharray: 4 4;
-  animation: nodeusLinkFaultPulse 1.3s ease-in-out infinite;
 }
 
 /* Marks the newest point when a chart appears, then stops */

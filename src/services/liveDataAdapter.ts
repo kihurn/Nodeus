@@ -19,8 +19,6 @@ import type {
 import type {
   ManagedAuditLogItem,
   OnboardingStatusResponse,
-  ScaleMembersQuery,
-  ScaleMembersResult,
   SimulationState,
 } from "./dataTypes";
 
@@ -400,16 +398,4 @@ export function emptyLiveConfigSnapshots(): SwitchConfigSnapshot[] {
 
 export function emptyLiveDriftFindings(): DriftFinding[] {
   return [];
-}
-
-export function emptyLiveScaleMembers(_query: ScaleMembersQuery): ScaleMembersResult {
-  return {
-    items: [],
-    total: 0,
-    page: 1,
-    pageSize: 25,
-    upCount: 0,
-    degradedCount: 0,
-    downCount: 0,
-  };
 }

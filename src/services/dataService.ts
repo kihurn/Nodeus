@@ -3,7 +3,6 @@ import {
   MOCK_DRIFT_FINDINGS,
 } from "../data/assuranceData";
 import {
-  CAMPUS_BUILDING_FLOORS,
   createDeviceFromApprovedCandidate,
   DEFAULT_AI_GATEWAY,
   MOCK_COLLECTORS,
@@ -22,14 +21,12 @@ import type {
   AiGatewayConfig,
   AiGatewayTarget,
   AiIncident,
-  BuildingCode,
   CampusLogEntry,
   CollectorComponent,
   DiscoveryCandidate,
   DriftFinding,
   NotificationSettings,
   OverviewSummary,
-  ScaleClusterMember,
   SearchHit,
   StateChangeEvent,
   SwitchConfigSnapshot,
@@ -43,8 +40,6 @@ import type {
   ApproveDiscoveryOverride,
   CollectorConnectionInfo,
   NetworkScanResult,
-  ScaleMembersQuery,
-  ScaleMembersResult,
   SimulationState,
 } from "./dataTypes";
 
@@ -127,60 +122,6 @@ function applySnmpState(device: SwitchDevice, enabled: boolean): SwitchDevice {
   }
   return next;
 }
-
-function buildSyntheticFleet(): ScaleClusterMember[] {
-  const members: ScaleClusterMember[] = [];
-  const buildings: Array<{ code: BuildingCode; octet: number; apCount: number; swCount: number }> = [
-    { code: "nb", octet: 1, apCount: 320, swCount: 52 },
-    { code: "sb", octet: 2, apCount: 286, swCount: 44 },
-    { code: "nub", octet: 3, apCount: 224, swCount: 34 },
-    { code: "eb", octet: 4, apCount: 146, swCount: 22 },
-    { code: "gc", octet: 5, apCount: 80, swCount: 12 },
-  ];
-
-  for (const b of buildings) {
-    const floors = CAMPUS_BUILDING_FLOORS[b.code];
-    for (let i = 1; i <= b.swCount; i++) {
-      const floor = floors[(i - 1) % floors.length];
-      const room = `idf_${String(i).padStart(2, "0")}`;
-      const isDown = b.code === "nub" && floor === "4" && i === 4;
-      const isDeg =
-        (b.code === "sb" && floor === "2" && i === 2) ||
-        (b.code === "eb" && floor === "LG" && i === 1);
-      members.push({
-        hostname: `${b.code}-level_${floor.toLowerCase()}-${room}`,
-        ip: `10.10.${b.octet}.${10 + i}`,
-        role: i % 9 === 0 ? "distribution" : "access",
-        buildingCode: b.code,
-        floor,
-        room: `${b.code.toUpperCase()}-${floor}IDF-${String(i).padStart(2, "0")}`,
-        status: isDown ? "down" : isDeg ? "degraded" : "up",
-        latencyMs: isDown ? null : isDeg ? 96.4 : Number((2.8 + ((i * 7) % 24) * 0.1).toFixed(1)),
-      });
-    }
-
-    for (let i = 1; i <= b.apCount; i++) {
-      const floor = floors[(i - 1) % floors.length];
-      const rmNum = 100 + ((i - 1) % 38) + 1;
-      const isDeg = b.code === "sb" && floor === "2" && (i === 2 || i === 18);
-      members.push({
-        hostname: `${b.code}-level_${floor.toLowerCase()}-rm${rmNum}-ap_${String(((i - 1) % 4) + 1).padStart(2, "0")}`,
-        ip: `10.20.${b.octet * 10 + Math.floor(i / 250)}.${(i % 240) + 10}`,
-        role: "ap",
-        buildingCode: b.code,
-        floor,
-        room: `${b.code.toUpperCase()}-${floor}RM${rmNum}`,
-        status: isDeg ? "degraded" : "up",
-        latencyMs: isDeg ? 148.2 : Number((3.9 + ((i * 5) % 19) * 0.12).toFixed(1)),
-        clients: 6 + ((i * 13) % 42),
-      });
-    }
-  }
-
-  return members;
-}
-
-const SYNTHETIC_FLEET = buildSyntheticFleet();
 
 class MockDataService {
   private globalSnmpEnabled = false;
@@ -783,31 +724,6 @@ class MockDataService {
     });
 
     return cloneCandidate(candidate);
-  }
-
-  getScaleClusterMembers(params: ScaleMembersQuery = {}): ScaleMembersResult {
-    const page = Math.max(1, params.page ?? 1);
-    const pageSize = Math.max(5, Math.min(50, params.pageSize ?? 12));
-    const q = (params.query ?? "").trim().toLowerCase();
-
-    const filtered = SYNTHETIC_FLEET.filter((m) => {
-      if (params.buildingCode && m.buildingCode !== params.buildingCode) return false;
-      if (params.role && m.role !== params.role) return false;
-      if (params.floor && m.floor !== params.floor) return false;
-      if (q && !`${m.hostname} ${m.ip} ${m.room}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-
-    const start = (page - 1) * pageSize;
-    return {
-      items: filtered.slice(start, start + pageSize),
-      total: filtered.length,
-      page,
-      pageSize,
-      upCount: filtered.filter((m) => m.status === "up").length,
-      degradedCount: filtered.filter((m) => m.status === "degraded").length,
-      downCount: filtered.filter((m) => m.status === "down").length,
-    };
   }
 
   async getDevices(): Promise<SwitchDevice[]> {

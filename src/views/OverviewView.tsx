@@ -221,7 +221,7 @@ export function OverviewView({
           <div className="px-5 py-3.5 border-b border-[#d7d7db] flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[#21201e]">Campus Topology</h2>
-              <p className="text-[11px] text-[#6e6a62]">Live core-to-building hierarchy</p>
+              <p className="text-[11px] text-[#6e6a62]">Core and buildings, problems first</p>
             </div>
             <button
               type="button"

@@ -465,14 +465,3 @@ export interface DiscoveryCandidate {
   reviewedBy?: string;
 }
 
-export interface ScaleClusterMember {
-  hostname: string;
-  ip: string;
-  role: DeviceRole;
-  buildingCode: BuildingCode;
-  floor: CampusFloor;
-  room: string;
-  status: DeviceStatus;
-  latencyMs: number | null;
-  clients?: number;
-}
