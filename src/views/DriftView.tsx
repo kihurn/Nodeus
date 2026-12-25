@@ -67,7 +67,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-4">
             <p className="text-[11px] font-medium text-[#6e6a62]">Total Findings</p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#0e0e10]">
               {findings.length}
             </p>
           </div>
@@ -101,14 +101,14 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                 <span className="w-32 shrink-0 text-[#54514b] truncate">{row.label}</span>
                 <span className="flex-1 h-2 rounded-full bg-[#e9e9eb] overflow-hidden">
                   <span
-                    className="block h-full rounded-full bg-[#21201e] nodeus-bar-slide"
+                    className="block h-full rounded-full bg-[#0e0e10] nodeus-bar-slide"
                     style={{
                       width: `${Math.max(12, (row.count / maxCatCount) * 100)}%`,
                       animationDelay: `${idx * 45}ms`,
                     }}
                   />
                 </span>
-                <span className="w-6 text-right font-mono font-semibold text-[#21201e] tabular-nums">
+                <span className="w-6 text-right font-mono font-semibold text-[#0e0e10] tabular-nums">
                   {row.count}
                 </span>
               </div>
@@ -127,8 +127,8 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
               onClick={() => setSeverityFilter(sev)}
               className={`rounded-md border px-2.5 py-1.5 text-xs font-medium capitalize transition-colors whitespace-nowrap ${
                 severityFilter === sev
-                  ? "border-[#21201e] bg-[#21201e] text-white font-semibold"
-                  : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#21201e]"
+                  ? "border-[#0e0e10] bg-[#0e0e10] text-white font-semibold"
+                  : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#0e0e10]"
               }`}
             >
               {sev}
@@ -147,7 +147,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter hostname, VLAN, LLDP, OS..."
             aria-label="Filter drift findings"
-            className="w-full rounded-md border border-[#d7d7db] bg-[#f0f0f1] pl-8 pr-3 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
+            className="w-full rounded-md border border-[#d7d7db] bg-[#f0f0f1] pl-8 pr-3 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
           />
         </div>
       </section>
@@ -182,12 +182,12 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                       <FileDiff className="h-3 w-3 text-[#6e6a62]" aria-hidden="true" />
                       {CATEGORY_LABELS[item.category]}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#21201e]">
+                    <span className="font-mono text-xs font-semibold text-[#0e0e10]">
                       {item.hostname}
                     </span>
                     <span className="font-mono text-xs text-[#6e6a62]">{item.ip}</span>
                   </div>
-                  <h3 className="text-sm font-semibold text-[#21201e]">{item.title}</h3>
+                  <h3 className="text-sm font-semibold text-[#0e0e10]">{item.title}</h3>
                   <p className="text-xs text-[#6e6a62]">
                     {item.building} · {floorLabel(item.floor)} ·{" "}
                     <span className="font-mono text-[#54514b]">
@@ -201,7 +201,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                     <button
                       type="button"
                       onClick={() => onSelectDevice(item.deviceId)}
-                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
                     >
                       Inspect
                     </button>
@@ -209,7 +209,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                   <button
                     type="button"
                     onClick={() => setActiveProposal(item)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
                   >
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Preview Change</span>
@@ -223,7 +223,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                     <Info className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
                     Expected Baseline
                   </p>
-                  <p className="font-mono text-xs text-[#21201e] leading-relaxed break-words">
+                  <p className="font-mono text-xs text-[#0e0e10] leading-relaxed break-words">
                     {item.expectedBaseline}
                   </p>
                 </div>
@@ -237,7 +237,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
                     )}
                     Observed via SSH
                   </p>
-                  <p className="font-mono text-xs text-[#21201e] leading-relaxed break-words">
+                  <p className="font-mono text-xs text-[#0e0e10] leading-relaxed break-words">
                     {item.observedSsh}
                   </p>
                 </div>

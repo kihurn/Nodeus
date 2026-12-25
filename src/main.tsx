@@ -29,7 +29,7 @@ class CrashScreen extends Component<{ children: ReactNode }, { failed: boolean }
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-md bg-[#21201e] px-4 py-2 text-xs font-medium text-white hover:bg-[#36332f]"
+            className="rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e]"
           >
             Reload
           </button>

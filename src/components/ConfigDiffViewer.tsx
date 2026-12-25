@@ -76,15 +76,15 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#54514b]">
           <span className="font-mono">
-            SHA <span className="text-[#21201e] font-semibold">{snapshot.sha256Short}</span>
+            SHA <span className="text-[#0e0e10] font-semibold">{snapshot.sha256Short}</span>
           </span>
           <span className="text-[#c4c4ca]">·</span>
           <span>
-            Polled <span className="font-mono text-[#21201e]">{formatRelativeTime(snapshot.collectedAt, nowMs)}</span>
+            Polled <span className="font-mono text-[#0e0e10]">{formatRelativeTime(snapshot.collectedAt, nowMs)}</span>
           </span>
           <span className="text-[#c4c4ca]">·</span>
           <span>
-            Changed <span className="font-mono text-[#21201e]">{formatRelativeTime(snapshot.lastChangedAt, nowMs)}</span>
+            Changed <span className="font-mono text-[#0e0e10]">{formatRelativeTime(snapshot.lastChangedAt, nowMs)}</span>
           </span>
         </div>
 
@@ -95,8 +95,8 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
               onClick={() => setMode("diff")}
               className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
                 mode === "diff"
-                  ? "bg-[#ffffff] text-[#21201e] shadow-2xs"
-                  : "text-[#54514b] hover:text-[#21201e]"
+                  ? "bg-[#ffffff] text-[#0e0e10] shadow-2xs"
+                  : "text-[#54514b] hover:text-[#0e0e10]"
               }`}
             >
               Diff ({snapshot.changedLinesCount})
@@ -106,8 +106,8 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
               onClick={() => setMode("full")}
               className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
                 mode === "full"
-                  ? "bg-[#ffffff] text-[#21201e] shadow-2xs"
-                  : "text-[#54514b] hover:text-[#21201e]"
+                  ? "bg-[#ffffff] text-[#0e0e10] shadow-2xs"
+                  : "text-[#54514b] hover:text-[#0e0e10]"
               }`}
             >
               Full Config
@@ -117,7 +117,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
           <button
             type="button"
             onClick={handleCopyFull}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
           >
             {copied ? (
               <>
@@ -136,7 +136,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
             <button
               type="button"
               onClick={onOpenProposeModal}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
             >
               <Lock className="h-3.5 w-3.5 text-white" aria-hidden="true" />
               <span>Preview Change</span>
@@ -173,7 +173,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                         ? "bg-red-50/80 text-red-900"
                         : row.prevKind === "empty"
                           ? "bg-[#e9e9eb]/45 text-[#c4c4ca]"
-                          : "bg-[#ffffff] text-[#21201e]"
+                          : "bg-[#ffffff] text-[#0e0e10]"
                     }`}
                   >
                     <span className="w-9 shrink-0 select-none border-r border-[#d7d7db]/60 px-1.5 py-1 text-right text-[10px] text-[#6e6a62] tabular-nums">
@@ -191,7 +191,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                         ? "bg-emerald-50/80 text-emerald-950"
                         : row.currKind === "empty"
                           ? "bg-[#e9e9eb]/45 text-[#c4c4ca]"
-                          : "bg-[#ffffff] text-[#21201e]"
+                          : "bg-[#ffffff] text-[#0e0e10]"
                     }`}
                   >
                     <span className="w-9 shrink-0 select-none border-r border-[#d7d7db]/60 px-1.5 py-1 text-right text-[10px] text-[#6e6a62] tabular-nums">
@@ -209,7 +209,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
           ) : (
             <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
               <CheckCircle2 className="h-6 w-6 text-[#059669]" aria-hidden="true" />
-              <p className="text-sm font-semibold text-[#21201e]">
+              <p className="text-sm font-semibold text-[#0e0e10]">
                 No configuration changes between selected snapshots
               </p>
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#6e6a62]">
@@ -230,7 +230,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
             <span>{snapshot.hostname}# display current-configuration</span>
             <span>{snapshot.currentSnapshot.length} lines</span>
           </div>
-          <div className="p-3 overflow-x-auto font-mono text-[11px] leading-relaxed text-[#21201e]">
+          <div className="p-3 overflow-x-auto font-mono text-[11px] leading-relaxed text-[#0e0e10]">
             {snapshot.currentSnapshot.map((line, idx) => (
               <div key={idx} className="flex">
                 <span className="w-8 shrink-0 select-none text-right pr-3 text-[#6e6a62] tabular-nums">

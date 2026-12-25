@@ -93,8 +93,8 @@ export function SshAllowlistSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#21201e]">
+            <Terminal className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#0e0e10]">
               Read-Only SSH Command Guardrail
             </h2>
             <span className="inline-flex items-center gap-1 rounded border border-[#d7d7db] bg-[#f5f5f6] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#54514b]">
@@ -123,7 +123,7 @@ export function SshAllowlistSection({
               onChange={(e) =>
                 setVendor(e.target.value as "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx")
               }
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#21201e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             >
               <option value="cisco_iosxe">Cisco IOS-XE</option>
               <option value="huawei_vrp">Huawei VRP</option>
@@ -140,7 +140,7 @@ export function SshAllowlistSection({
                 setParamValue(nextSpec?.params[0]?.placeholder ?? "");
                 setResult(null);
               }}
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#21201e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             >
               {actions.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -156,13 +156,13 @@ export function SshAllowlistSection({
               value={activeParam ? paramValue : ""}
               onChange={(e) => setParamValue(e.target.value)}
               aria-label="Command parameter"
-              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#21201e] disabled:opacity-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
 
             <button
               type="submit"
               disabled={checking || actions.length === 0}
-              className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-2 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 whitespace-nowrap"
+              className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 whitespace-nowrap"
             >
               {checking ? "Validating..." : "Validate Command"}
             </button>
@@ -197,7 +197,7 @@ export function SshAllowlistSection({
           )}
 
           <p className="text-[11px] text-[#6e6a62]">
-            Try entering <span className="font-mono text-[#21201e]">Gi1/0/1; reload</span> to verify
+            Try entering <span className="font-mono text-[#0e0e10]">Gi1/0/1; reload</span> to verify
             command injection attempts are rejected and audited.
           </p>
         </>

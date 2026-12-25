@@ -6,11 +6,11 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Warm Obsidian Sidebar (#21201e) */
-  --color-sidebar: #21201e;
-  --color-sidebar-hover: #2b2926;
-  --color-sidebar-active: #34322e;
-  --color-sidebar-border: #383530;
+  /* Near-black sidebar (#0e0e10) */
+  --color-sidebar: #0e0e10;
+  --color-sidebar-hover: #1b1b1e;
+  --color-sidebar-active: #26262a;
+  --color-sidebar-border: #2e2e33;
   --color-sidebar-ink: #f5f4f0;
   --color-sidebar-muted: #b0aca5;
 
@@ -20,17 +20,17 @@
   --color-inset: #e9e9eb;
   --color-hairline: #d7d7db;
   --color-border-strong: #c4c4ca;
-  --color-ink-primary: #21201e;
+  --color-ink-primary: #0e0e10;
   --color-ink-secondary: #54514b;
   --color-ink-muted: #6e6a62;
   --color-accent-gold: #fcbd1c;
 }
 
 :root {
-  --sidebar-bg: #21201e;
-  --sidebar-hover: #2b2926;
-  --sidebar-active: #34322e;
-  --sidebar-border: #383530;
+  --sidebar-bg: #0e0e10;
+  --sidebar-hover: #1b1b1e;
+  --sidebar-active: #26262a;
+  --sidebar-border: #2e2e33;
   --sidebar-ink: #f5f4f0;
   --sidebar-muted: #b0aca5;
 
@@ -39,12 +39,12 @@
   --bg-inset: #e9e9eb;
   --border-hairline: #d7d7db;
   --border-strong: #c4c4ca;
-  --ink-primary: #21201e;
+  --ink-primary: #0e0e10;
   --ink-secondary: #54514b;
   --ink-muted: #6e6a62;
 
   --brand-accent: #fcbd1c;
-  --brand-accent-ink: #21201e;
+  --brand-accent-ink: #0e0e10;
   --status-up: #059669;
   --status-degraded: #b45309;
   --status-degraded-icon: #d97706;
@@ -87,8 +87,8 @@
 /* Subtle warm-depth card elevation helper */
 .nodeus-card-depth {
   box-shadow:
-    0 1px 2px rgba(33, 32, 30, 0.045),
-    0 1px 1px rgba(33, 32, 30, 0.025);
+    0 1px 2px rgba(14, 14, 16, 0.045),
+    0 1px 1px rgba(14, 14, 16, 0.025);
 }
 
 /*
@@ -364,7 +364,7 @@ button:not(.w-full):active:not(:disabled) {
 
   button.nodeus-lift:hover {
     translate: 0 -2px;
-    box-shadow: 0 6px 14px rgba(33, 32, 30, 0.1);
+    box-shadow: 0 6px 14px rgba(14, 14, 16, 0.1);
   }
 }
 

@@ -46,11 +46,11 @@ const LINE: Record<LinkTone, { color: string; className: string }> = {
 };
 
 function tileClasses(status: EffectiveDeviceStatus, selected: boolean): string {
-  if (selected) return "border-[#21201e] ring-2 ring-[#fcbd1c]/50 bg-[#ffffff]";
+  if (selected) return "border-[#0e0e10] ring-2 ring-[#fcbd1c]/50 bg-[#ffffff]";
   if (status === "down") return "border-red-300 bg-red-50 hover:border-red-400";
   if (status === "degraded") return "border-amber-300 bg-amber-50 hover:border-[#d97706]";
   if (status === "unreachable") return "border-[#c4c4ca] bg-[#e9e9eb] hover:border-[#6e6a62]";
-  return "border-[#c4c4ca] bg-[#ffffff] hover:border-[#21201e]/50";
+  return "border-[#c4c4ca] bg-[#ffffff] hover:border-[#0e0e10]/50";
 }
 
 function StatusBar({ devices }: { devices: SwitchDevice[] }) {
@@ -149,7 +149,7 @@ export function TopologyView({
                   aria-current={last ? "page" : undefined}
                   onClick={() => open(step.scope)}
                   className={`rounded px-1.5 py-0.5 ${
-                    last ? "font-semibold text-[#21201e]" : "text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e]"
+                    last ? "font-semibold text-[#0e0e10]" : "text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10]"
                   }`}
                 >
                   {step.label}
@@ -179,7 +179,7 @@ export function TopologyView({
                     open({});
                   }}
                   className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                    byGroup === v ? "bg-[#ffffff] text-[#21201e] shadow-sm" : "text-[#54514b] hover:text-[#21201e]"
+                    byGroup === v ? "bg-[#ffffff] text-[#0e0e10] shadow-sm" : "text-[#54514b] hover:text-[#0e0e10]"
                   }`}
                 >
                   {v ? "Groups" : "Places"}
@@ -196,8 +196,8 @@ export function TopologyView({
             }}
             className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
               problemsOnly
-                ? "border-[#21201e] bg-[#21201e] text-white"
-                : "border-[#c4c4ca] bg-[#ffffff] text-[#21201e] hover:bg-[#e9e9eb]"
+                ? "border-[#0e0e10] bg-[#0e0e10] text-white"
+                : "border-[#c4c4ca] bg-[#ffffff] text-[#0e0e10] hover:bg-[#e9e9eb]"
             }`}
           >
             Problems only ({problems})
@@ -221,7 +221,7 @@ export function TopologyView({
                     </g>
                   ))}
                   {lit.map((l) => (
-                    <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#21201e" strokeWidth={2} />
+                    <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#0e0e10" strokeWidth={2} />
                   ))}
                 </svg>
                 {placed.map(({ tile, x, y, row }) => (
@@ -246,7 +246,7 @@ export function TopologyView({
                     <NetworkDeviceIcon kind={tile.kind} status={tile.status} size={28} />
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`font-semibold leading-tight text-[#21201e] ${
+                        className={`font-semibold leading-tight text-[#0e0e10] ${
                           tile.open ? "line-clamp-2 text-[13px]" : "block truncate font-mono text-[11px]"
                         }`}
                       >
@@ -278,7 +278,7 @@ export function TopologyView({
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + PAGE)}
-                className="mt-4 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+                className="mt-4 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-3 py-1.5 font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
                 Show more ({picture.hidden} left)
               </button>
@@ -297,7 +297,7 @@ export function TopologyView({
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="inline-flex items-center gap-1 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2 py-1 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+                className="inline-flex items-center gap-1 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2 py-1 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
                 Close

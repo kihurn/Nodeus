@@ -202,7 +202,7 @@ export function CampusLatencyAreaChart({
         <path
           d={p95Path}
           fill="none"
-          stroke="#21201e"
+          stroke="#0e0e10"
           strokeWidth={compact ? 1.2 : 1.35}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -240,7 +240,7 @@ export function CampusLatencyAreaChart({
                 cy={lyAvg}
                 r={3.2}
                 fill="#fcbd1c"
-                stroke="#21201e"
+                stroke="#0e0e10"
                 strokeWidth={1.2}
               />
               <circle
@@ -248,7 +248,7 @@ export function CampusLatencyAreaChart({
                 cy={lyP95}
                 r={2.5}
                 fill="#ffffff"
-                stroke="#21201e"
+                stroke="#0e0e10"
                 strokeWidth={1.3}
               />
             </g>
@@ -322,7 +322,7 @@ export function CampusLatencyAreaChart({
               cy={padTop + plotH - (hovered.avgRttMs / yMax) * plotH}
               r={3.8}
               fill="#fcbd1c"
-              stroke="#21201e"
+              stroke="#0e0e10"
               strokeWidth={1.3}
             />
             <circle
@@ -330,7 +330,7 @@ export function CampusLatencyAreaChart({
               cy={padTop + plotH - (hovered.p95RttMs / yMax) * plotH}
               r={3}
               fill="#ffffff"
-              stroke="#21201e"
+              stroke="#0e0e10"
               strokeWidth={1.4}
             />
           </g>
@@ -339,7 +339,7 @@ export function CampusLatencyAreaChart({
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2 py-1 shadow-sm font-mono text-[10px] text-[#21201e] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2 py-1 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(24, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
@@ -348,7 +348,7 @@ export function CampusLatencyAreaChart({
           <div className="text-[#6e6a62]">{hovered.label}</div>
           <div className="mt-0.5 flex items-center gap-2">
             <span className="font-semibold text-[#b45309]">Avg {hovered.lossPct === 100 ? "—" : hovered.avgRttMs}</span>
-            <span className="text-[#21201e]">P95 {hovered.lossPct === 100 ? "—" : hovered.p95RttMs}</span>
+            <span className="text-[#0e0e10]">P95 {hovered.lossPct === 100 ? "—" : hovered.p95RttMs}</span>
             {hovered.lossPct > 0 && (
               <span className="text-[#dc2626] font-medium">{hovered.lossPct}%</span>
             )}
@@ -379,7 +379,7 @@ export function EventVolumeBars({ logs }: EventVolumeBarsProps) {
             : b.warning > 0
               ? "bg-[#d97706]"
               : total > 0
-                ? "bg-[#21201e]/70"
+                ? "bg-[#0e0e10]/70"
                 : "bg-[#d7d7db]";
         return (
           <div
@@ -429,7 +429,7 @@ export function CrcErrorBars({ interfaces }: CrcErrorBarsProps) {
                 style={{ width: `${pct}%`, animationDelay: `${idx * 40}ms` }}
               />
             </span>
-            <span className="w-24 shrink-0 text-right tabular-nums text-[#21201e]">
+            <span className="w-24 shrink-0 text-right tabular-nums text-[#0e0e10]">
               {iface.crcErrors} CRC
             </span>
           </div>
@@ -605,7 +605,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
                 cy={hoveredY}
                 r={4}
                 fill="#ffffff"
-                stroke="#21201e"
+                stroke="#0e0e10"
                 strokeWidth={1.6}
               />
             )}
@@ -625,7 +625,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#21201e] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
@@ -718,8 +718,8 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
           );
         })}
 
-        <path d={inArea} fill="rgba(33, 32, 30, 0.065)" className="nodeus-live-line" />
-        <path d={inPath} fill="none" stroke="#21201e" strokeWidth={1.75} strokeLinejoin="round" className="nodeus-live-line" />
+        <path d={inArea} fill="rgba(14, 14, 16, 0.065)" className="nodeus-live-line" />
+        <path d={inPath} fill="none" stroke="#0e0e10" strokeWidth={1.75} strokeLinejoin="round" className="nodeus-live-line" />
         <path d={outPath} fill="none" stroke="#059669" strokeWidth={1.6} strokeDasharray="4 2" strokeLinejoin="round" className="nodeus-live-line" />
         {inSeries.length > 0 && (
           <g pointerEvents="none">
@@ -727,7 +727,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
               cx={padLeft + (inSeries.length - 1) * stepX}
               cy={padTop + plotH - (inSeries[inSeries.length - 1] / yMax) * plotH}
               r={3.8}
-              fill="#21201e"
+              fill="#0e0e10"
               fillOpacity={0.45}
               className="nodeus-live-beacon"
             />
@@ -735,7 +735,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
               cx={padLeft + (inSeries.length - 1) * stepX}
               cy={padTop + plotH - (inSeries[inSeries.length - 1] / yMax) * plotH}
               r={2.5}
-              fill="#21201e"
+              fill="#0e0e10"
             />
           </g>
         )}
@@ -743,7 +743,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
         {hoverIdx !== null && (
           <g pointerEvents="none">
             <line x1={hoveredX} y1={padTop} x2={hoveredX} y2={padTop + plotH} stroke="#c4c4ca" strokeWidth={1} strokeDasharray="2 2" />
-            {inVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (inVal / yMax) * plotH} r={3.5} fill="#ffffff" stroke="#21201e" strokeWidth={1.5} />}
+            {inVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (inVal / yMax) * plotH} r={3.5} fill="#ffffff" stroke="#0e0e10" strokeWidth={1.5} />}
             {outVal !== null && <circle cx={hoveredX} cy={padTop + plotH - (outVal / yMax) * plotH} r={3.5} fill="#ffffff" stroke="#059669" strokeWidth={1.8} />}
           </g>
         )}
@@ -761,7 +761,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
 
       {hoverIdx !== null && inVal !== null && outVal !== null && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#21201e] tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-[#0e0e10] tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
@@ -769,7 +769,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
         >
           <div className="text-[#6e6a62]">{minutesAgo === 0 ? "now" : `-${minutesAgo}m`}</div>
           <div className="mt-0.5 flex items-center gap-2.5">
-            <span className="text-[#21201e] font-semibold">In {inVal}M</span>
+            <span className="text-[#0e0e10] font-semibold">In {inVal}M</span>
             <span className="text-[#059669] font-semibold">Out {outVal}M</span>
           </div>
         </div>

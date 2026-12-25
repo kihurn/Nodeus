@@ -158,12 +158,12 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
     );
   }
   const device = devices.find((d) => d.hostname === name);
-  const select = "rounded-md border border-[#d7d7db] bg-white px-2 py-1.5 text-xs text-[#21201e]";
+  const select = "rounded-md border border-[#d7d7db] bg-white px-2 py-1.5 text-xs text-[#0e0e10]";
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <section className="lg:col-span-4 rounded-lg border border-[#d7d7db] bg-white overflow-hidden">
-        <h2 className="border-b border-[#d7d7db] px-4 py-3 text-sm font-semibold text-[#21201e]">
+        <h2 className="border-b border-[#d7d7db] px-4 py-3 text-sm font-semibold text-[#0e0e10]">
           Config backups
         </h2>
         {backups === null && <p className="p-4 text-xs text-[#6e6a62]">{note ? "Could not load backups." : "Loading..."}</p>}
@@ -179,7 +179,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
                 aria-pressed={b.name === name}
                 className={`w-full px-4 py-3 text-left ${b.name === name ? "bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"}`}
               >
-                <span className="block font-mono text-xs font-semibold text-[#21201e]">{b.name}</span>
+                <span className="block font-mono text-xs font-semibold text-[#0e0e10]">{b.name}</span>
                 <span className={`text-[11px] ${b.status === "success" ? "text-[#6e6a62]" : "text-[#b91c1c]"}`}>
                   {b.status === "success"
                     ? b.at ? `changed ${formatRelativeTime(b.at)}` : `backed up ${formatRelativeTime(b.runAt ?? "")}`
@@ -222,7 +222,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
             type="button"
             onClick={() => void backupNow()}
             disabled={!name || busy}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 font-medium text-white hover:bg-[#36332f] disabled:opacity-50"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Back up now
           </button>

@@ -22,7 +22,7 @@ export function NodeusLogo({
         <span
           className={`font-display font-bold tracking-[-0.03em] leading-none whitespace-nowrap ${
             compact ? "text-[17px]" : "text-[20px]"
-          } ${isDark ? "text-[#f5f4f0]" : "text-[#21201e]"}`}
+          } ${isDark ? "text-[#f5f4f0]" : "text-[#0e0e10]"}`}
         >
           Nodeus
         </span>

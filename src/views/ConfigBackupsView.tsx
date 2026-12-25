@@ -61,7 +61,7 @@ export function ConfigBackupsView({
       <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-base font-semibold text-[#21201e]">
+            <h2 className="text-base font-semibold text-[#0e0e10]">
               Config Backups
             </h2>
             <span className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-2.5 py-0.5 font-mono text-[11px] text-[#54514b]">
@@ -77,11 +77,11 @@ export function ConfigBackupsView({
         <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
           <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-2">
             <span className="text-[#6e6a62]">Tracked: </span>
-            <span className="font-semibold text-[#21201e]">{snapshots.length}</span>
+            <span className="font-semibold text-[#0e0e10]">{snapshots.length}</span>
           </div>
           <div className="rounded-md border border-[#c4c4ca] bg-[#e9e9eb] px-3 py-2">
             <span className="text-[#b45309]">With Diffs: </span>
-            <span className="font-semibold text-[#21201e]">{totalChangedSwitches}</span>
+            <span className="font-semibold text-[#0e0e10]">{totalChangedSwitches}</span>
           </div>
         </div>
       </section>
@@ -101,7 +101,7 @@ export function ConfigBackupsView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter device, IP, SHA..."
                 aria-label="Filter config snapshots"
-                className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] pl-8 pr-3 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:outline-none"
+                className="w-full rounded-md border border-[#d7d7db] bg-[#ffffff] pl-8 pr-3 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:outline-none"
               />
             </div>
 
@@ -111,7 +111,7 @@ export function ConfigBackupsView({
                   type="checkbox"
                   checked={changedOnly}
                   onChange={(e) => setChangedOnly(e.target.checked)}
-                  className="rounded border-[#c4c4ca] text-[#21201e] focus:ring-[#fcbd1c]"
+                  className="rounded border-[#c4c4ca] text-[#0e0e10] focus:ring-[#fcbd1c]"
                 />
                 <span>Only diffs ({totalChangedSwitches})</span>
               </label>
@@ -134,16 +134,16 @@ export function ConfigBackupsView({
                     onClick={() => setSelectedDeviceId(snap.deviceId)}
                     className={`w-full text-left px-4 py-3 transition-colors space-y-1 border-l-2 ${
                       selected
-                        ? "bg-[#e9e9eb] border-l-[#21201e]"
+                        ? "bg-[#e9e9eb] border-l-[#0e0e10]"
                         : "border-l-transparent hover:bg-[#e9e9eb]/70"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#21201e] truncate">
+                      <span className="font-mono text-xs font-semibold text-[#0e0e10] truncate">
                         {snap.hostname}
                       </span>
                       {snap.changedLinesCount > 0 ? (
-                        <span className="rounded border border-[#c4c4ca] bg-[#e9e9eb] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#21201e] whitespace-nowrap">
+                        <span className="rounded border border-[#c4c4ca] bg-[#e9e9eb] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0e0e10] whitespace-nowrap">
                           {snap.changedLinesCount} diff
                         </span>
                       ) : (
@@ -178,7 +178,7 @@ export function ConfigBackupsView({
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <FileCode2 className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
-                    <h3 className="font-mono text-sm font-semibold text-[#21201e]">
+                    <h3 className="font-mono text-sm font-semibold text-[#0e0e10]">
                       {activeSnapshot.hostname}
                     </h3>
                     <span className="font-mono text-xs text-[#6e6a62]">
@@ -198,7 +198,7 @@ export function ConfigBackupsView({
                     <button
                       type="button"
                       onClick={() => onSelectDevice(activeSnapshot.deviceId)}
-                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+                      className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
                     >
                       Inspect
                     </button>
@@ -206,7 +206,7 @@ export function ConfigBackupsView({
                   <button
                     type="button"
                     onClick={() => setProposeOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
                   >
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Preview Change</span>

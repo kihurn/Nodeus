@@ -34,17 +34,17 @@ const STATUS: Record<Change["status"], { label: string; tone: string }> = {
 };
 const CAN_CHANGE = new Set(["Huawei", "Nokia"]);
 const field =
-  "w-full rounded-md border border-[#d7d7db] bg-white px-3 py-2 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
+  "w-full rounded-md border border-[#d7d7db] bg-white px-3 py-2 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
 const primary =
-  "inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-4 py-2 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50";
 const secondary =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-4 py-2 text-xs font-medium text-[#21201e] hover:bg-[#f0f0f1] disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-4 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#f0f0f1] disabled:opacity-50";
 
 function Commands({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <h4 className="text-xs font-semibold text-[#21201e]">{title}</h4>
-      <pre className="whitespace-pre-wrap break-words rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#21201e]">
+      <h4 className="text-xs font-semibold text-[#0e0e10]">{title}</h4>
+      <pre className="whitespace-pre-wrap break-words rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#0e0e10]">
         {lines.join("\n")}
       </pre>
     </div>
@@ -141,7 +141,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       <section className="overflow-hidden rounded-lg border border-[#d7d7db] bg-white lg:col-span-4">
         <header className="flex items-center justify-between border-b border-[#d7d7db] px-4 py-3">
-          <h2 className="text-sm font-semibold text-[#21201e]">Changes</h2>
+          <h2 className="text-sm font-semibold text-[#0e0e10]">Changes</h2>
           <button type="button" className={secondary} onClick={() => (setCreating(true), clearMessages())}>
             New change
           </button>
@@ -157,7 +157,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 className={`w-full space-y-1 px-4 py-3 text-left text-xs ${!creating && c.id === selected ? "bg-[#e9e9eb]" : "hover:bg-[#f0f0f1]"}`}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium text-[#21201e]">{c.title}</span>
+                  <span className="truncate font-medium text-[#0e0e10]">{c.title}</span>
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${STATUS[c.status].tone}`}>
                     {STATUS[c.status].label}
                   </span>
@@ -204,7 +204,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 <PencilLine className="h-3.5 w-3.5" aria-hidden="true" /> Write it myself
               </button>
             </div>
-            <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+            <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
               <span>Switch</span>
               <select required value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className={field}>
                 <option value="">Choose a switch</option>
@@ -217,11 +217,11 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
             </label>
             {byHand ? (
               <>
-                <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+                <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
                   <span>Title</span>
                   <input required value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
                 </label>
-                <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+                <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
                   <span>Commands</span>
                   <textarea required rows={6} value={commands} onChange={(e) => setCommands(e.target.value)} className={`${field} font-mono`} />
                   <span className="block text-[11px] font-normal text-[#6e6a62]">
@@ -230,7 +230,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 </label>
               </>
             ) : (
-              <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+              <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
                 <span>What should change?</span>
                 <textarea
                   required
@@ -254,7 +254,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
         ) : change ? (
           <div key={change.id} className="nodeus-view-enter space-y-5">
             <header className="space-y-1">
-              <h3 className="text-base font-semibold text-[#21201e]">{change.title}</h3>
+              <h3 className="text-base font-semibold text-[#0e0e10]">{change.title}</h3>
               <p className="text-xs text-[#6e6a62]">
                 <span className="font-mono">{change.hostname}</span> · {change.source === "ai" ? "drafted by the AI for" : "written by"}{" "}
                 {change.created_by}
@@ -294,11 +294,11 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                   neighbors still work, and undoes the change if they do not.
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+                  <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
                     <span>Your user on this switch</span>
                     <input required autoComplete="off" value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} className={field} />
                   </label>
-                  <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+                  <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
                     <span>Password (used once, not stored)</span>
                     <input required type="password" autoComplete="off" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} className={field} />
                   </label>
@@ -324,7 +324,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                 </p>
                 {change.diff && change.diff.length > 0 && (
                   <div className="space-y-1.5">
-                    <h4 className="text-xs font-semibold text-[#21201e]">What changed in the config</h4>
+                    <h4 className="text-xs font-semibold text-[#0e0e10]">What changed in the config</h4>
                     <div className="overflow-hidden rounded-md border border-[#d7d7db] font-mono text-[11px] leading-relaxed">
                       {change.diff.map((l, i) => (
                         <p key={i} className={`break-all px-3 py-1 ${l.kind === "added" ? "bg-emerald-50 text-emerald-950" : "bg-red-50 text-red-900"}`}>

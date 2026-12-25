@@ -33,7 +33,7 @@ export function TopologyMiniPreview({
     <div className="w-full space-y-2">
       {cores.length > 0 && (
         <button type="button" onClick={onOpenTopology} className={`${tile} w-full`}>
-          <span className="block truncate text-xs font-semibold text-[#21201e]">
+          <span className="block truncate text-xs font-semibold text-[#0e0e10]">
             {cores.length === 1 ? cores[0].hostname : `${cores.length} core switches`}
           </span>
           <span className="block truncate text-[11px] text-[#54514b]">Core · {countLine(cores)}</span>
@@ -50,7 +50,7 @@ export function TopologyMiniPreview({
           >
             <span className="flex items-center gap-1.5">
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[b.status]}`} aria-hidden="true" />
-              <span className="truncate text-xs font-semibold text-[#21201e]">{b.building}</span>
+              <span className="truncate text-xs font-semibold text-[#0e0e10]">{b.building}</span>
             </span>
             <span className="block truncate text-[11px] text-[#54514b]">
               {countLine(devices.filter((d) => d.location.buildingCode === b.buildingCode))}
@@ -58,7 +58,7 @@ export function TopologyMiniPreview({
           </button>
         ))}
         {shown.length < buildings.length && (
-          <button type="button" onClick={onOpenTopology} className={`${tile} text-xs font-medium text-[#21201e]`}>
+          <button type="button" onClick={onOpenTopology} className={`${tile} text-xs font-medium text-[#0e0e10]`}>
             {buildings.length - shown.length} more buildings
           </button>
         )}

@@ -218,17 +218,17 @@ export function SecuritySettingsSection({
           <div className="space-y-1">
             {isDevPreview ? (
               <>
-                <p className="font-semibold text-[#21201e]">Dev preview session active</p>
+                <p className="font-semibold text-[#0e0e10]">Dev preview session active</p>
                 <p>
                   You are signed in with the temporary <span className="font-mono">admin</span> /{" "}
                   <span className="font-mono">admin</span> preview login. Sign out and complete{" "}
-                  <span className="font-medium text-[#21201e]">Initial Admin Setup</span> to test
+                  <span className="font-medium text-[#0e0e10]">Initial Admin Setup</span> to test
                   real sessions, MFA (TOTP &amp; passkeys), user roles, and the audit log.
                 </p>
               </>
             ) : (
               <>
-                <p className="font-semibold text-[#21201e]">Authentication server offline</p>
+                <p className="font-semibold text-[#0e0e10]">Authentication server offline</p>
                 <p>
                   Start the Nodeus backend (<span className="font-mono">server.ts</span>) to manage
                   accounts, MFA (TOTP &amp; passkeys), active sessions, and the security audit log.
@@ -263,7 +263,7 @@ export function SecuritySettingsSection({
       const qrDataUrl = await QRCode.toDataURL(data.totpURI, {
         width: 192,
         margin: 1,
-        color: { dark: "#21201e", light: "#ffffff" },
+        color: { dark: "#0e0e10", light: "#ffffff" },
       });
       setTotpQrDataUrl(qrDataUrl);
       setTotpBackupCodes(data.backupCodes ?? []);
@@ -496,8 +496,8 @@ export function SecuritySettingsSection({
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#d7d7db] pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[#21201e]">
+              <ShieldCheck className="h-4 w-4 text-[#0e0e10] shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#0e0e10]">
                 Security, MFA &amp; Access Control
               </h2>
               <span
@@ -518,8 +518,8 @@ export function SecuritySettingsSection({
             </div>
             <p className="text-xs text-[#54514b]">
               Signed in as{" "}
-              <span className="font-mono text-[#21201e]">{securityStatus.user.email}</span> · Role:{" "}
-              <span className="font-semibold text-[#21201e]">
+              <span className="font-mono text-[#0e0e10]">{securityStatus.user.email}</span> · Role:{" "}
+              <span className="font-semibold text-[#0e0e10]">
                 {ROLE_DISPLAY_LABELS[securityStatus.role]}
               </span>
             </p>
@@ -550,7 +550,7 @@ export function SecuritySettingsSection({
           <div className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <h3 className="text-sm font-semibold text-[#21201e] flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-[#0e0e10] flex items-center gap-1.5">
                   <KeyRound className="h-3.5 w-3.5 text-[#d97706]" aria-hidden="true" />
                   <span>Authenticator App (TOTP)</span>
                 </h3>
@@ -578,7 +578,7 @@ export function SecuritySettingsSection({
                     className="h-36 w-36 rounded border border-[#d7d7db] bg-white p-1 shrink-0"
                   />
                   <div className="space-y-2 text-xs text-[#54514b]">
-                    <p className="font-semibold text-[#21201e]">Scan with your authenticator app</p>
+                    <p className="font-semibold text-[#0e0e10]">Scan with your authenticator app</p>
                     <p className="leading-relaxed">
                       Then enter the 6-digit verification code below to finish enabling TOTP.
                     </p>
@@ -591,13 +591,13 @@ export function SecuritySettingsSection({
                     placeholder="123456"
                     value={totpVerifyCode}
                     onChange={(e) => setTotpVerifyCode(e.target.value)}
-                    className="w-36 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-1.5 font-mono text-xs tracking-widest text-[#21201e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                    className="w-36 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-1.5 font-mono text-xs tracking-widest text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
                     required
                   />
                   <button
                     type="submit"
                     disabled={totpBusy}
-                    className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60"
+                    className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60"
                   >
                     {totpBusy ? "Verifying..." : "Verify & Enable"}
                   </button>
@@ -607,7 +607,7 @@ export function SecuritySettingsSection({
                       setTotpStage("idle");
                       setTotpQrDataUrl(null);
                     }}
-                    className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#54514b] hover:text-[#21201e]"
+                    className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#54514b] hover:text-[#0e0e10]"
                   >
                     Cancel
                   </button>
@@ -628,7 +628,7 @@ export function SecuritySettingsSection({
                         void navigator.clipboard?.writeText(totpBackupCodes.join("\n"));
                         showOk("Backup codes copied to clipboard.");
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-[#21201e] hover:bg-amber-100/50"
+                      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-[#0e0e10] hover:bg-amber-100/50"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
                       Copy
@@ -641,14 +641,14 @@ export function SecuritySettingsSection({
                           totpBackupCodes.join("\n") + "\n",
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-[#21201e] hover:bg-amber-100/50"
+                      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-[#0e0e10] hover:bg-amber-100/50"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
                       Download
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-[#21201e]">
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-[#0e0e10]">
                   {totpBackupCodes.map((code) => (
                     <span
                       key={code}
@@ -671,13 +671,13 @@ export function SecuritySettingsSection({
                   placeholder="Current password"
                   value={totpPassword}
                   onChange={(e) => setTotpPassword(e.target.value)}
-                  className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                  className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
                   required
                 />
                 <button
                   type="submit"
                   disabled={totpBusy}
-                  className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 whitespace-nowrap"
+                  className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 whitespace-nowrap"
                 >
                   {totpBusy ? "Preparing..." : "Enable Authenticator"}
                 </button>
@@ -692,7 +692,7 @@ export function SecuritySettingsSection({
                     setTotpStage("regen");
                     setTotpPassword("");
                   }}
-                  className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+                  className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
                 >
                   Regenerate Backup Codes
                 </button>
@@ -723,7 +723,7 @@ export function SecuritySettingsSection({
                   placeholder="Confirm current password"
                   value={totpPassword}
                   onChange={(e) => setTotpPassword(e.target.value)}
-                  className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                  className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
                   required
                 />
                 <button
@@ -732,7 +732,7 @@ export function SecuritySettingsSection({
                   className={`rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-60 whitespace-nowrap ${
                     totpStage === "disable"
                       ? "border-red-700 bg-red-700 text-white hover:bg-red-800"
-                      : "border-[#21201e] bg-[#21201e] text-white hover:bg-[#36332f]"
+                      : "border-[#0e0e10] bg-[#0e0e10] text-white hover:bg-[#2a2a2e]"
                   }`}
                 >
                   {totpBusy
@@ -756,15 +756,15 @@ export function SecuritySettingsSection({
           <div className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <h3 className="text-sm font-semibold text-[#21201e] flex items-center gap-1.5">
-                  <Fingerprint className="h-3.5 w-3.5 text-[#21201e]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[#0e0e10] flex items-center gap-1.5">
+                  <Fingerprint className="h-3.5 w-3.5 text-[#0e0e10]" aria-hidden="true" />
                   <span>Passkeys (WebAuthn)</span>
                 </h3>
                 <p className="text-[11px] text-[#6e6a62]">
                   Hardware keys, Touch ID, or Windows Hello for phishing-resistant sign-in.
                 </p>
               </div>
-              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded border border-[#c4c4ca] bg-white text-[#21201e]">
+              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded border border-[#c4c4ca] bg-white text-[#0e0e10]">
                 {passkeys.length} registered
               </span>
             </div>
@@ -775,12 +775,12 @@ export function SecuritySettingsSection({
                 placeholder="Friendly name (e.g. MacBook Touch ID)"
                 value={newPasskeyName}
                 onChange={(e) => setNewPasskeyName(e.target.value)}
-                className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                className="flex-1 min-w-[160px] rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
               />
               <button
                 type="submit"
                 disabled={passkeyBusy}
-                className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 whitespace-nowrap"
+                className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 whitespace-nowrap"
               >
                 {passkeyBusy ? "Prompting..." : "Add Passkey"}
               </button>
@@ -807,7 +807,7 @@ export function SecuritySettingsSection({
                           <button
                             type="button"
                             onClick={() => void handleRenamePasskey(pk.id)}
-                            className="rounded bg-[#21201e] px-2 py-1 text-[11px] text-white"
+                            className="rounded bg-[#0e0e10] px-2 py-1 text-[11px] text-white"
                           >
                             Save
                           </button>
@@ -822,7 +822,7 @@ export function SecuritySettingsSection({
                       ) : (
                         <>
                           <div className="min-w-0">
-                            <p className="font-medium text-[#21201e] truncate">{label}</p>
+                            <p className="font-medium text-[#0e0e10] truncate">{label}</p>
                             {pk.createdAt && (
                               <p className="font-mono text-[10px] text-[#6e6a62]">
                                 Added {formatRelativeTime(String(pk.createdAt))}
@@ -837,7 +837,7 @@ export function SecuritySettingsSection({
                                 setRenamingId(pk.id);
                                 setRenameDraft(label);
                               }}
-                              className="rounded p-1.5 text-[#6e6a62] hover:bg-white hover:text-[#21201e]"
+                              className="rounded p-1.5 text-[#6e6a62] hover:bg-white hover:text-[#0e0e10]"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -864,8 +864,8 @@ export function SecuritySettingsSection({
         <div className="rounded-md border border-[#d7d7db] bg-white overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d7d7db] px-4 py-3 bg-[#f5f5f6]">
             <div className="flex items-center gap-2">
-              <MonitorSmartphone className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
-              <h3 className="text-xs font-semibold text-[#21201e]">Active Sessions</h3>
+              <MonitorSmartphone className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
+              <h3 className="text-xs font-semibold text-[#0e0e10]">Active Sessions</h3>
             </div>
             <div className="flex items-center gap-2">
               {isAdmin && (
@@ -875,7 +875,7 @@ export function SecuritySettingsSection({
                     onClick={() => setSessionScope("mine")}
                     className={`px-2.5 py-1 ${
                       sessionScope === "mine"
-                        ? "bg-[#21201e] text-white font-medium"
+                        ? "bg-[#0e0e10] text-white font-medium"
                         : "text-[#54514b] hover:bg-[#f0f0f1]"
                     }`}
                   >
@@ -886,7 +886,7 @@ export function SecuritySettingsSection({
                     onClick={() => setSessionScope("all")}
                     className={`px-2.5 py-1 ${
                       sessionScope === "all"
-                        ? "bg-[#21201e] text-white font-medium"
+                        ? "bg-[#0e0e10] text-white font-medium"
                         : "text-[#54514b] hover:bg-[#f0f0f1]"
                     }`}
                   >
@@ -898,7 +898,7 @@ export function SecuritySettingsSection({
                 type="button"
                 onClick={() => void loadSessions()}
                 disabled={loadingSessions}
-                className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1 text-[11px] text-[#54514b] hover:text-[#21201e]"
+                className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-white px-2.5 py-1 text-[11px] text-[#54514b] hover:text-[#0e0e10]"
               >
                 <RefreshCw className={`h-3 w-3 ${loadingSessions ? "animate-spin" : ""}`} aria-hidden="true" />
                 Refresh
@@ -931,11 +931,11 @@ export function SecuritySettingsSection({
                   sessions.map((s) => (
                     <tr key={s.id} className="hover:bg-[#f5f5f6]">
                       {isAdmin && sessionScope === "all" && (
-                        <td className="py-2 px-4 font-mono text-[11px] text-[#21201e] whitespace-nowrap">
+                        <td className="py-2 px-4 font-mono text-[11px] text-[#0e0e10] whitespace-nowrap">
                           {s.userEmail || s.userId}
                         </td>
                       )}
-                      <td className="py-2 px-4 font-mono text-[11px] text-[#21201e] whitespace-nowrap">
+                      <td className="py-2 px-4 font-mono text-[11px] text-[#0e0e10] whitespace-nowrap">
                         {s.ipAddress || "local"}
                         {s.isCurrent && (
                           <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#059669]">
@@ -975,9 +975,9 @@ export function SecuritySettingsSection({
         <div className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
+              <Users className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
               <div>
-                <h2 className="text-sm font-semibold text-[#21201e]">Users &amp; Roles</h2>
+                <h2 className="text-sm font-semibold text-[#0e0e10]">Users &amp; Roles</h2>
                 <p className="text-[11px] text-[#6e6a62]">
                   Provision accounts and enforce least-privilege access (Viewer, Operator, Admin).
                 </p>
@@ -987,7 +987,7 @@ export function SecuritySettingsSection({
               type="button"
               onClick={() => void loadUsers()}
               disabled={loadingUsers}
-              className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#21201e] hover:bg-[#e9e9eb]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#0e0e10] hover:bg-[#e9e9eb]"
             >
               <RefreshCw className={`h-3 w-3 ${loadingUsers ? "animate-spin" : ""}`} aria-hidden="true" />
               Refresh
@@ -1027,7 +1027,7 @@ export function SecuritySettingsSection({
               value={newUserRole}
               onChange={(e) => setNewUserRole(e.target.value as NodeusRole)}
               aria-label="New user role"
-              className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             >
               <option value="viewer">Viewer</option>
               <option value="operator">Operator</option>
@@ -1036,7 +1036,7 @@ export function SecuritySettingsSection({
             <button
               type="submit"
               disabled={creatingUser}
-              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 whitespace-nowrap"
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{creatingUser ? "Adding..." : "Add User"}</span>
@@ -1062,7 +1062,7 @@ export function SecuritySettingsSection({
                   return (
                     <tr key={u.id} className="hover:bg-[#f5f5f6]">
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <p className="font-medium text-[#21201e]">
+                        <p className="font-medium text-[#0e0e10]">
                           {u.name}
                           {isSelf && (
                             <span className="ml-1.5 font-mono text-[10px] text-[#6e6a62]">(you)</span>
@@ -1115,7 +1115,7 @@ export function SecuritySettingsSection({
                         <button
                           type="button"
                           onClick={() => void handleRevokeAllForUser(u.id, u.email)}
-                          className="rounded border border-[#d7d7db] bg-white px-2 py-1 text-[11px] text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e]"
+                          className="rounded border border-[#d7d7db] bg-white px-2 py-1 text-[11px] text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10]"
                         >
                           Revoke sessions
                         </button>
@@ -1149,9 +1149,9 @@ export function SecuritySettingsSection({
         <div className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
+              <ScrollText className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
               <div>
-                <h2 className="text-sm font-semibold text-[#21201e]">Security Audit Log</h2>
+                <h2 className="text-sm font-semibold text-[#0e0e10]">Security Audit Log</h2>
                 <p className="text-[11px] text-[#6e6a62]">
                   Append-only record of auth, RBAC, MFA, and operator actions ({auditTotal} total)
                 </p>
@@ -1161,7 +1161,7 @@ export function SecuritySettingsSection({
               type="button"
               onClick={() => void loadAudit()}
               disabled={loadingAudit}
-              className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#21201e] hover:bg-[#e9e9eb]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#0e0e10] hover:bg-[#e9e9eb]"
             >
               <RefreshCw className={`h-3 w-3 ${loadingAudit ? "animate-spin" : ""}`} aria-hidden="true" />
               Refresh
@@ -1196,10 +1196,10 @@ export function SecuritySettingsSection({
                       >
                         {formatRelativeTime(ev.created_at)}
                       </td>
-                      <td className="py-2 px-3 font-mono text-[11px] text-[#21201e] whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-[11px] text-[#0e0e10] whitespace-nowrap">
                         {ev.actor_email || "system"}
                       </td>
-                      <td className="py-2 px-3 font-mono text-[11px] text-[#21201e] whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-[11px] text-[#0e0e10] whitespace-nowrap">
                         {ev.action}
                       </td>
                       <td className="py-2 px-3 font-mono text-[11px] text-[#54514b] max-w-[200px] truncate">

@@ -90,7 +90,7 @@ export function OverviewView({
         <div className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="h-1.5 w-1.5 rounded-full bg-[#fcbd1c] shrink-0 nodeus-status-degraded" aria-hidden="true" />
-            <p className="text-[13px] text-[#21201e] truncate">
+            <p className="text-[13px] text-[#0e0e10] truncate">
               <span className="font-semibold tabular-nums">
                 {overview.pendingDiscoveryCount}
               </span>{" "}
@@ -101,7 +101,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigateTab("discovery")}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#f0f0f1] hover:border-[#c4c4ca] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#f0f0f1] hover:border-[#c4c4ca] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Review Queue</span>
             <ArrowRight className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
@@ -122,7 +122,7 @@ export function OverviewView({
             className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 border-[#d7d7db]"
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Total Fleet</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0e0e10]">
               <span key={overview.totalDevices} className="inline-block nodeus-rise">{overview.totalDevices}</span>
             </p>
             {notChecked + prepared > 0 && (
@@ -143,7 +143,7 @@ export function OverviewView({
               <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-beat" aria-hidden="true" />
               Up
             </p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#0e0e10]">
               <span key={overview.upCount} className="inline-block nodeus-rise">{overview.upCount}</span>
             </p>
           </button>
@@ -156,7 +156,7 @@ export function OverviewView({
             <p className="text-[11px] font-medium text-[#6e6a62]">Degraded</p>
             <p
               className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-                overview.degradedCount > 0 ? "text-[#b45309]" : "text-[#21201e]"
+                overview.degradedCount > 0 ? "text-[#b45309]" : "text-[#0e0e10]"
               }`}
             >
               <span key={overview.degradedCount} className="inline-block nodeus-rise">{overview.degradedCount}</span>
@@ -176,7 +176,7 @@ export function OverviewView({
             </p>
             <p
               className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-                overview.downCount > 0 ? "text-[#dc2626]" : "text-[#21201e]"
+                overview.downCount > 0 ? "text-[#dc2626]" : "text-[#0e0e10]"
               }`}
             >
               <span key={overview.downCount} className="inline-block nodeus-rise">{overview.downCount}</span>
@@ -191,7 +191,7 @@ export function OverviewView({
             <p className="text-[11px] font-medium text-[#6e6a62]">Avg RTT</p>
             <p
               key={rttFlashKey}
-              className="mt-1 inline-block font-mono text-2xl font-semibold tabular-nums text-[#21201e] nodeus-value-flash"
+              className="mt-1 inline-block font-mono text-2xl font-semibold tabular-nums text-[#0e0e10] nodeus-value-flash"
             >
               {overview.avgRttMs ?? "—"}
               {overview.avgRttMs !== null && (
@@ -208,7 +208,7 @@ export function OverviewView({
             <p className="text-[11px] font-medium text-[#6e6a62]">Open Alerts</p>
             <p
               className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
-                overview.activeAlertsCount > 0 ? "text-[#dc2626]" : "text-[#21201e]"
+                overview.activeAlertsCount > 0 ? "text-[#dc2626]" : "text-[#0e0e10]"
               }`}
             >
               <span key={overview.activeAlertsCount} className="inline-block nodeus-rise">{overview.activeAlertsCount}</span>
@@ -225,13 +225,13 @@ export function OverviewView({
         >
           <div className="px-5 py-3.5 border-b border-[#d7d7db] flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#21201e]">Campus Topology</h2>
+              <h2 className="text-sm font-semibold text-[#0e0e10]">Campus Topology</h2>
               <p className="text-[11px] text-[#6e6a62]">Core and buildings, problems first</p>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab("topology")}
-              className="inline-flex items-center gap-1 rounded-full border border-[#d7d7db] bg-white px-3 py-1 text-[11px] font-medium text-[#54514b] hover:text-[#21201e] hover:border-[#c4c4ca] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 rounded-full border border-[#d7d7db] bg-white px-3 py-1 text-[11px] font-medium text-[#54514b] hover:text-[#0e0e10] hover:border-[#c4c4ca] transition-colors whitespace-nowrap shrink-0"
             >
               <span>Open Topology</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -259,7 +259,7 @@ export function OverviewView({
         >
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#21201e]">Campus Latency &amp; Loss</h2>
+              <h2 className="text-sm font-semibold text-[#0e0e10]">Campus Latency &amp; Loss</h2>
               {isLiveStream && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-[#f0f0f1] px-2 py-0.5 font-mono text-[10px] font-medium text-[#54514b]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-beat" aria-hidden="true" />
@@ -269,7 +269,7 @@ export function OverviewView({
             </div>
             <p className="text-[11px] font-mono text-[#6e6a62] flex items-center gap-2.5">
               <span className="inline-flex items-center gap-1">
-                <span className="h-[2px] w-2.5 bg-[#21201e] rounded-full" />
+                <span className="h-[2px] w-2.5 bg-[#0e0e10] rounded-full" />
                 P95
               </span>
               <span aria-hidden="true" className="text-[#c4c4ca]">·</span>
@@ -295,7 +295,7 @@ export function OverviewView({
           style={{ animationDelay: "120ms" }}
         >
           <div className="border-b border-[#d7d7db] px-5 py-3.5 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#21201e]">Buildings &amp; Floors</h2>
+            <h2 className="text-sm font-semibold text-[#0e0e10]">Buildings &amp; Floors</h2>
             <span className="text-[11px] font-mono text-[#6e6a62] tabular-nums">
               {sortedBuildings.length} buildings
             </span>
@@ -327,7 +327,7 @@ export function OverviewView({
                     <button
                       type="button"
                       onClick={() => onSelectBuildingFloor(b.buildingCode)}
-                      className="text-[13px] font-medium text-[#21201e] hover:underline whitespace-nowrap"
+                      className="text-[13px] font-medium text-[#0e0e10] hover:underline whitespace-nowrap"
                     >
                       {b.building}
                     </button>
@@ -369,18 +369,18 @@ export function OverviewView({
           style={{ animationDelay: "150ms" }}
         >
           <div className="border-b border-[#d7d7db] px-5 py-3.5 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#21201e]">Top Incident</h2>
+            <h2 className="text-sm font-semibold text-[#0e0e10]">Top Incident</h2>
             {topInc && <StatusLabel status={topInc.severity} compact />}
           </div>
 
           {topInc ? (
             <div className="p-5 flex-1 flex flex-col justify-between gap-4">
               <div className="space-y-2.5">
-                <p className="text-sm font-semibold text-[#21201e] leading-snug">
+                <p className="text-sm font-semibold text-[#0e0e10] leading-snug">
                   {topInc.title}
                 </p>
                 <p className="font-mono text-[11px] text-[#6e6a62] tabular-nums">
-                  <span className="text-[#21201e] font-medium">{topInc.rootCauseHostname}</span>
+                  <span className="text-[#0e0e10] font-medium">{topInc.rootCauseHostname}</span>
                   {topDevice?.ip ? (
                     <>
                       {" · "}
@@ -409,7 +409,7 @@ export function OverviewView({
                       <button
                         type="button"
                         onClick={onConfigureAi}
-                        className="text-[#21201e] underline underline-offset-2 hover:text-[#54514b]"
+                        className="text-[#0e0e10] underline underline-offset-2 hover:text-[#54514b]"
                       >
                         Configure AI
                       </button>
@@ -422,7 +422,7 @@ export function OverviewView({
                 <button
                   type="button"
                   onClick={() => onSelectDevice(topInc.rootCauseDeviceId)}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
                 >
                   <span>Inspect Switch</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -430,7 +430,7 @@ export function OverviewView({
                 <button
                   type="button"
                   onClick={() => onSelectIncident(topInc.id)}
-                  className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap"
+                  className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#0e0e10] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap"
                 >
                   Incident Details
                 </button>
@@ -438,7 +438,7 @@ export function OverviewView({
                   <button
                     type="button"
                     onClick={() => void action.run(() => onClearIncidentAck(topInc.id))}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#54514b]" aria-hidden="true" />
                     <span>Clear Ack</span>
@@ -447,7 +447,7 @@ export function OverviewView({
                   <button
                     type="button"
                     onClick={() => setAckTarget({ id: topInc.id, hostname: topInc.rootCauseHostname })}
-                    className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap"
+                    className="rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#54514b] hover:text-[#0e0e10] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap"
                   >
                     Acknowledge
                   </button>
@@ -474,11 +474,11 @@ export function OverviewView({
       {/* 5. Row 3 — Recent Changes (preserved with crisp hairline tokens) */}
       <section className="rounded-xl border border-[#d7d7db] bg-white nodeus-card-depth overflow-hidden">
         <div className="border-b border-[#d7d7db] px-5 py-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[#21201e]">Recent Changes</h2>
+          <h2 className="text-sm font-semibold text-[#0e0e10]">Recent Changes</h2>
           <button
             type="button"
             onClick={() => onNavigateTab("logs")}
-            className="text-xs font-medium text-[#6e6a62] hover:text-[#21201e] transition-colors whitespace-nowrap"
+            className="text-xs font-medium text-[#6e6a62] hover:text-[#0e0e10] transition-colors whitespace-nowrap"
           >
             View Logs →
           </button>
@@ -504,7 +504,7 @@ export function OverviewView({
                       past
                     />
                   )}
-                  <span className="font-mono text-xs font-medium text-[#21201e] truncate">
+                  <span className="font-mono text-xs font-medium text-[#0e0e10] truncate">
                     {ev.hostname}
                   </span>
                   {dev && (

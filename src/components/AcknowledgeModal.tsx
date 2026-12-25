@@ -37,7 +37,7 @@ export function AcknowledgeModal({
     <Modal
       label={`Acknowledge ${targetLabel}`}
       onClose={onClose}
-      className="flex items-center justify-center bg-[#21201e]/35 backdrop-blur-[1px] p-4"
+      className="flex items-center justify-center bg-[#0e0e10]/35 backdrop-blur-[1px] p-4"
     >
       <form
         ref={formRef}
@@ -52,7 +52,7 @@ export function AcknowledgeModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#21201e]">
+            <h3 className="text-sm font-semibold text-[#0e0e10]">
               Acknowledge Alert
             </h3>
             <p className="mt-0.5 font-mono text-xs text-[#6e6a62] truncate">
@@ -63,7 +63,7 @@ export function AcknowledgeModal({
             type="button"
             onClick={onClose}
             aria-label="Close acknowledgement dialog"
-            className="rounded-md p-1 text-[#6e6a62] hover:bg-[#e9e9eb] hover:text-[#21201e] transition-colors"
+            className="rounded-md p-1 text-[#6e6a62] hover:bg-[#e9e9eb] hover:text-[#0e0e10] transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -71,7 +71,7 @@ export function AcknowledgeModal({
 
         <div className="space-y-3">
           <div>
-            <label htmlFor="ack-owner" className="block text-xs font-medium text-[#21201e] mb-1">
+            <label htmlFor="ack-owner" className="block text-xs font-medium text-[#0e0e10] mb-1">
               Owner
             </label>
             <input
@@ -81,12 +81,12 @@ export function AcknowledgeModal({
               onChange={(e) => setOwner(e.target.value)}
               required
               placeholder="e.g. Wong KH"
-              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/60 px-3 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/60 px-3 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
           </div>
 
           <div>
-            <label htmlFor="ack-note" className="block text-xs font-medium text-[#21201e] mb-1">
+            <label htmlFor="ack-note" className="block text-xs font-medium text-[#0e0e10] mb-1">
               Note
             </label>
             <input
@@ -96,7 +96,7 @@ export function AcknowledgeModal({
               onChange={(e) => setNote(e.target.value)}
               required
               placeholder="e.g. SFP replacement dispatched"
-              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/60 px-3 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/60 px-3 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {QUICK_NOTES.map((preset) => (
@@ -104,7 +104,7 @@ export function AcknowledgeModal({
                   key={preset}
                   type="button"
                   onClick={() => setNote(preset)}
-                  className="rounded border border-[#d7d7db] bg-[#e9e9eb]/70 px-2 py-0.5 text-[11px] text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e] transition-colors"
+                  className="rounded border border-[#d7d7db] bg-[#e9e9eb]/70 px-2 py-0.5 text-[11px] text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10] transition-colors"
                 >
                   {preset}
                 </button>
@@ -123,14 +123,14 @@ export function AcknowledgeModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e] transition-colors"
+              className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60 transition-colors"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{submitting ? "Saving..." : "Save"}</span>

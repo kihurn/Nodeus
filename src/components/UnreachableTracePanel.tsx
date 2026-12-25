@@ -25,7 +25,7 @@ function renderFormattedDetail(detail: string) {
         <span
           key={`${part}-${idx}`}
           title={part}
-          className="font-mono text-[#21201e] underline decoration-dotted decoration-[#c4c4ca] underline-offset-2 cursor-help"
+          className="font-mono text-[#0e0e10] underline decoration-dotted decoration-[#c4c4ca] underline-offset-2 cursor-help"
         >
           {formatRelativeTime(part)} · {clock} local
         </span>
@@ -96,7 +96,7 @@ export function UnreachableTracePanel({
       <div className="border-b border-[#d7d7db] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#e9e9eb]/55">
         <div className="space-y-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-[#21201e]">
+            <h3 className="text-sm font-semibold text-[#0e0e10]">
               Reachability Trace
             </h3>
             <StatusLabel status={trace.effectiveStatus} compact />
@@ -111,7 +111,7 @@ export function UnreachableTracePanel({
             type="button"
             onClick={() => void runTrace()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#ffffff] px-2.5 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>Re-run</span>
@@ -120,7 +120,7 @@ export function UnreachableTracePanel({
             <button
               type="button"
               onClick={() => onInspectDevice(trace.deviceId)}
-              className="rounded-md bg-[#21201e] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+              className="rounded-md bg-[#0e0e10] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
             >
               Inspect
             </button>
@@ -138,7 +138,7 @@ export function UnreachableTracePanel({
               <StepIcon status={step.status} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-[#21201e]">
+                  <p className="text-xs font-semibold text-[#0e0e10]">
                     {step.stepNumber}. {step.title}
                   </p>
                   <span className="font-mono text-[10px] font-medium text-[#54514b]">
@@ -164,7 +164,7 @@ export function UnreachableTracePanel({
                   : "border-[#c4c4ca] bg-[#e9e9eb]/70"
           }`}
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0e0e10]">
             {trace.effectiveStatus === "down" ? (
               <XCircle className="h-3.5 w-3.5 text-[#dc2626] shrink-0" aria-hidden="true" />
             ) : trace.effectiveStatus === "degraded" ? (
@@ -176,7 +176,7 @@ export function UnreachableTracePanel({
             )}
             <span>Root-Cause Verdict</span>
           </div>
-          <p className="text-xs text-[#21201e] leading-relaxed">
+          <p className="text-xs text-[#0e0e10] leading-relaxed">
             {renderFormattedDetail(trace.verdict)}
           </p>
         </div>

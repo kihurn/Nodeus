@@ -18,15 +18,15 @@ export interface GroupActions {
 export const DRAG_TYPE = "application/x-nodeus-switches";
 
 const plain =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-white px-2.5 py-1 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-white px-2.5 py-1 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors disabled:opacity-50";
 const dark =
-  "inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors disabled:opacity-50";
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <Modal label={title} onClose={onClose} className="flex items-center justify-center bg-[#21201e]/35 p-4">
+    <Modal label={title} onClose={onClose} className="flex items-center justify-center bg-[#0e0e10]/35 p-4">
       <div className="nodeus-pop-in w-full max-w-md space-y-4 rounded-lg border border-[#c4c4ca] bg-white p-5 shadow-xl">
-        <h3 className="text-sm font-semibold text-[#21201e]">{title}</h3>
+        <h3 className="text-sm font-semibold text-[#0e0e10]">{title}</h3>
         {children}
       </div>
     </Modal>
@@ -66,7 +66,7 @@ export function GroupDialog({
           void run(() => (group ? actions.rename(group.id, clean) : actions.create(clean, deviceIds)), clean);
         }}
       >
-        <label className="block space-y-1 text-xs font-medium text-[#21201e]">
+        <label className="block space-y-1 text-xs font-medium text-[#0e0e10]">
           <span>Name</span>
           <input
             value={name}
@@ -157,12 +157,12 @@ function AutoGroupDialog({
             <label
               key={n}
               className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-xs ${
-                depth === n ? "border-[#21201e] bg-[#f0f0f1]" : "border-[#d7d7db] hover:bg-[#f5f5f6]"
+                depth === n ? "border-[#0e0e10] bg-[#f0f0f1]" : "border-[#d7d7db] hover:bg-[#f5f5f6]"
               }`}
             >
-              <input type="radio" name="depth" checked={depth === n} onChange={() => setDepth(n)} className="accent-[#21201e]" />
+              <input type="radio" name="depth" checked={depth === n} onChange={() => setDepth(n)} className="accent-[#0e0e10]" />
               <span className="min-w-0 flex-1">
-                <span className="block font-medium text-[#21201e]">{text}</span>
+                <span className="block font-medium text-[#0e0e10]">{text}</span>
                 {p.moves[0] && <span className="block truncate text-[11px] text-[#6e6a62]">like {p.moves[0].group}</span>}
               </span>
               <span className="tabular-nums text-[#54514b]">
@@ -176,7 +176,7 @@ function AutoGroupDialog({
         <ul key={depth} aria-label="Groups to fill" className="nodeus-stagger max-h-52 divide-y divide-[#d7d7db]/70 overflow-y-auto rounded-md border border-[#d7d7db] text-xs">
           {plan.moves.map((m) => (
             <li key={m.group} className="flex justify-between gap-3 px-3 py-1.5">
-              <span className="truncate text-[#21201e]">{m.group}</span>
+              <span className="truncate text-[#0e0e10]">{m.group}</span>
               <span className="tabular-nums text-[#6e6a62]">{m.deviceIds.length}</span>
             </li>
           ))}
@@ -255,8 +255,8 @@ export function SwitchGroups({
           over === key
             ? "border-[#fcbd1c] bg-[#fffbeb] ring-2 ring-[#fcbd1c]/50"
             : active === value
-              ? "border-[#21201e] bg-[#21201e] text-white"
-              : "border-[#d7d7db] bg-white text-[#21201e] hover:bg-[#e9e9eb]"
+              ? "border-[#0e0e10] bg-[#0e0e10] text-white"
+              : "border-[#d7d7db] bg-white text-[#0e0e10] hover:bg-[#e9e9eb]"
         }`}
       >
         <span className="truncate">{label}</span>
@@ -268,7 +268,7 @@ export function SwitchGroups({
   return (
     <section aria-label="Switch groups" className="space-y-3 rounded-lg border border-[#d7d7db] bg-white p-4 nodeus-card-depth">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-[#21201e]">Groups</h2>
+        <h2 className="text-xs font-semibold text-[#0e0e10]">Groups</h2>
         {actions && (
           <div className="flex flex-wrap gap-2">
             {current && (

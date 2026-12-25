@@ -209,8 +209,8 @@ export function CampusMapView({
               onClick={() => setMode("campus")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "campus"
-                  ? "bg-[#21201e] text-white font-semibold"
-                  : "text-[#54514b] hover:text-[#21201e]"
+                  ? "bg-[#0e0e10] text-white font-semibold"
+                  : "text-[#54514b] hover:text-[#0e0e10]"
               }`}
             >
               Campus
@@ -222,8 +222,8 @@ export function CampusMapView({
               onClick={() => setMode("college-floors")}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 mode === "college-floors"
-                  ? "bg-[#21201e] text-white font-semibold"
-                  : "text-[#54514b] hover:text-[#21201e]"
+                  ? "bg-[#0e0e10] text-white font-semibold"
+                  : "text-[#54514b] hover:text-[#0e0e10]"
               }`}
             >
               College floors
@@ -236,7 +236,7 @@ export function CampusMapView({
               href={activeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c4c4ca] bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
             >
               <span>Open 3D Map in New Tab</span>
               <ExternalLink className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
@@ -282,7 +282,7 @@ export function CampusMapView({
               href={activeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors"
             >
               <span>Open 3D Map in New Tab</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

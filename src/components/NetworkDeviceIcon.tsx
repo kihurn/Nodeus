@@ -11,11 +11,11 @@ interface NetworkDeviceIconProps {
 }
 
 function getStroke(status?: EffectiveDeviceStatus | "healthy", selected?: boolean): string {
-  if (selected) return "#21201e";
+  if (selected) return "#0e0e10";
   if (status === "down") return "#dc2626";
   if (status === "degraded") return "#d97706";
   if (status === "unreachable" || status === "maintenance") return "#6e6a62";
-  return "#21201e";
+  return "#0e0e10";
 }
 
 function getFill(status?: EffectiveDeviceStatus | "healthy", selected?: boolean): string {

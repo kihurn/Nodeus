@@ -135,9 +135,9 @@ export function DevicesView({
       return <ArrowUpDown className="h-3 w-3 text-[#6e6a62]/70 shrink-0" aria-hidden="true" />;
     }
     return sortDir === "asc" ? (
-      <ArrowUp className="h-3 w-3 text-[#21201e] shrink-0" aria-hidden="true" />
+      <ArrowUp className="h-3 w-3 text-[#0e0e10] shrink-0" aria-hidden="true" />
     ) : (
-      <ArrowDown className="h-3 w-3 text-[#21201e] shrink-0" aria-hidden="true" />
+      <ArrowDown className="h-3 w-3 text-[#0e0e10] shrink-0" aria-hidden="true" />
     );
   };
 
@@ -276,7 +276,7 @@ export function DevicesView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-[#54514b]">
             <Filter className="h-3.5 w-3.5 text-[#6e6a62]" aria-hidden="true" />
-            <span className="font-semibold text-[#21201e]">Network Inventory</span>
+            <span className="font-semibold text-[#0e0e10]">Network Inventory</span>
             <span className="text-[#c4c4ca]">·</span>
             <span className="font-mono tabular-nums text-[#6e6a62]">
               {filteredDevices.length} of {devices.length}
@@ -287,7 +287,7 @@ export function DevicesView({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#e9e9eb] px-2.5 py-1 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#c4c4ca] bg-[#e9e9eb] px-2.5 py-1 text-xs font-medium text-[#0e0e10] hover:bg-[#d7d7db] transition-colors"
             >
               <X className="h-3 w-3" aria-hidden="true" />
               <span>Clear</span>
@@ -307,7 +307,7 @@ export function DevicesView({
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Hostname, IP, model..."
               aria-label="Filter devices by text"
-              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/65 pl-8 pr-3 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/35"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#e9e9eb]/65 pl-8 pr-3 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/35"
             />
           </div>
 
@@ -318,7 +318,7 @@ export function DevicesView({
               if (selectedBuildingCode) onClearContext();
               setBuildingFilter(e.target.value as BuildingCode | "all");
             }}
-            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All buildings</option>
             {buildings.map(([code, name]) => (
@@ -335,7 +335,7 @@ export function DevicesView({
               if (selectedFloor !== null) onClearContext();
               setFloorFilter(e.target.value as CampusFloor | "all");
             }}
-            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All floors</option>
             {floors.map((fl) => (
@@ -352,7 +352,7 @@ export function DevicesView({
               if (selectedRoleFilter !== "all") onClearContext();
               setRoleFilter(e.target.value as DeviceRole | "all");
             }}
-            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All types</option>
             {ROLES.map((r) => (
@@ -369,7 +369,7 @@ export function DevicesView({
               if (selectedStatusFilter !== "all") onClearContext();
               setStatusFilter(e.target.value as FilterStatus);
             }}
-            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none"
+            className="rounded-md border border-[#d7d7db] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:outline-none"
           >
             <option value="all">All states</option>
             <option value="up">Up</option>
@@ -402,11 +402,11 @@ export function DevicesView({
       >
         {filteredDevices.length === 0 ? (
           <div className="p-10 text-center space-y-2.5">
-            <p className="text-sm font-semibold text-[#21201e]">No matching devices</p>
+            <p className="text-sm font-semibold text-[#0e0e10]">No matching devices</p>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="mt-1 rounded-md bg-[#21201e] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors"
+              className="mt-1 rounded-md bg-[#0e0e10] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors"
             >
               Reset Filters
             </button>
@@ -427,7 +427,7 @@ export function DevicesView({
                           if (el) el.indeterminate = pickedIds.length > 0 && pickedIds.length < sortedDevices.length;
                         }}
                         onChange={(e) => setPicked(new Set(e.target.checked ? sortedDevices.map((d) => d.id) : []))}
-                        className="ml-4 block accent-[#21201e]"
+                        className="ml-4 block accent-[#0e0e10]"
                       />
                     </th>
                   )}
@@ -435,7 +435,7 @@ export function DevicesView({
                     <button
                       type="button"
                       onClick={() => toggleSort("device")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1 hover:text-[#0e0e10] transition-colors whitespace-nowrap"
                     >
                       <span>Device</span>
                       {renderSortIcon("device")}
@@ -445,7 +445,7 @@ export function DevicesView({
                     <button
                       type="button"
                       onClick={() => toggleSort("location")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1 hover:text-[#0e0e10] transition-colors whitespace-nowrap"
                     >
                       <span>Location</span>
                       {renderSortIcon("location")}
@@ -455,7 +455,7 @@ export function DevicesView({
                     <button
                       type="button"
                       onClick={() => toggleSort("status")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1 hover:text-[#0e0e10] transition-colors whitespace-nowrap"
                     >
                       <span>Status</span>
                       {renderSortIcon("status")}
@@ -465,7 +465,7 @@ export function DevicesView({
                     <button
                       type="button"
                       onClick={() => toggleSort("rtt")}
-                      className="inline-flex items-center gap-1 hover:text-[#21201e] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1 hover:text-[#0e0e10] transition-colors whitespace-nowrap"
                     >
                       <span>Response</span>
                       {renderSortIcon("rtt")}
@@ -496,7 +496,7 @@ export function DevicesView({
                       }}
                       className={`cursor-pointer transition-colors ${
                         selected
-                          ? "bg-[#e9e9eb] shadow-[inset_2px_0_0_#21201e]"
+                          ? "bg-[#e9e9eb] shadow-[inset_2px_0_0_#0e0e10]"
                           : focused
                             ? "bg-[#f0f0f1] shadow-[inset_2px_0_0_#fcbd1c]"
                             : isAck || isMaint
@@ -527,7 +527,7 @@ export function DevicesView({
                                 else next.delete(d.id);
                                 setPicked(next);
                               }}
-                              className="accent-[#21201e]"
+                              className="accent-[#0e0e10]"
                             />
                           </label>
                         </td>
@@ -542,7 +542,7 @@ export function DevicesView({
                           />
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono font-semibold text-[#21201e]">
+                              <span className="font-mono font-semibold text-[#0e0e10]">
                                 {d.hostname}
                               </span>
                               <span className="rounded border border-[#d7d7db] bg-[#f0f0f1] px-1.5 py-0.5 text-[10px] font-medium text-[#54514b]">
@@ -560,7 +560,7 @@ export function DevicesView({
                       </td>
 
                       <td className="py-2.5 px-3">
-                        <div className="text-[#21201e]">
+                        <div className="text-[#0e0e10]">
                           {d.location.building} · {floorLabel(d.location.floor)}
                         </div>
                         <div className="font-mono text-[10px] text-[#6e6a62]">{d.location.room}</div>
@@ -595,7 +595,7 @@ export function DevicesView({
                                 : d.ping.status
                             }
                           />
-                          <span className="font-mono text-[11px] tabular-nums text-[#21201e]">
+                          <span className="font-mono text-[11px] tabular-nums text-[#0e0e10]">
                             {d.effectiveStatus === "maintenance"
                               ? "muted"
                               : d.effectiveStatus === "unknown" || d.effectiveStatus === "prepared" || d.effectiveStatus === "unreachable"
@@ -625,7 +625,7 @@ export function DevicesView({
                             <button
                               type="button"
                               onClick={() => setAckTarget(d)}
-                              className="inline-flex items-center gap-1 rounded bg-[#21201e] px-2 py-0.5 text-[11px] font-medium text-white hover:bg-[#36332f] transition-colors"
+                              className="inline-flex items-center gap-1 rounded bg-[#0e0e10] px-2 py-0.5 text-[11px] font-medium text-white hover:bg-[#2a2a2e] transition-colors"
                             >
                               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                               <span>Ack</span>
@@ -641,7 +641,7 @@ export function DevicesView({
                             }
                             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                               d.maintenance?.enabled
-                                ? "border-[#c4c4ca] bg-[#d7d7db] text-[#21201e]"
+                                ? "border-[#c4c4ca] bg-[#d7d7db] text-[#0e0e10]"
                                 : "border-[#d7d7db] bg-[#ffffff] text-[#54514b] hover:bg-[#e9e9eb]"
                             }`}
                           >
@@ -667,7 +667,7 @@ export function DevicesView({
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + PAGE)}
-                className="rounded-md border border-[#c4c4ca] bg-white px-3 py-1 font-sans text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+                className="rounded-md border border-[#c4c4ca] bg-white px-3 py-1 font-sans text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
                 Show more ({sortedDevices.length - limit} left)
               </button>
@@ -678,7 +678,7 @@ export function DevicesView({
       </section>
 
       {canGroup && pickedIds.length > 0 && (
-        <div className="nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-[#21201e] bg-[#21201e] px-4 py-2.5 text-xs text-white shadow-xl">
+        <div className="nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-[#0e0e10] bg-[#0e0e10] px-4 py-2.5 text-xs text-white shadow-xl">
           <span className="tabular-nums">{pickedIds.length} selected</span>
           <select
             aria-label="Move to group"
@@ -689,7 +689,7 @@ export function DevicesView({
               if (v === "new") setNewGroupFor(pickedIds);
               else void moveTo(v === "none" ? null : v.slice(2), pickedIds);
             }}
-            className="max-w-56 rounded-md border border-[#54514b] bg-[#36332f] px-2 py-1 text-white"
+            className="max-w-56 rounded-md border border-[#54514b] bg-[#2a2a2e] px-2 py-1 text-white"
           >
             <option value="" disabled>Move to…</option>
             <option value="new">New group…</option>
@@ -736,7 +736,7 @@ export function DevicesView({
         <Modal
           label={`Maintenance for ${maintTarget.hostname}`}
           onClose={() => setMaintTarget(null)}
-          className="flex items-center justify-center bg-[#21201e]/35 p-4"
+          className="flex items-center justify-center bg-[#0e0e10]/35 p-4"
         >
           <div className="nodeus-pop-in w-full max-w-md rounded-lg border border-[#c4c4ca] bg-white p-5 shadow-xl space-y-2">
             <p className="font-mono text-xs text-[#6e6a62]">

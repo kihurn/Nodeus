@@ -303,8 +303,8 @@ export function ReportsSettingsView({
             onClick={() => setTab(t.id)}
             className={`-mb-px border-b-2 px-3.5 py-2 text-xs font-medium transition-colors ${
               tab === t.id
-                ? "border-[#fcbd1c] text-[#21201e]"
-                : "border-transparent text-[#6e6a62] hover:text-[#21201e]"
+                ? "border-[#fcbd1c] text-[#0e0e10]"
+                : "border-transparent text-[#6e6a62] hover:text-[#0e0e10]"
             }`}
           >
             {t.label}
@@ -362,14 +362,14 @@ export function ReportsSettingsView({
           <div className="space-y-1 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <Server className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[#21201e]">
+              <h2 className="text-base font-semibold text-[#0e0e10]">
                 Live Collector Setup
               </h2>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                   isLive
                     ? "border-emerald-200 bg-emerald-50 text-[#059669]"
-                    : "border-[#c4c4ca] bg-[#e9e9eb] text-[#21201e]"
+                    : "border-[#c4c4ca] bg-[#e9e9eb] text-[#0e0e10]"
                 }`}
               >
                 <span
@@ -388,7 +388,7 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={onNavigateDiscovery}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
             >
               <Radar className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Open Auto-Discovery</span>
@@ -401,7 +401,7 @@ export function ReportsSettingsView({
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
               Seed Subnets (CIDR)
             </p>
-            <p className="font-mono text-xs text-[#21201e] truncate">
+            <p className="font-mono text-xs text-[#0e0e10] truncate">
               {connectionInfo?.seedCidrs.length
                 ? connectionInfo.seedCidrs.join(", ")
                 : "Not configured"}
@@ -412,7 +412,7 @@ export function ReportsSettingsView({
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
               Seed Core Routers
             </p>
-            <p className="font-mono text-xs text-[#21201e] truncate">
+            <p className="font-mono text-xs text-[#0e0e10] truncate">
               {connectionInfo?.seedRouters.length
                 ? connectionInfo.seedRouters.join(", ")
                 : "Not configured"}
@@ -424,7 +424,7 @@ export function ReportsSettingsView({
               <KeyRound className="h-3 w-3" aria-hidden="true" />
               Read-Only SSH
             </p>
-            <p className="font-mono text-xs text-[#21201e]">
+            <p className="font-mono text-xs text-[#0e0e10]">
               <span
                 className={
                   connectionInfo?.sshKeyConfigured ? "text-[#059669] font-semibold" : "text-[#6e6a62]"
@@ -439,7 +439,7 @@ export function ReportsSettingsView({
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e6a62]">
               Optional Integrations
             </p>
-            <p className="font-mono text-xs text-[#21201e]">
+            <p className="font-mono text-xs text-[#0e0e10]">
               SNMPv3: {connectionInfo?.snmpConfigured ? "Configured" : "Off"}
             </p>
           </div>
@@ -461,8 +461,8 @@ export function ReportsSettingsView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
-                  <h2 className="text-base font-semibold text-[#21201e]">
+                  <Bot className="h-4 w-4 text-[#0e0e10] shrink-0" aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-[#0e0e10]">
                     AI Assistant (Optional)
                   </h2>
                   <StatusLabel
@@ -502,17 +502,17 @@ export function ReportsSettingsView({
                     <div className="flex items-center justify-between gap-2">
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          selected ? "text-[#21201e]" : "text-[#6e6a62]"
+                          selected ? "text-[#0e0e10]" : "text-[#6e6a62]"
                         }`}
                         aria-hidden="true"
                       />
                       {selected && (
-                        <span className="font-mono text-[10px] font-bold text-[#21201e]">
+                        <span className="font-mono text-[10px] font-bold text-[#0e0e10]">
                           Active
                         </span>
                       )}
                     </div>
-                    <p className="text-xs font-semibold text-[#21201e] leading-snug">
+                    <p className="text-xs font-semibold text-[#0e0e10] leading-snug">
                       {mode.title}
                     </p>
                     <p className="text-[11px] text-[#6e6a62] leading-relaxed">
@@ -534,13 +534,13 @@ export function ReportsSettingsView({
                 type="url"
                 value={endpointDraft}
                 onChange={(e) => setEndpointDraft(e.target.value)}
-                className="flex-1 min-w-[200px] rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 font-mono text-xs text-[#21201e] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
+                className="flex-1 min-w-[200px] rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 font-mono text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:bg-[#ffffff] focus:outline-none"
               />
               <button
                 type="button"
                 disabled={updatingAi}
                 onClick={() => void handleSaveEndpoint()}
-                className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#d7d7db] transition-colors"
+                className="rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#d7d7db] transition-colors"
               >
                 Update
               </button>
@@ -561,7 +561,7 @@ export function ReportsSettingsView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FlaskConical className="h-4 w-4 text-[#d97706] shrink-0" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-[#21201e]">Outage Simulation</h2>
+                <h2 className="text-base font-semibold text-[#0e0e10]">Outage Simulation</h2>
               </div>
               <StatusLabel
                 status={
@@ -587,7 +587,7 @@ export function ReportsSettingsView({
             </p>
 
             {simulationState.active && (
-              <div className="rounded-md border border-[#c4c4ca] bg-[#f0f0f1] px-3 py-2.5 text-xs text-[#21201e] space-y-1">
+              <div className="rounded-md border border-[#c4c4ca] bg-[#f0f0f1] px-3 py-2.5 text-xs text-[#0e0e10] space-y-1">
                 <p className="font-semibold">
                   nb-level_lg-mdf_01 simulated Down (
                   {simulationState.stage === "soft" ? "Soft 2/3" : "Hard 3/3"})
@@ -604,7 +604,7 @@ export function ReportsSettingsView({
               <button
                 type="button"
                 onClick={() => void onSimulateCoreDrop()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
               >
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Simulate Core Drop</span>
@@ -615,7 +615,7 @@ export function ReportsSettingsView({
                   <button
                     type="button"
                     onClick={() => void onAdvanceSimulationToHard()}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
                   >
                     <span>Escalate to Hard Down</span>
                   </button>
@@ -623,7 +623,7 @@ export function ReportsSettingsView({
                 <button
                   type="button"
                   onClick={() => void onResetSimulation()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2 text-xs font-semibold text-[#21201e] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2 text-xs font-semibold text-[#0e0e10] hover:bg-[#d7d7db] transition-colors whitespace-nowrap"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Reset</span>
@@ -642,8 +642,8 @@ export function ReportsSettingsView({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-[#21201e]">
+              <Bell className="h-4 w-4 text-[#0e0e10] shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#0e0e10]">
                 Notifications &amp; Alert Rules
               </h2>
               <StatusLabel
@@ -660,7 +660,7 @@ export function ReportsSettingsView({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <div className="flex items-center gap-2.5 rounded-md border border-[#d7d7db] bg-[#e9e9eb] px-3.5 py-2">
-              <span className="text-xs font-semibold text-[#21201e] whitespace-nowrap">
+              <span className="text-xs font-semibold text-[#0e0e10] whitespace-nowrap">
                 Browser Alerts
               </span>
               <button
@@ -686,7 +686,7 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={() => void handleSendTestAlert()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
             >
               <Bell className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Send Test Alert</span>
@@ -700,7 +700,7 @@ export function ReportsSettingsView({
             className={`rounded-md border px-4 py-3 flex items-start justify-between gap-3 text-xs ${
               testToast.kind === "native"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-[#c4c4ca] bg-[#f0f0f1] text-[#21201e]"
+                : "border-[#c4c4ca] bg-[#f0f0f1] text-[#0e0e10]"
             }`}
           >
             <div className="space-y-0.5">
@@ -713,7 +713,7 @@ export function ReportsSettingsView({
               type="button"
               onClick={() => setTestToast(null)}
               aria-label="Dismiss test alert"
-              className="rounded p-1 text-[#6e6a62] hover:bg-white/70 hover:text-[#21201e]"
+              className="rounded p-1 text-[#6e6a62] hover:bg-white/70 hover:text-[#0e0e10]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -730,7 +730,7 @@ export function ReportsSettingsView({
                 key={rule.id}
                 className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3 space-y-1"
               >
-                <p className="text-xs font-semibold text-[#21201e]">{rule.label}</p>
+                <p className="text-xs font-semibold text-[#0e0e10]">{rule.label}</p>
                 <p className="font-mono text-[11px] text-[#54514b]">{rule.condition}</p>
                 <p className="text-[11px] text-[#6e6a62]">→ {rule.action}</p>
               </div>
@@ -747,7 +747,7 @@ export function ReportsSettingsView({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-semibold text-[#21201e]">
+              <h2 className="text-base font-semibold text-[#0e0e10]">
                 Telemetry &amp; Polling Tiers
               </h2>
               <StatusLabel
@@ -764,7 +764,7 @@ export function ReportsSettingsView({
 
           <div className="flex items-center gap-3.5 rounded-lg border border-[#d7d7db] bg-[#e9e9eb] px-4 py-3 shrink-0">
             <div className="text-right">
-              <p className="text-xs font-semibold text-[#21201e]">Global SNMPv3</p>
+              <p className="text-xs font-semibold text-[#0e0e10]">Global SNMPv3</p>
               <p className="font-mono text-[11px] text-[#6e6a62] tabular-nums">
                 {globalSnmpEnabled
                   ? `Enabled (${devices.length}/${devices.length})`
@@ -798,7 +798,7 @@ export function ReportsSettingsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 border-t border-[#d7d7db] pt-5">
           <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0e0e10]">
                 <Activity className="h-3.5 w-3.5 text-[#059669] shrink-0" aria-hidden="true" />
                 ICMP Ping
               </span>
@@ -813,7 +813,7 @@ export function ReportsSettingsView({
 
           <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0e0e10]">
                 <Terminal className="h-3.5 w-3.5 text-[#d97706] shrink-0" aria-hidden="true" />
                 SSH Routine
               </span>
@@ -828,7 +828,7 @@ export function ReportsSettingsView({
 
           <div className="rounded-md border border-[#d7d7db] bg-[#f0f0f1] p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0e0e10]">
                 <Clock className="h-3.5 w-3.5 text-[#6e6a62] shrink-0" aria-hidden="true" />
                 SSH Inventory
               </span>
@@ -847,7 +847,7 @@ export function ReportsSettingsView({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#21201e]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0e0e10]">
                 <Radio
                   className={`h-3.5 w-3.5 shrink-0 ${
                     snmpCount > 0 ? "text-[#059669]" : "text-[#6e6a62]"
@@ -878,7 +878,7 @@ export function ReportsSettingsView({
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#21201e]">
+            <h2 className="text-sm font-semibold text-[#0e0e10]">
               Fleet Polling Audit &amp; Export
             </h2>
             <p className="text-xs text-[#6e6a62] mt-0.5">
@@ -890,7 +890,7 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#f0f0f1] px-3 py-1.5 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] transition-colors whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5 text-[#54514b]" aria-hidden="true" />
               <span>Export CSV</span>
@@ -898,7 +898,7 @@ export function ReportsSettingsView({
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] transition-colors whitespace-nowrap"
             >
               <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export JSON</span>
@@ -929,7 +929,7 @@ export function ReportsSettingsView({
                       onClick={() => onSelectDevice(d.id)}
                       className="text-left group"
                     >
-                      <span className="font-mono font-semibold text-[#21201e] group-hover:text-[#b45309] transition-colors">
+                      <span className="font-mono font-semibold text-[#0e0e10] group-hover:text-[#b45309] transition-colors">
                         {d.hostname}
                       </span>
                       <span className="ml-2 font-mono text-[11px] text-[#6e6a62]">{d.ip}</span>
@@ -956,7 +956,7 @@ export function ReportsSettingsView({
                   <td className="py-2.5 px-3 font-mono text-[11px] text-[#059669] font-medium tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ping.lastPolledAt, nowMs)}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#21201e] tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#0e0e10] tabular-nums whitespace-nowrap">
                     {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
                     {!isLive && <span className="ml-1.5 text-[#6e6a62]">({d.ssh.lastTriggerType})</span>}
                   </td>
@@ -974,7 +974,7 @@ export function ReportsSettingsView({
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
                         d.capabilities.snmpEnabled
                           ? "border-emerald-200 bg-emerald-50 text-[#059669] font-medium"
-                          : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#21201e]"
+                          : "border-[#d7d7db] bg-[#e9e9eb] text-[#54514b] hover:text-[#0e0e10]"
                       }`}
                     >
                       {d.capabilities.snmpEnabled ? (

@@ -211,20 +211,20 @@ export function Shell({
   const aiOnline = aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#21201e] border-r border-[#383530] px-3 py-4 overflow-y-auto text-[#f5f4f0]">
+    <div className="flex h-full flex-col justify-between bg-[#0e0e10] border-r border-[#2e2e33] px-3 py-4 overflow-y-auto text-[#f5f4f0]">
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-2 px-1.5">
           <button
             type="button"
             onClick={() => handleSelectNav("overview")}
-            className="text-left rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#21201e]"
+            className="text-left rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e0e10]"
           >
             <NodeusLogo tone="dark" />
           </button>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden rounded-md p-1.5 text-[#b0aca5] hover:bg-[#2b2926] hover:text-[#f5f4f0] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+            className="lg:hidden rounded-md p-1.5 text-[#b0aca5] hover:bg-[#1b1b1e] hover:text-[#f5f4f0] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
@@ -248,8 +248,8 @@ export function Shell({
                     aria-current={active ? "page" : undefined}
                     className={`relative w-full flex items-center justify-between gap-2 rounded-md pl-3 pr-2 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70 ${
                       active
-                        ? "bg-[#34322e] text-[#f5f4f0] font-medium"
-                        : "text-[#b0aca5] hover:bg-[#2b2926] hover:text-[#f5f4f0]"
+                        ? "bg-[#26262a] text-[#f5f4f0] font-medium"
+                        : "text-[#b0aca5] hover:bg-[#1b1b1e] hover:text-[#f5f4f0]"
                     }`}
                   >
                     {active && (
@@ -297,9 +297,9 @@ export function Shell({
         </nav>
       </div>
 
-      <div className="border-t border-[#383530] pt-3 space-y-2.5 px-1.5">
+      <div className="border-t border-[#2e2e33] pt-3 space-y-2.5 px-1.5">
         {authUser && authRole && (
-          <div className="rounded-md border border-[#383530] bg-[#171614] px-2.5 py-2 space-y-1.5">
+          <div className="rounded-md border border-[#2e2e33] bg-[#17171a] px-2.5 py-2 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-[#f5f4f0] truncate">
@@ -309,7 +309,7 @@ export function Shell({
                   {authUser.email}
                 </p>
               </div>
-              <span className="shrink-0 rounded border border-[#383530] bg-[#2b2926] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-[#fcbd1c]">
+              <span className="shrink-0 rounded border border-[#2e2e33] bg-[#1b1b1e] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-[#fcbd1c]">
                 {ROLE_DISPLAY_LABELS[authRole]}
               </span>
             </div>
@@ -317,7 +317,7 @@ export function Shell({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded border border-[#383530] bg-[#21201e] px-2 py-1 text-[11px] font-medium text-[#d4d1c9] hover:bg-[#2b2926] hover:text-white transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded border border-[#2e2e33] bg-[#0e0e10] px-2 py-1 text-[11px] font-medium text-[#d4d1c9] hover:bg-[#1b1b1e] hover:text-white transition-colors"
               >
                 <LogOut className="h-3 w-3" aria-hidden="true" />
                 <span>Sign out</span>
@@ -350,7 +350,7 @@ export function Shell({
   );
 
   return (
-    <div className="min-h-screen bg-[#f0f0f1] text-[#21201e] flex">
+    <div className="min-h-screen bg-[#f0f0f1] text-[#0e0e10] flex">
       <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
@@ -358,7 +358,7 @@ export function Shell({
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#21201e]/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#0e0e10]/40 backdrop-blur-[1px]"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
@@ -374,7 +374,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden rounded-md border border-[#d7d7db] bg-white p-1.5 text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#21201e] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+              className="lg:hidden rounded-md border border-[#d7d7db] bg-white p-1.5 text-[#54514b] hover:bg-[#e9e9eb] hover:text-[#0e0e10] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -394,7 +394,7 @@ export function Shell({
               <span className="text-[#c4c4ca] hidden xl:inline" aria-hidden="true">
                 /
               </span>
-              <h1 className="font-semibold text-[#21201e] whitespace-nowrap tracking-tight">
+              <h1 className="font-semibold text-[#0e0e10] whitespace-nowrap tracking-tight">
                 {TAB_TITLES[activeTab]}
               </h1>
             </div>
@@ -421,7 +421,7 @@ export function Shell({
                 }}
                 placeholder="Search hostname, IP, building..."
                 aria-label="Global search"
-                className="w-full rounded-full border border-[#d7d7db] bg-[#f5f5f6] pl-8.5 pr-3 sm:pr-9 py-1.5 text-xs text-[#21201e] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70 transition-colors"
+                className="w-full rounded-full border border-[#d7d7db] bg-[#f5f5f6] pl-8.5 pr-3 sm:pr-9 py-1.5 text-xs text-[#0e0e10] placeholder:text-[#6e6a62] focus:border-[#c4c4ca] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70 transition-colors"
               />
               <span className="pointer-events-none absolute right-2.5 hidden sm:inline font-mono text-[10px] text-[#6e6a62] border border-[#d7d7db] bg-white rounded px-1.5 py-0.5 leading-none">
                 /
@@ -448,7 +448,7 @@ export function Shell({
                           className="w-full px-3 py-2 text-left hover:bg-[#f0f0f1] transition-colors flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="font-mono text-xs font-medium text-[#21201e] truncate">
+                            <p className="font-mono text-xs font-medium text-[#0e0e10] truncate">
                               {hit.label}
                             </p>
                             <p className="text-[11px] text-[#6e6a62] truncate mt-0.5">
@@ -478,7 +478,7 @@ export function Shell({
                 onClick={() => void refresh()}
                 disabled={refreshing}
                 title={polling ? "Refresh now" : "No collector is attached. Click to reload."}
-                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
+                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#0e0e10] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "bg-[#059669] nodeus-beat" : "bg-[#6e6a62]"}`}
@@ -501,7 +501,7 @@ export function Shell({
                 type="button"
                 onClick={() => onSelectTab("reports")}
                 title="Read-only SSH routine poll interval"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#21201e] transition-colors whitespace-nowrap shrink-0"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#0e0e10] transition-colors whitespace-nowrap shrink-0"
               >
                 <Terminal className="h-3 w-3 text-[#6e6a62] shrink-0" aria-hidden="true" />
                 <span className="font-mono text-[11px] tabular-nums">
@@ -535,7 +535,7 @@ export function Shell({
               onClick={onOpenGuide}
               title="Show the guide"
               aria-label="Show the guide"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-white px-2 py-1.5 text-[11px] font-medium text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#21201e] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-white px-2 py-1.5 text-[11px] font-medium text-[#54514b] hover:bg-[#f0f0f1] hover:text-[#0e0e10] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
             >
               <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden xl:inline">Guide</span>
@@ -599,7 +599,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => handleSelectNav("reports")}
-              className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#21201e] hover:bg-amber-100/60 transition-colors whitespace-nowrap"
+              className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0e0e10] hover:bg-amber-100/60 transition-colors whitespace-nowrap"
             >
               Set up in Settings
             </button>

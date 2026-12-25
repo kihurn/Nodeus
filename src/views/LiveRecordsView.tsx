@@ -56,7 +56,7 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
     <section className="rounded-lg border border-[#d7d7db] bg-white overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-[#21201e]">Record against reality</h2>
+          <h2 className="text-base font-semibold text-[#0e0e10]">Record against reality</h2>
           <p className="text-xs text-[#6e6a62]">
             NetBox site {state.site}, {state.at ? `compared ${formatRelativeTime(state.at)}` : "not compared yet"}. Nodeus never
             overwrites NetBox: correct the record there, or fix the switch.
@@ -67,7 +67,7 @@ export function LiveRecordsView({ onSelectDevice }: { onSelectDevice: (id: strin
           type="button"
           onClick={() => void sync()}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#21201e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[#0e0e10] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {busy ? "Comparing..." : "Compare now"}
         </button>

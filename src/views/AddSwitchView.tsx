@@ -43,15 +43,15 @@ const EMPTY: StagingInput = {
 };
 
 const field =
-  "w-full rounded-md border border-[#d7d7db] bg-white px-3 py-2 text-xs text-[#21201e] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
+  "w-full rounded-md border border-[#d7d7db] bg-white px-3 py-2 text-xs text-[#0e0e10] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
 const primary =
-  "inline-flex items-center gap-2 rounded-md bg-[#21201e] px-4 py-2 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-50";
+  "inline-flex items-center gap-2 rounded-md bg-[#0e0e10] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-50";
 const secondary =
-  "rounded-md border border-[#d7d7db] bg-white px-4 py-2 text-xs font-medium text-[#21201e] hover:bg-[#f0f0f1]";
+  "rounded-md border border-[#d7d7db] bg-white px-4 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#f0f0f1]";
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+    <label className="block space-y-1.5 text-xs font-medium text-[#0e0e10]">
       <span>{label}</span>
       {children}
       {hint && <span className="block text-[11px] font-normal text-[#6e6a62]">{hint}</span>}
@@ -188,7 +188,7 @@ export function AddSwitchView({
       <section className="rounded-lg border border-[#d7d7db] bg-white">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d7db] px-6 py-4">
           <div>
-            <h2 className="text-base font-semibold text-[#21201e]">Add a switch</h2>
+            <h2 className="text-base font-semibold text-[#0e0e10]">Add a switch</h2>
             <p className="text-xs text-[#6e6a62]">
               Prepare a new switch at your desk with the console cable, then plug it in anywhere.
             </p>
@@ -198,7 +198,7 @@ export function AddSwitchView({
               <li
                 key={id}
                 aria-current={i === stepIndex ? "step" : undefined}
-                className={`flex items-center gap-1.5 ${i === stepIndex ? "font-semibold text-[#21201e]" : i < stepIndex ? "text-[#059669]" : "text-[#6e6a62]"}`}
+                className={`flex items-center gap-1.5 ${i === stepIndex ? "font-semibold text-[#0e0e10]" : i < stepIndex ? "text-[#059669]" : "text-[#6e6a62]"}`}
               >
                 {i < stepIndex ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span>{i + 1}</span>}
                 {label}
@@ -248,12 +248,12 @@ export function AddSwitchView({
                 Found Huawei {identity?.model}, {identity?.osVersion}, serial {identity?.serial}
               </p>
               <fieldset>
-                <legend className="mb-2 text-xs font-medium text-[#21201e]">What is it for?</legend>
+                <legend className="mb-2 text-xs font-medium text-[#0e0e10]">What is it for?</legend>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   {PRESETS.map((p) => (
                     <label
                       key={p.id}
-                      className={`cursor-pointer rounded-md border p-3 text-xs ${form.preset === p.id ? "border-[#21201e] bg-[#f0f0f1]" : "border-[#d7d7db] hover:bg-[#f5f5f6]"}`}
+                      className={`cursor-pointer rounded-md border p-3 text-xs ${form.preset === p.id ? "border-[#0e0e10] bg-[#f0f0f1]" : "border-[#d7d7db] hover:bg-[#f5f5f6]"}`}
                     >
                       <input
                         type="radio"
@@ -262,7 +262,7 @@ export function AddSwitchView({
                         checked={form.preset === p.id}
                         onChange={() => set({ preset: p.id, accessVlan: p.vlan })}
                       />
-                      <span className="block font-semibold text-[#21201e]">{p.label}</span>
+                      <span className="block font-semibold text-[#0e0e10]">{p.label}</span>
                       <span className="mt-1 block text-[11px] text-[#6e6a62]">{p.hint}</span>
                     </label>
                   ))}
@@ -334,7 +334,7 @@ export function AddSwitchView({
                 These commands go to the switch. Nothing has been sent yet. The collector&apos;s read-only
                 login is added when you press Apply.
               </p>
-              <pre className="max-h-80 overflow-auto rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4 font-mono text-[11px] leading-relaxed text-[#21201e]">
+              <pre className="max-h-80 overflow-auto rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4 font-mono text-[11px] leading-relaxed text-[#0e0e10]">
                 {buildStagingPlan(form, null).commands.map(maskSecrets).join("\n")}
               </pre>
               <div className="flex gap-2">
@@ -398,8 +398,8 @@ export function AddSwitchView({
 
       {connected && stage !== "done" && (
         <section className="rounded-lg border border-[#d7d7db] bg-white p-4 space-y-3">
-          <h3 className="text-xs font-semibold text-[#21201e]">Console</h3>
-          <pre ref={screen} aria-label="Console output" className="h-48 overflow-auto rounded-md bg-[#21201e] p-3 font-mono text-[11px] leading-relaxed text-[#e9e9eb]">
+          <h3 className="text-xs font-semibold text-[#0e0e10]">Console</h3>
+          <pre ref={screen} aria-label="Console output" className="h-48 overflow-auto rounded-md bg-[#0e0e10] p-3 font-mono text-[11px] leading-relaxed text-[#e9e9eb]">
             {terminal}
           </pre>
           {stage === "connect" && (

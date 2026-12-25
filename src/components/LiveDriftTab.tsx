@@ -25,7 +25,7 @@ export function LiveDriftTab({ device }: { device: SwitchDevice }) {
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-lg border border-[#d7d7db] bg-white p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-[#21201e]">{title}</h3>
+      <h3 className="text-sm font-semibold text-[#0e0e10]">{title}</h3>
       {children}
     </section>
   );

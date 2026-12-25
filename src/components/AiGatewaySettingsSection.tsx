@@ -333,13 +333,13 @@ export function AiGatewaySettingsSection({
         className="rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth p-6 space-y-2"
       >
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#21201e]" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-[#21201e]">
+          <Sparkles className="h-4 w-4 text-[#0e0e10]" aria-hidden="true" />
+          <h2 className="text-base font-semibold text-[#0e0e10]">
             AI connection and privacy
           </h2>
         </div>
         <p className="text-xs text-[#54514b] leading-relaxed">
-          Complete <span className="font-medium text-[#21201e]">Initial Admin Setup</span> with a
+          Complete <span className="font-medium text-[#0e0e10]">Initial Admin Setup</span> with a
           real admin account and MFA to configure the encrypted AES-256-GCM credential vault,
           OpenAI-compatible AI gateway, Presidio sidecar, and try the privacy filter.
         </p>
@@ -361,8 +361,8 @@ export function AiGatewaySettingsSection({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#d7d7db] pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#21201e] shrink-0" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#21201e]">
+            <ShieldCheck className="h-4 w-4 text-[#0e0e10] shrink-0" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#0e0e10]">
               AI connection and privacy
             </h2>
             <span
@@ -386,7 +386,7 @@ export function AiGatewaySettingsSection({
           type="button"
           onClick={() => void loadSettings()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#21201e] hover:bg-[#e9e9eb]"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1.5 text-xs text-[#0e0e10] hover:bg-[#e9e9eb]"
         >
           <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           Refresh
@@ -425,7 +425,7 @@ export function AiGatewaySettingsSection({
       <form onSubmit={(e) => void handleSave(e)} className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>AI Mode</span>
               {ov.mode && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -437,7 +437,7 @@ export function AiGatewaySettingsSection({
               value={mode}
               disabled={Boolean(ov.mode)}
               onChange={(e) => setMode(e.target.value as AiMode)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             >
               <option value="disabled">Disabled / Local-Only</option>
               <option value="local">Local Network AI</option>
@@ -446,7 +446,7 @@ export function AiGatewaySettingsSection({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>OpenAI-Compatible Base URL</span>
               {ov.baseUrl && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -460,12 +460,12 @@ export function AiGatewaySettingsSection({
               value={baseUrl}
               disabled={Boolean(ov.baseUrl)}
               onChange={(e) => setBaseUrl(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>Model ID</span>
               {ov.model && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -479,12 +479,12 @@ export function AiGatewaySettingsSection({
               value={model}
               disabled={Boolean(ov.model)}
               onChange={(e) => setModel(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>Reasoning Effort</span>
               {ov.reasoningEffort && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -496,7 +496,7 @@ export function AiGatewaySettingsSection({
               value={reasoningEffort}
               disabled={Boolean(ov.reasoningEffort)}
               onChange={(e) => setReasoningEffort(e.target.value as ReasoningEffort)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-2 text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             >
               <option value="">Provider default (omitted)</option>
               <option value="none">none</option>
@@ -510,7 +510,7 @@ export function AiGatewaySettingsSection({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>Timeout (5–95s)</span>
               {ov.timeoutMs && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -525,12 +525,12 @@ export function AiGatewaySettingsSection({
               value={timeoutSec}
               disabled={Boolean(ov.timeoutMs)}
               onChange={(e) => setTimeoutSec(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#21201e] flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#0e0e10] flex items-center justify-between gap-2">
               <span>Max Concurrency</span>
               {ov.maxConcurrency && (
                 <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-[#6e6a62]">
@@ -545,7 +545,7 @@ export function AiGatewaySettingsSection({
               value={maxConcurrency}
               disabled={Boolean(ov.maxConcurrency)}
               onChange={(e) => setMaxConcurrency(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
           </div>
         </div>
@@ -554,7 +554,7 @@ export function AiGatewaySettingsSection({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-[#21201e]">API Key (write-only)</span>
+              <span className="font-medium text-[#0e0e10]">API Key (write-only)</span>
               <span className="font-mono text-[10px] text-[#6e6a62]">
                 {config?.apiKeyConfigured ? "Saved (encrypted)" : "Not set"}
                 {ov.apiKey ? " · ENV" : ""}
@@ -567,7 +567,7 @@ export function AiGatewaySettingsSection({
               value={apiKeyDraft}
               disabled={Boolean(ov.apiKey) || clearApiKey}
               onChange={(e) => setApiKeyDraft(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
             {config?.apiKeyConfigured && !ov.apiKey && (
               <label className="inline-flex items-center gap-1.5 text-[11px] text-[#54514b] cursor-pointer">
@@ -583,7 +583,7 @@ export function AiGatewaySettingsSection({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-[#21201e]">Custom Headers JSON (write-only)</span>
+              <span className="font-medium text-[#0e0e10]">Custom Headers JSON (write-only)</span>
               <span className="font-mono text-[10px] text-[#6e6a62]">
                 {config?.extraHeadersConfigured
                   ? `Saved (${config.extraHeaderNames.join(", ")})`
@@ -598,7 +598,7 @@ export function AiGatewaySettingsSection({
               value={headersDraft}
               disabled={Boolean(ov.extraHeaders) || clearExtraHeaders}
               onChange={(e) => setHeadersDraft(e.target.value)}
-              className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 font-mono text-xs text-[#21201e] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+              className="w-full rounded-md border border-[#d7d7db] bg-white px-3 py-1.5 font-mono text-xs text-[#0e0e10] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
             />
             {config?.extraHeadersConfigured && !ov.extraHeaders && (
               <label className="inline-flex items-center gap-1.5 text-[11px] text-[#54514b] cursor-pointer">
@@ -617,7 +617,7 @@ export function AiGatewaySettingsSection({
         <div className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-[#21201e]">Privacy filter</h3>
+              <h3 className="text-xs font-semibold text-[#0e0e10]">Privacy filter</h3>
               <p className="text-[11px] text-[#6e6a62]">
                 Stage 1 strips secrets irreversibly. Stage 3 runs strictly on free text. Stage 2
                 tokenizes topology entities per request.
@@ -653,7 +653,7 @@ export function AiGatewaySettingsSection({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-[#21201e]">IP Anonymization Mode</label>
+              <label className="text-xs font-medium text-[#0e0e10]">IP Anonymization Mode</label>
               <select
                 value={ipMode}
                 onChange={(e) => setIpMode(e.target.value as IpMode)}
@@ -665,7 +665,7 @@ export function AiGatewaySettingsSection({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-[#21201e]">Analyzer URL</label>
+              <label className="text-xs font-medium text-[#0e0e10]">Analyzer URL</label>
               <input
                 type="url"
                 value={presidioAnalyzerUrl}
@@ -676,7 +676,7 @@ export function AiGatewaySettingsSection({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-[#21201e]">Anonymizer URL</label>
+              <label className="text-xs font-medium text-[#0e0e10]">Anonymizer URL</label>
               <input
                 type="url"
                 value={presidioAnonymizerUrl}
@@ -686,7 +686,7 @@ export function AiGatewaySettingsSection({
               />
             </div>
 
-            <div className="flex flex-col justify-end gap-1.5 text-xs text-[#21201e]">
+            <div className="flex flex-col justify-end gap-1.5 text-xs text-[#0e0e10]">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -713,7 +713,7 @@ export function AiGatewaySettingsSection({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md border border-[#21201e] bg-[#21201e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36332f] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
+            className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2a2a2e] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fcbd1c]/70"
           >
             {saving ? "Saving..." : "Save Gateway Settings"}
           </button>
@@ -722,7 +722,7 @@ export function AiGatewaySettingsSection({
             type="button"
             disabled={testing}
             onClick={() => void handleTestConnection()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-3.5 py-2 text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d7d7db] bg-white px-3.5 py-2 text-xs font-medium text-[#0e0e10] hover:bg-[#e9e9eb] disabled:opacity-60"
           >
             <PlugZap className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{testing ? "Testing..." : "Test Connection"}</span>
@@ -758,7 +758,7 @@ export function AiGatewaySettingsSection({
           <div className="flex items-center gap-2">
             <FlaskConical className="h-4 w-4 text-[#d97706]" aria-hidden="true" />
             <div>
-              <h3 className="text-sm font-semibold text-[#21201e]">
+              <h3 className="text-sm font-semibold text-[#0e0e10]">
                 Try the privacy filter
               </h3>
               <p className="text-[11px] text-[#6e6a62]">
@@ -778,7 +778,7 @@ export function AiGatewaySettingsSection({
                   setScrubOutput(null);
                   setScrubError(null);
                 }}
-                className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1 text-[11px] font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+                className="rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-2.5 py-1 text-[11px] font-medium text-[#0e0e10] hover:bg-[#e9e9eb]"
               >
                 {sample.label}
               </button>
@@ -789,26 +789,26 @@ export function AiGatewaySettingsSection({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-[#21201e]">
+              <label className="text-xs font-medium text-[#0e0e10]">
                 Free-Text Note / Syslog (Stage 3 PII + Stage 1/2)
               </label>
               <textarea
                 rows={2}
                 value={sampleFreeText}
                 onChange={(e) => setSampleFreeText(e.target.value)}
-                className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-[11px] text-[#21201e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-[11px] text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-[#21201e]">
+              <label className="text-xs font-medium text-[#0e0e10]">
                 Raw Switch Config Sample (Stage 1 + Stage 2)
               </label>
               <textarea
                 rows={8}
                 value={sampleConfig}
                 onChange={(e) => setSampleConfig(e.target.value)}
-                className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-[11px] text-[#21201e] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
+                className="w-full rounded-md border border-[#d7d7db] bg-[#f5f5f6] px-3 py-2 font-mono text-[11px] text-[#0e0e10] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70"
               />
             </div>
 
@@ -816,7 +816,7 @@ export function AiGatewaySettingsSection({
               type="button"
               disabled={scrubbing}
               onClick={() => void handleRunScrubber()}
-              className="rounded-md border border-[#21201e] bg-[#21201e] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#36332f] disabled:opacity-60"
+              className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2a2a2e] disabled:opacity-60"
             >
               {scrubbing ? "Filtering..." : "Preview"}
             </button>
@@ -824,7 +824,7 @@ export function AiGatewaySettingsSection({
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#21201e]">What the AI would see</span>
+              <span className="text-xs font-medium text-[#0e0e10]">What the AI would see</span>
               {scrubOutput && (
                 <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                   <span className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-red-800">
@@ -833,7 +833,7 @@ export function AiGatewaySettingsSection({
                   <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[#92400e]">
                     {scrubOutput.summary.piiRedacted} PII
                   </span>
-                  <span className="rounded border border-[#d7d7db] bg-[#f5f5f6] px-1.5 py-0.5 text-[#21201e]">
+                  <span className="rounded border border-[#d7d7db] bg-[#f5f5f6] px-1.5 py-0.5 text-[#0e0e10]">
                     {scrubOutput.summary.entitiesTokenized} tokens
                   </span>
                 </div>
@@ -849,14 +849,14 @@ export function AiGatewaySettingsSection({
               </div>
             )}
 
-            <pre className="min-h-[220px] max-h-[300px] overflow-auto rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#21201e] whitespace-pre-wrap break-words">
+            <pre className="min-h-[220px] max-h-[300px] overflow-auto rounded-md border border-[#d7d7db] bg-[#f5f5f6] p-3 font-mono text-[11px] leading-relaxed text-[#0e0e10] whitespace-pre-wrap break-words">
               {scrubOutput
                 ? renderHighlightedText(scrubOutput.scrubbedText)
                 : "Press Preview to see the text after passwords and personal data are removed."}
             </pre>
 
             <p className="text-[11px] text-[#6e6a62]">
-              Tokens like <span className="font-mono text-[#21201e]">&lt;SW_01&gt;</span> can be
+              Tokens like <span className="font-mono text-[#0e0e10]">&lt;SW_01&gt;</span> can be
               re-hydrated inside Nodeus for readability. Redacted secrets (
               <span className="font-mono text-red-800">[REDACTED_SECRET]</span>) are discarded
               permanently and never stored or restored.

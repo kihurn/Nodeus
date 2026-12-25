@@ -15,7 +15,7 @@ export function MaintenanceForm({
   const [reason, setReason] = useState("");
   const action = useAction();
   const field =
-    "w-full rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs text-[#21201e] focus:border-[#c4c4ca] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
+    "w-full rounded-md border border-[#d7d7db] bg-white px-2.5 py-1.5 text-xs text-[#0e0e10] focus:border-[#c4c4ca] focus:outline-none focus:ring-2 focus:ring-[#fcbd1c]/70";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -25,7 +25,7 @@ export function MaintenanceForm({
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-3">
       <div>
-        <h3 className="text-xs font-semibold text-[#21201e]">Maintenance window</h3>
+        <h3 className="text-xs font-semibold text-[#0e0e10]">Maintenance window</h3>
         <p className="text-[11px] text-[#6e6a62]">Alerts are muted during planned work.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -57,14 +57,14 @@ export function MaintenanceForm({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#21201e]"
+          className="rounded-md border border-[#d7d7db] bg-white px-2.5 py-1 text-xs font-medium text-[#54514b] hover:text-[#0e0e10]"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={action.busy}
-          className="rounded-md border border-[#21201e] bg-[#21201e] px-3 py-1 text-xs font-medium text-white hover:bg-[#36332f] disabled:opacity-60"
+          className="rounded-md border border-[#0e0e10] bg-[#0e0e10] px-3 py-1 text-xs font-medium text-white hover:bg-[#2a2a2e] disabled:opacity-60"
         >
           Start maintenance
         </button>
