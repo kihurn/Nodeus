@@ -7,6 +7,7 @@ import {
   FileBarChart2,
   FileDiff,
   GitBranch,
+  Grid3x3,
   History,
   LayoutDashboard,
   LogOut,
@@ -80,6 +81,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "add-switch", label: "Add a switch", Icon: Cable },
       { id: "changes", label: "Changes", Icon: PencilLine },
       { id: "discovery", label: "Discovery", Icon: Radar },
+      { id: "addresses", label: "IP Addresses", Icon: Grid3x3 },
     ],
   },
   {
@@ -98,6 +100,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   devices: "Devices",
   topology: "Topology",
   discovery: "Discovery",
+  addresses: "IP Addresses",
   "add-switch": "Add a switch",
   changes: "Changes",
   "ai-diagnostics": "Diagnostics",

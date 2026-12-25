@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { Request, Response, Router } from "express";
+import { reservedFor } from "./addresses.js";
 import { validateSeedIp } from "./discovery/cidr-guard.js";
 import { buildStagingPlan, checkStaging, vrpAcceptsPassword, type StagingInput } from "../src/shared/staging.js";
 import { addDeviceEvent } from "./collector.js";
@@ -33,8 +34,10 @@ function readInput(raw: unknown): StagingInput {
 /** What only the server knows: names and addresses in use, and that Nodeus checks private addresses only. */
 export function conflicts(s: Pick<StagingInput, "hostname" | "mgmtIp">): string[] {
   const address = validateSeedIp(s.mgmtIp);
+  const kept = reservedFor(s.mgmtIp);
   return [
     ...(address.ok ? [] : ["Management address must be a private one (10.x, 172.16-31.x or 192.168.x)."]),
+    ...(kept && kept.toLowerCase() !== s.hostname.toLowerCase() ? [`${s.mgmtIp} is reserved for ${kept}.`] : []),
     ...listManagedDevices().flatMap((d) => [
       ...(d.hostname.toLowerCase() === s.hostname.toLowerCase() ? [`The name ${s.hostname} is already used.`] : []),
       ...(d.mgmt_ip === s.mgmtIp ? [`${s.mgmtIp} already belongs to ${d.hostname}.`] : []),

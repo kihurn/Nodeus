@@ -30,6 +30,7 @@ import { netboxConfigured, syncNetbox } from "./server/netbox.js";
 import { draftWithAi } from "./server/ai-draft.js";
 import { registerChangeRoutes } from "./server/changes.js";
 import { registerStagingRoutes } from "./server/staging-routes.js";
+import { registerAddressRoutes } from "./server/addresses.js";
 import { registerDeviceRoutes } from "./server/device-routes.js";
 import { readDiscoverySecret } from "./server/discovery/db.js";
 import { trustedFingerprint, verifyOrPinSshHostKey } from "./server/discovery/tofu.js";
@@ -398,6 +399,7 @@ async function startServer() {
       if (netboxConfigured) void syncNetbox();
     },
   });
+  registerAddressRoutes(app, { requireAuth, requireRole, requireMfaForMutations, getClientIp, ping: worker && ((ips) => worker.ping(ips)) });
   registerDeviceRoutes(app, { requireAuth, requireRole, requireMfaForMutations, getClientIp, collector });
 
   app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {

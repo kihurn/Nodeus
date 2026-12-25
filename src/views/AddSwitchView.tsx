@@ -61,16 +61,19 @@ function Field({ label, children, hint }: { label: string; children: React.React
 
 export function AddSwitchView({
   buildings,
+  mgmtIp = "",
   onFinished,
   onOpenDevices,
 }: {
   buildings: string[];
+  /** Filled in when an address was chosen on the IP Addresses page */
+  mgmtIp?: string;
   onFinished: () => void;
   onOpenDevices: () => void;
 }) {
   const [stage, setStage] = useState<Stage>("connect");
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [form, setForm] = useState<StagingInput>(EMPTY);
+  const [form, setForm] = useState<StagingInput>({ ...EMPTY, mgmtIp });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);

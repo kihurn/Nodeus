@@ -4,6 +4,7 @@ export type NavTab =
   | "devices"
   | "topology"
   | "discovery"
+  | "addresses"
   | "add-switch"
   | "changes"
   | "ai-diagnostics"

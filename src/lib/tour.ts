@@ -38,6 +38,7 @@ export function tourSteps(role: NodeusRole | null, needsMfa: boolean): TourStep[
         ]
       : []),
     page("discovery", "Discovery", "Find switches already on the network and choose which ones to watch."),
+    page("addresses", "IP Addresses", "Which addresses are taken and which are free, so you can pick one for the next switch or access point."),
     page("drift", "Drift", "Where the real network differs from the records."),
     page("config-backups", "Config Backups", "Saved switch configs. Compare two versions to see what changed."),
     page(

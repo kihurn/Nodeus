@@ -65,6 +65,7 @@ const SCREENS = {
   DiscoveryView: () => import("./views/DiscoveryView"),
   ReportsSettingsView: () => import("./views/ReportsSettingsView"),
   AddSwitchView: () => import("./views/AddSwitchView"),
+  AddressesView: () => import("./views/AddressesView"),
   ChangesView: () => import("./views/ChangesView"),
   TopologyView: () => import("./views/TopologyView"),
 };
@@ -72,6 +73,7 @@ const OnboardingWizard = lazy(() => SCREENS.OnboardingWizard().then((m) => ({ de
 const DiscoveryView = lazy(() => SCREENS.DiscoveryView().then((m) => ({ default: m.DiscoveryView })));
 const ReportsSettingsView = lazy(() => SCREENS.ReportsSettingsView().then((m) => ({ default: m.ReportsSettingsView })));
 const AddSwitchView = lazy(() => SCREENS.AddSwitchView().then((m) => ({ default: m.AddSwitchView })));
+const AddressesView = lazy(() => SCREENS.AddressesView().then((m) => ({ default: m.AddressesView })));
 const ChangesView = lazy(() => SCREENS.ChangesView().then((m) => ({ default: m.ChangesView })));
 const TopologyView = lazy(() => SCREENS.TopologyView().then((m) => ({ default: m.TopologyView })));
 
@@ -114,6 +116,8 @@ export function App() {
   const [configSnapshots, setConfigSnapshots] = useState<SwitchConfigSnapshot[]>([]);
   const [driftFindings, setDriftFindings] = useState<DriftFinding[]>([]);
   const [campusLogs, setCampusLogs] = useState<CampusLogEntry[]>([]);
+  /** Chosen on the IP Addresses page */
+  const [newSwitchIp, setNewSwitchIp] = useState("");
   const [discoveryCandidates, setDiscoveryCandidates] = useState<DiscoveryCandidate[]>([]);
   const [connectionInfo, setConnectionInfo] = useState<CollectorConnectionInfo | null>(null);
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(() =>
@@ -771,8 +775,27 @@ export function App() {
         ) : (
           <AddSwitchView
             buildings={[...new Set(devices.map((d) => d.location.building))]}
-            onFinished={() => void loadLiveWorkspace()}
+            mgmtIp={newSwitchIp}
+            onFinished={() => {
+              setNewSwitchIp("");
+              void loadLiveWorkspace();
+            }}
             onOpenDevices={() => setActiveTab("devices")}
+          />
+        ))}
+
+      {activeTab === "addresses" &&
+        (isDemoActive ? (
+          <p className="rounded-lg border border-hairline bg-surface p-6 text-xs text-ink-soft">
+            Leave the sample data to see the addresses of your network.
+          </p>
+        ) : (
+          <AddressesView
+            onOpenDevice={handleSelectDevice}
+            onUseForSwitch={(ip) => {
+              setNewSwitchIp(ip);
+              setActiveTab("add-switch");
+            }}
           />
         ))}
 
