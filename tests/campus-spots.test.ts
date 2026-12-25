@@ -36,6 +36,21 @@ it("reads an access point list by MAC, and a newer list updates it", () => {
   assert.throws(() => spots.importAccessPoints(undefined));
 });
 
+it("puts access points on the map from a list, once, and never on top of what hangs there", () => {
+  const spot = { building: "hq", floor: "7", x: 5.5, y: 6, from: "Drawing (room name)" };
+  const here = () => list().spots.filter((s) => s.floor === "7");
+  const bad = spots.importAccessPoints([ap(7, { spot }), ap(8, { spot: { ...spot, x: "left" } })]);
+  assert.deepEqual([bad.added, bad.problems.length, here().length], [2, 1, 1]);
+  assert.equal(here()[0].deviceId, apBy("aa:bb:cc:00:00:07")!.id);
+  assert.equal(spots.spotHistory(here()[0].id)[0].by, "Drawing (room name)");
+  spots.moveSpot(here()[0].id, { x: 50, y: 60 }, "e");
+  spots.importAccessPoints([ap(7, { spot })]);
+  assert.deepEqual(here().map((s) => s.x), [50]);
+  spots.importAccessPoints([ap(8, { spot: { ...spot, x: 50, y: 60 } })]);
+  assert.equal(here().length, 1);
+  spots.removeSpot(here()[0].id);
+});
+
 it("keeps the spot when its access point is replaced", () => {
   const old = apBy("aa:bb:cc:00:00:01")!;
   spots.addSpot({ ...at, kind: "ap", deviceId: old.id }, "eng@example.test");

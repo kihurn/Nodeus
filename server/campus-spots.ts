@@ -81,11 +81,18 @@ function ipOf(v: unknown): string | null {
 /** "L3" and "Level 3" are floor 3; "LG" stays LG */
 const floorOf = (v: unknown) => text(v, 16)?.toUpperCase().replace(/^(LEVEL\s*|L(?=\d))/, "") || null;
 
-/** Adds the access points on a list. One that is known by its MAC gets the newer name, address and switch. */
+/**
+ * Adds the access points on a list. One that is known by its MAC gets the newer name, address and switch.
+ * A "spot" on the list puts it on the map, unless it is there already or something else hangs in that place.
+ */
 export function importAccessPoints(list: unknown): { added: number; known: number; problems: string[] } {
   if (!Array.isArray(list) || !list.length) throw new Error('The file has no "aps" list.');
   const result = { added: 0, known: 0, problems: [] as string[] };
   const known = db.prepare(`SELECT 1 FROM access_points WHERE mac = ?`);
+  const idOf = db.prepare(`SELECT id FROM access_points WHERE mac = ?`).pluck();
+  const taken = db.prepare(
+    `SELECT 1 FROM map_spots WHERE device_id = @deviceId OR (kind = 'ap' AND building = @building AND floor = @floor AND x = @x AND y = @y)`,
+  );
   const put = db.prepare(
     `INSERT INTO access_points (id, mac, name, ip, switch_ip, building, floor)
      VALUES (@id, @mac, @name, @ip, @switch_ip, @building, @floor)
@@ -108,6 +115,16 @@ export function importAccessPoints(list: unknown): { added: number; known: numbe
         building: text(r.building, 48),
         floor: floorOf(r.floor),
       });
+      if (!r.spot || typeof r.spot !== "object") return;
+      const s = r.spot as Record<string, unknown>;
+      const spot = { building: text(s.building, 48), floor: text(s.floor, 16), x: s.x, y: s.y, deviceId: idOf.get(mac) as string };
+      try {
+        position(spot);
+        if (!taken.get(spot)) addSpot({ ...spot, kind: "ap" }, text(s.from, 80) ?? "Imported list");
+      } catch (err) {
+        if (!(err instanceof SpotError)) throw err;
+        result.problems.push(`Access point ${i + 1}: ${err.message}`);
+      }
     });
   })();
   return result;
