@@ -115,6 +115,7 @@ export function createProbeServer(options: CreateProbeServerOptions) {
     }
   });
 
+  const changing = new Set<string>();
   // The only path that changes a switch. The rules are checked again here, so a fault or a break-in
   // in the gateway cannot push something they forbid.
   app.post("/internal/change", async (req, res) => {
@@ -126,20 +127,26 @@ export function createProbeServer(options: CreateProbeServerOptions) {
     if (!login) return badRequest(res, "no_login", "A switch login is needed.");
     if (typeof body.fingerprint !== "string") return badRequest(res, "no_host_key", "The switch identity is unknown.");
     const vendor = String(body.vendor) as SwitchVendor;
-    const [commands, undo] = [list(body.commands), list(body.undo)];
+    const commands = list(body.commands);
     const target = { vendor, uplinkPorts: list(body.uplinkPorts) };
-    const problems = [...checkChange(target, commands), ...checkChange(target, undo)];
+    const problems = checkChange(target, commands);
     if (problems.length) return badRequest(res, "refused_by_rules", problems[0]);
     if (!transport) return void res.status(503).json({ ...about, message: NOT_ATTACHED });
-    res.json(
-      await applyChange({
-        target: { hostIp: ip.ip, login, expectedFingerprint: body.fingerprint },
-        vendor,
-        commands,
-        undo,
-        ports: list(body.ports),
-      }),
-    );
+    // The gateway may have given up waiting while this switch is still being typed to
+    if (changing.has(ip.ip)) return badRequest(res, "busy", "Another change is still running on this switch.");
+    changing.add(ip.ip);
+    try {
+      res.json(
+        await applyChange({
+          target: { hostIp: ip.ip, login, expectedFingerprint: body.fingerprint },
+          vendor,
+          commands,
+          ports: list(body.ports),
+        }),
+      );
+    } finally {
+      changing.delete(ip.ip);
+    }
   });
 
   app.post("/internal/preflight", async (req, res) => {

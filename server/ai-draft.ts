@@ -14,6 +14,7 @@ const SYNTAX: Record<string, string> = {
   huawei_vrp: [
     "Huawei VRP (S series), already in system view. Enter a port with: interface GigabitEthernet0/0/N, then its settings, then quit.",
     "Port settings, one per line: description TEXT | port link-type access | port default vlan N | undo port default vlan | shutdown | undo shutdown | undo description.",
+    "Several ports at once: port-group group-member GigabitEthernet0/0/1 to GigabitEthernet0/0/4, then the settings, then quit.",
     "Example: vlan batch 50 / interface GigabitEthernet0/0/8 / description camera / port default vlan 50 / quit",
     "A new value replaces the old one: never undo a setting first and then set it.",
     "A VLAN must exist before a port uses it: vlan batch N. Never write system-view, return, commit or save.",

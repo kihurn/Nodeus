@@ -13,6 +13,17 @@ export const factoryState = () => ({
 const CONFIG_WORDS =
   /^(vlan|ip|stelnet|ssh|lldp|local-user|port|description|stp|authentication-mode|protocol|user-interface|interface|aaa|shutdown|group-member|port-group|idle-timeout|rsa|undo|info-center|snmp-agent|ntp-service|header|telnet|port-isolate|command-privilege)\b/;
 
+/** "20 21 22 40" becomes "20 to 22 40" */
+function shorten(run) {
+  const out = [];
+  for (const v of run.split(" ").map(Number)) {
+    const last = out.at(-1);
+    if (last && last[1] === v - 1) last[1] = v;
+    else out.push([v, v]);
+  }
+  return out.map(([a, b]) => (a === b ? a : b === a + 1 ? `${a} ${b}` : `${a} to ${b}`)).join(" ");
+}
+
 export class VrpSession {
   /** @param state shared switch state  @param login null on the console, "ok" after an SSH login */
   constructor(state) {
@@ -79,6 +90,7 @@ export class VrpSession {
     if (/^(interface|user-interface|aaa|port-group)\b/.test(cmd)) {
       const name = cmd.replace(/^interface (GE|GigabitEthernet) ?/, "interface GigabitEthernet").replace(/^interface XGigabitEthernet ?/, "interface XGigabitEthernet");
       this.view = ["", name];
+      if (/^port-group group-member /.test(cmd)) return (this.group = []), this.run(cmd.slice(11));
       if (/^port-group/.test(cmd)) this.group = [];
       else s.sections[name] ??= [];
       return "";
@@ -89,9 +101,33 @@ export class VrpSession {
       for (let i = Number(m[3]); i <= Number(m[4]); i++) this.group.push(`interface ${m[1]}${m[2]}${i}`);
       return "";
     }
+    const vlans = /^(undo )?vlan batch (.+)$/.exec(cmd);
+    if (vlans) return this.vlans(vlans[2], Boolean(vlans[1]));
+    if (/^vlan \d+$/.test(cmd)) {
+      this.vlans(cmd.slice(5), false);
+      this.view = ["", cmd];
+      s.sections[cmd] ??= [];
+      return "";
+    }
     const targets = this.group ?? [this.view[1] ?? ""];
     for (const t of targets) this.apply((s.sections[t] ??= []), cmd);
     return /irreversible-cipher|cipher/.test(cmd) ? "Info: Add a new user." : "";
+  }
+
+  /** VLANs live on one line, like on a real switch: "vlan batch 1 20 to 22". */
+  vlans(text, remove) {
+    const list = (t) => [...t.matchAll(/(\d+)(?: to (\d+))?/g)].flatMap(([, a, b]) => Array.from({ length: (b ?? a) - a + 1 }, (_, i) => Number(a) + i));
+    const top = this.state.sections[""];
+    const at = top.findIndex((l) => l.startsWith("vlan batch"));
+    const now = new Set(at < 0 ? [] : list(top[at].slice(10)));
+    for (const v of list(text)) {
+      now[remove ? "delete" : "add"](v);
+      if (remove) delete this.state.sections[`vlan ${v}`];
+    }
+    const line = `vlan batch ${[...now].sort((a, b) => a - b).join(" ").replace(/(\d+)(?: \d+)+/g, (run) => shorten(run))}`;
+    if (at < 0) top.unshift(line);
+    else top[at] = line;
+    return "";
   }
 
   apply(lines, cmd) {

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Request, Response, Router } from "express";
 import { CHANGE_VENDORS, checkChange, portsNamed } from "../src/shared/change-guard.js";
+import { computeUndo } from "../src/shared/undo.js";
 import { addDeviceEvent, listLiveDevices, type Collector, type LiveDevice } from "./collector.js";
 import { diffLines, oxidizedConfigured, requestBackup } from "./configs.js";
 import { db } from "./db.js";
@@ -60,12 +61,8 @@ export function uplinkPorts(device: LiveDevice, all: LiveDevice[]): string[] {
   return (device.facts?.neighbors ?? []).filter((n) => names.has(n.name.toLowerCase())).map((n) => n.localPort);
 }
 
-export function problemsWith(device: LiveDevice, all: LiveDevice[], draft: DraftInput): string[] {
-  const target = { vendor: device.vendor, uplinkPorts: uplinkPorts(device, all) };
-  return [
-    ...checkChange(target, draft.commands),
-    ...checkChange(target, draft.undo).map((p) => `Undo: ${p}`),
-  ];
+export function problemsWith(device: LiveDevice, all: LiveDevice[], draft: Pick<DraftInput, "commands">): string[] {
+  return checkChange({ vendor: device.vendor, uplinkPorts: uplinkPorts(device, all) }, draft.commands);
 }
 
 function saveDraft(device: LiveDevice, draft: DraftInput, source: "ai" | "engineer", request: string, by: string): string {
@@ -139,12 +136,20 @@ export function registerChangeRoutes(app: Router, deps: ChangeRouteDeps): void {
     });
   });
 
-  app.post("/api/changes", ...engineer, (req: Request, res: Response) => {
+  app.post("/api/changes", ...engineer, async (req: Request, res: Response) => {
     const found = findDevice(req.body?.deviceId, res);
     if (!found) return;
-    const draft = { title: text(req.body.title, 120), commands: lines(req.body.commands), undo: lines(req.body.undo) };
+    const draft = { title: text(req.body.title, 120), commands: lines(req.body.commands), undo: [] as string[] };
     const problems = problemsWith(found.device, found.all, draft);
     if (problems.length) return void res.status(400).json({ error: problems[0], problems });
+    if (!deps.worker) return void res.status(503).json({ error: "No collector is attached." });
+    try {
+      const config = await deps.worker.config(found.device.mgmt_ip, found.device.vendor);
+      draft.undo = computeUndo(found.device.vendor, draft.commands, config);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : "";
+      return void res.status(502).json({ error: `Nodeus could not read the switch's current config, so it cannot work out an undo. ${why}` });
+    }
     const id = saveDraft(found.device, draft, "engineer", "", who(req).email);
     audit(req, "change_drafted", found.device.hostname, "success", { source: "engineer" });
     res.status(201).json({ id });
@@ -195,7 +200,7 @@ export function registerChangeRoutes(app: Router, deps: ChangeRouteDeps): void {
     const found = findDevice(row.device_id, res);
     if (!found) return;
     const { device, all } = found;
-    const draft = { title: row.title, commands: JSON.parse(row.commands_json) as string[], undo: JSON.parse(row.undo_json) as string[] };
+    const draft = { commands: JSON.parse(row.commands_json) as string[] };
     // The network may have changed since the draft: this port may be an uplink now
     const problems = problemsWith(device, all, draft);
     if (problems.length) return void res.status(400).json({ error: problems[0], problems });
@@ -222,7 +227,6 @@ export function registerChangeRoutes(app: Router, deps: ChangeRouteDeps): void {
           login: { username, password },
           fingerprint: fingerprint.fingerprint_sha256,
           commands: draft.commands,
-          undo: draft.undo,
           uplinkPorts: uplinkPorts(device, all),
           ports: portsNamed(draft.commands),
         },

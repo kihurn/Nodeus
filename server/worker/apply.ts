@@ -1,3 +1,6 @@
+import { hasPort, portKey } from "../../src/shared/ports.js";
+import { computeUndo } from "../../src/shared/undo.js";
+import { unexpectedVrp } from "../../src/shared/vrp.js";
 import { diffLines } from "../configs.js";
 import type { SwitchVendor } from "../ssh-guard.js";
 import { readFacts, VRP_PROMPT, vrpOutput, type DeviceFacts } from "./drivers.js";
@@ -7,7 +10,6 @@ export interface ChangeRequest {
   target: SshTarget;
   vendor: SwitchVendor;
   commands: string[];
-  undo: string[];
   /** Ports the change is about; losing link there is not a failure */
   ports: string[];
 }
@@ -24,20 +26,20 @@ const CONFIRM_SECONDS = 60;
 
 /** What broke between two readings, or null. */
 export function whatBroke(before: DeviceFacts, after: DeviceFacts, ports: string[]): string | null {
-  const now = new Map(after.interfaces.map((i) => [i.name, i.up]));
-  const lost = before.interfaces.filter((i) => i.up && now.get(i.name) === false && !ports.includes(i.name));
+  const now = new Map(after.interfaces.map((i) => [portKey(i.name), i.up]));
+  const lost = before.interfaces.filter((i) => i.up && now.get(portKey(i.name)) === false && !hasPort(ports, i.name));
   if (lost.length) return `port ${lost.map((i) => i.name).join(", ")} went down`;
   const peers = new Set(after.neighbors.map((n) => n.name));
-  const gone = before.neighbors.filter((n) => !peers.has(n.name) && !ports.includes(n.localPort));
+  const gone = before.neighbors.filter((n) => !peers.has(n.name) && !hasPort(ports, n.localPort));
   if (gone.length) return `neighbor ${gone.map((n) => n.name).join(", ")} disappeared`;
   return null;
 }
 
-/** What a config line or command is about, without its value: "interface e1 description". */
+/** What a Nokia config line or command is about, without its value: "interface e1 description". */
 function subject(line: string): string {
   const words = line
     .trim()
-    .replace(/^(?:set|delete) \/ |^undo /, "")
+    .replace(/^(?:set|delete) \/ /, "")
     .replace(/\s+".*$/, " VALUE") // a quoted value can hold spaces
     .split(/\s+/);
   return (words.length > 1 ? words.slice(0, -1) : words).join(" ");
@@ -47,16 +49,16 @@ function subject(line: string): string {
  * Config lines that changed although no command was about them. SR Linux once added an edit left
  * over from an earlier session; this catches that and anything like it, on every brand.
  */
-export function unexpectedLines(before: string[], after: string[], commands: string[]): string[] {
+export function unexpectedLines(vendor: string, before: string[], after: string[], commands: string[]): string[] {
+  if (vendor === "huawei_vrp") return unexpectedVrp(before, after, commands);
   const asked = commands.map(subject);
-  const whole = commands.map((c) => c.trim().replace(/^(?:set|delete) \/ |^undo /, ""));
+  const whole = commands.map((c) => c.trim().replace(/^(?:set|delete) \/ /, ""));
   return diffLines(before, after)
     .filter((l) => l.kind !== "context")
     .map((l) => l.text.trim())
-    .filter((text) => text && text !== "#" && text !== "quit")
     .filter((text) => {
       const line = text.replace(/^set \/ /, "");
-      return !asked.some((a) => line === a || line.startsWith(`${a} `)) && !whole.some((w) => line === w || line.startsWith(`${w} `));
+      return text && ![...asked, ...whole].some((a) => line === a || line.startsWith(`${a} `));
     });
 }
 
@@ -95,12 +97,12 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
     ...req.commands,
     `commit confirmed timeout ${CONFIRM_SECONDS}`,
   ]);
+  const refused = /^(?:At line \d+: )?(?:Parsing error|Error)\b[^\n]*/m.exec(out)?.[0].slice(0, 300);
   if (!/All changes have been committed/.test(out)) {
-    const why = /(?:Parsing error|Error)[^\n]*/i.exec(out)?.[0].slice(0, 300) ?? "the switch did not accept it";
-    return { status: "failed", message: `Nothing was changed: ${why}`, before, after: before };
+    return { status: "failed", message: `Nothing was changed: ${refused ?? "the switch did not accept it"}`, before, after: before };
   }
   try {
-    return await confirmSrl(ssh, req, facts, read, before);
+    return await confirmSrl(ssh, req, facts, read, before, refused);
   } catch (err) {
     return {
       status: "failed",
@@ -112,6 +114,7 @@ async function applySrl(ssh: SshConnection, req: ChangeRequest, facts: DeviceFac
 }
 
 const NOT_SAVED = "Applied and checked, but the switch did not confirm saving it. Save it on the switch, or a restart will drop it.";
+const worked = (r: { code: number; output: string }) => r.code === 0 && !/^\s*Error\b/im.test(r.output);
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
 
 async function confirmSrl(
@@ -120,10 +123,13 @@ async function confirmSrl(
   facts: DeviceFacts,
   read: (c: SshConnection) => Promise<string[]>,
   before: string[],
+  refused: string | undefined,
 ): Promise<ChangeOutcome> {
   const after = await read(ssh);
-  const extra = unexpectedLines(before, after, req.commands);
-  const broke = extra.length
+  const extra = unexpectedLines(req.vendor, before, after, req.commands);
+  const broke = refused
+    ? `the switch refused part of it (${refused})`
+    : extra.length
     ? `it also changed something nobody asked for (${extra[0].slice(0, 120)})`
     : await checkAfter(req, facts);
   if (broke) {
@@ -137,8 +143,8 @@ async function confirmSrl(
       after: now ?? before,
     };
   }
-  await ssh.exec("tools system configuration confirmed-accept");
-  // If the checks took longer than the timer, the switch has already undone it
+  // If the checks took longer than the timer, the switch has already undone it and refuses this
+  const accepted = worked(await ssh.exec("tools system configuration confirmed-accept"));
   const kept = await read(ssh);
   if (kept.join("\n") !== after.join("\n")) {
     return {
@@ -148,7 +154,15 @@ async function confirmSrl(
       after: kept,
     };
   }
-  const saved = await ssh.exec("save startup").then(() => true, () => false);
+  if (!accepted) {
+    return {
+      status: "failed",
+      message: `The switch did not confirm the change, so it undoes it by itself within ${CONFIRM_SECONDS} seconds. Try again.`,
+      before,
+      after: kept,
+    };
+  }
+  const saved = await ssh.exec("save startup").then(worked, () => false);
   return { status: "done", message: saved ? "Applied, checked and saved." : NOT_SAVED, before, after };
 }
 
@@ -159,17 +173,19 @@ export async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: De
   await sh.run("screen-length 0 temporary");
   const read = async () => vrpOutput(await sh.run("display current-configuration", 60_000)).split("\n");
   const before = await read();
+  // Worked out now, not when it was drafted: another change may have touched the same port since
+  const undo = computeUndo(req.vendor, req.commands, before);
 
   const check = async (): Promise<string | null> => {
     const refused = await typeAll(sh, req.commands);
     if (refused) return refused;
-    const extra = unexpectedLines(before, await read(), req.commands);
+    const extra = unexpectedLines(req.vendor, before, await read(), req.commands);
     return extra.length
       ? `it also changed something nobody asked for (${extra[0].slice(0, 120)})`
       : checkAfter(req, facts);
   };
   const putBack = async (broke: string): Promise<ChangeOutcome> => {
-    const undoRefused = await typeAll(sh, req.undo);
+    const undoRefused = await typeAll(sh, undo, true);
     const after = await read();
     const back = after.join("\n") === before.join("\n");
     return {
@@ -195,24 +211,44 @@ export async function applyVrp(ssh: SshConnection, req: ChangeRequest, facts: De
   let after = before;
   try {
     after = await read();
-    if (/\[Y\/N\]/i.test(await sh.run("save"))) await sh.run("y", 60_000);
+    if (!(await saveVrp(sh))) return { status: "done", message: NOT_SAVED, before, after };
   } catch {
     return { status: "done", message: NOT_SAVED, before, after };
   }
   return { status: "done", message: "Applied, checked and saved.", before, after };
 }
 
-/** Returns why it stopped, or null when every line was accepted. */
-async function typeAll(sh: ShellSession, commands: string[]): Promise<string | null> {
+const asks = (out: string) => /\[Y\/N\]:?\s*$/i.test(out);
+
+/**
+ * Returns the first problem, or null when every line was accepted. A change stops at its first
+ * problem and says no to questions. An undo goes on, and says yes: it must put back all it can.
+ */
+async function typeAll(sh: ShellSession, commands: string[], undoing = false): Promise<string | null> {
   await sh.run("system-view");
   let problem: string | null = null;
+  let lost = false; // the port could not be entered, so its lines would land somewhere else
   for (const cmd of commands) {
-    const error = /^\s*Error:.*$/im.exec(await sh.run(cmd))?.[0].trim();
-    if (error) {
-      problem = `the switch refused "${cmd}" (${error})`;
-      break;
+    if (/^(interface|vlan|undo vlan) /.test(cmd)) lost = false;
+    if (lost) continue;
+    let out = await sh.run(cmd);
+    let asked = false;
+    for (let i = 0; asks(out) && i < 3; i++) {
+      asked = true;
+      out = await sh.run(undoing ? "y" : "n");
     }
+    const error = /^\s*Error:.*$/im.exec(out)?.[0].trim();
+    if (!error && !(asked && !undoing)) continue;
+    problem ??= error ? `the switch refused "${cmd}" (${error})` : `the switch asked for a confirmation on "${cmd}"; do this one on the switch itself`;
+    if (!undoing) break;
+    lost = /^(interface|vlan) /.test(cmd);
   }
   await sh.run("return");
   return problem;
+}
+
+async function saveVrp(sh: ShellSession): Promise<boolean> {
+  let out = await sh.run("save", 60_000);
+  for (let i = 0; asks(out) && i < 3; i++) out = await sh.run("y", 60_000);
+  return /success/i.test(out) && !/^\s*Error:/im.test(out);
 }

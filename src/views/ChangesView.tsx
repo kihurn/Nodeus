@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bot, Check, CircleAlert, Loader2, PencilLine, ShieldCheck, Undo2, X } from "lucide-react";
 import { apiFetch, apiJson } from "../lib/auth-client";
 import { portsNamed } from "../shared/change-guard";
+import { hasPort } from "../shared/ports";
 import type { ConfigDiffLine, SwitchDevice } from "../types/nodeus";
 import { formatRelativeTime } from "../utils/time";
 
@@ -60,7 +61,6 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
   const [request, setRequest] = useState("");
   const [title, setTitle] = useState("");
   const [commands, setCommands] = useState("");
-  const [undo, setUndo] = useState("");
   const [login, setLogin] = useState({ username: "", password: "" });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -86,7 +86,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
   const inUse = change
     ? (devices
         .find((d) => d.id === change.device_id)
-        ?.ssh.interfaces.filter((i) => i.status === "up" && portsNamed(change.commands).includes(i.name))
+        ?.ssh.interfaces.filter((i) => i.status === "up" && hasPort(portsNamed(change.commands), i.name))
         .map((i) => i.name) ?? [])
     : [];
   const clearMessages = () => {
@@ -101,7 +101,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
     try {
       const res = await apiFetch(byHand ? "/api/changes" : "/api/changes/ask", {
         method: "POST",
-        body: JSON.stringify(byHand ? { deviceId, title, commands, undo } : { deviceId, request }),
+        body: JSON.stringify(byHand ? { deviceId, title, commands } : { deviceId, request }),
       });
       const data = (await res.json()) as { id?: string; error?: string; message?: string; problems?: string[]; draft?: { commands: string[] } };
       if (!res.ok || !data.id) {
@@ -116,7 +116,6 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
       setRequest("");
       setTitle("");
       setCommands("");
-      setUndo("");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -222,16 +221,13 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
                   <span>Title</span>
                   <input required value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
                 </label>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
-                    <span>Commands</span>
-                    <textarea required rows={6} value={commands} onChange={(e) => setCommands(e.target.value)} className={`${field} font-mono`} />
-                  </label>
-                  <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
-                    <span>Commands that undo it</span>
-                    <textarea required rows={6} value={undo} onChange={(e) => setUndo(e.target.value)} className={`${field} font-mono`} />
-                  </label>
-                </div>
+                <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
+                  <span>Commands</span>
+                  <textarea required rows={6} value={commands} onChange={(e) => setCommands(e.target.value)} className={`${field} font-mono`} />
+                  <span className="block text-[11px] font-normal text-[#6e6a62]">
+                    One per line. Nodeus reads the switch and works out how to undo them.
+                  </span>
+                </label>
               </>
             ) : (
               <label className="block space-y-1.5 text-xs font-medium text-[#21201e]">
@@ -270,7 +266,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
             <div className="grid gap-4 md:grid-cols-2">
               <Commands title="Commands" lines={change.commands} />
               <Commands
-                title={change.source === "ai" ? "Undo (worked out by Nodeus from the live config)" : "Undo"}
+                title="Undo (worked out by Nodeus, and again when you apply it)"
                 lines={change.undo}
               />
             </div>

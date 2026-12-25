@@ -53,7 +53,7 @@ it("refuses anything that could lock us out or restart the switch", () => {
 });
 
 it("expects only the named ports to go down", () => {
-  assert.deepEqual(portsNamed(["group-member GigabitEthernet0/0/1 to GigabitEthernet0/0/3", "shutdown"]),
+  assert.deepEqual(portsNamed(["port-group group-member GigabitEthernet0/0/1 to GigabitEthernet0/0/3", "shutdown"]),
     ["GigabitEthernet0/0/1", "GigabitEthernet0/0/2", "GigabitEthernet0/0/3"]);
   const facts = (up: string[], peers: string[]) => ({
     vendor: "nokia_srl" as const, hostname: "s", model: null, serial: null, osVersion: null,
@@ -70,18 +70,18 @@ it("expects only the named ports to go down", () => {
 it("notices config lines nobody asked to change", () => {
   const before = ['set / interface e2 description "old name"', "set / interface e2 admin-state enable", "set / interface e2 mtu 9000"];
   const rename = ['set / interface e2 description "new name"'];
-  assert.deepEqual(unexpectedLines(before, ['set / interface e2 description "new name"', ...before.slice(1)], rename), []);
+  assert.deepEqual(unexpectedLines("nokia_srl", before, ['set / interface e2 description "new name"', ...before.slice(1)], rename), []);
   // The real case: a leftover edit disabled the port along with the rename
   assert.deepEqual(
-    unexpectedLines(before, ['set / interface e2 description "new name"', "set / interface e2 admin-state disable", before[2]], rename),
+    unexpectedLines("nokia_srl", before, ['set / interface e2 description "new name"', "set / interface e2 admin-state disable", before[2]], rename),
     ["set / interface e2 admin-state enable", "set / interface e2 admin-state disable"],
   );
-  assert.deepEqual(unexpectedLines(before, before.slice(1), ["delete / interface e2 description"]), []);
-  const vrpBefore = ["vlan batch 20 99", "#", "interface GE1", " port default vlan 20", "#"];
-  const vrpAfter = ["vlan batch 20 50 99", "#", "interface GE1", " port default vlan 50", " description camera", "#"];
-  const cmds = ["vlan batch 50", "interface GE1", "description camera", "port default vlan 50", "quit"];
-  assert.deepEqual(unexpectedLines(vrpBefore, vrpAfter, cmds), []);
-  assert.deepEqual(unexpectedLines(vrpBefore, [...vrpAfter, "telnet server enable"], cmds), ["telnet server enable"]);
+  assert.deepEqual(unexpectedLines("nokia_srl", before, before.slice(1), ["delete / interface e2 description"]), []);
+  const vrpBefore = ["vlan batch 20 99", "#", PORT, " port default vlan 20", "#"];
+  const vrpAfter = ["vlan batch 20 50 99", "#", PORT, " port default vlan 50", " description camera", "#"];
+  const cmds = ["vlan batch 50", PORT, "description camera", "port default vlan 50", "quit"];
+  assert.deepEqual(unexpectedLines("huawei_vrp", vrpBefore, vrpAfter, cmds), []);
+  assert.deepEqual(unexpectedLines("huawei_vrp", vrpBefore, [...vrpAfter, "telnet server enable"], cmds), ["telnet server enable"]);
 });
 
 it("reads the AI's answer strictly", () => {
@@ -105,33 +105,32 @@ it("works out the undo from the current config", () => {
   const vrpUndo = (...c: string[]) => computeUndo("huawei_vrp", c, vrpNow);
   assert.deepEqual(
     vrpUndo("vlan batch 50", "interface GigabitEthernet0/0/8", "description camera", "port default vlan 50", "quit"),
-    ["interface GigabitEthernet0/0/8", "port default vlan 20", "undo description", "quit"],
+    ["interface GigabitEthernet0/0/8", "port default vlan 20", "undo description", "quit", "undo vlan batch 50"],
   );
   assert.deepEqual(vrpUndo("interface GigabitEthernet0/0/9", "undo shutdown", "quit"), ["interface GigabitEthernet0/0/9", "shutdown", "quit"]);
-  assert.deepEqual(vrpUndo("port-group a", "group-member GigabitEthernet0/0/8 to GigabitEthernet0/0/9", "shutdown", "quit"),
+  assert.deepEqual(vrpUndo("port-group group-member GigabitEthernet0/0/8 to GigabitEthernet0/0/9", "shutdown", "quit"),
     ["interface GigabitEthernet0/0/8", "undo shutdown", "quit", "interface GigabitEthernet0/0/9", "shutdown", "quit"]);
 });
 
-/** A pretend Huawei switch: it keeps one description, and goes silent on the reads listed in `silent`. */
-function fakeVrp(silent: number[], deadAfter = Infinity) {
+const PORT = "interface GigabitEthernet0/0/1";
+/** A pretend Huawei switch with one port. `silent`: config reads it does not answer. `replies`: canned answers. */
+function fakeVrp(silent: number[], deadAfter = Infinity, commands = [PORT, "description new"], replies: Record<string, string> = {}) {
   let description = "old";
   let reads = 0;
-  let commands = 0;
+  let count = 0;
+  const typed: string[] = [];
   const run = async (cmd: string) => {
-    if (++commands > deadAfter) throw new Error("The switch closed the session.");
+    if (++count > deadAfter) throw new Error("The switch closed the session.");
+    typed.push(cmd);
+    if (cmd in replies) return replies[cmd];
     if (cmd.startsWith("description ")) description = cmd.slice(12);
     if (cmd !== "display current-configuration") return "";
     if (silent.includes(++reads)) throw new Error("The switch did not answer in time.");
-    return `${cmd}\ninterface GE1\n description ${description}\n<sw>`;
+    return `${cmd}\n${PORT}\n description ${description}\n<sw>`;
   };
   const ssh = { shell: async () => ({ read: async () => "<sw>", run }) };
-  const apply = () =>
-    applyVrp(
-      ssh as never,
-      { target: {} as never, vendor: "huawei_vrp", commands: ["interface GE1", "description new"], undo: ["interface GE1", "description old"], ports: [] },
-      {} as never,
-    );
-  return { apply, now: () => description };
+  const apply = () => applyVrp(ssh as never, { target: {} as never, vendor: "huawei_vrp", commands, ports: [] }, {} as never);
+  return { apply, typed, now: () => description };
 }
 
 it("types the undo when the switch goes silent in the middle of a change", async () => {
@@ -145,4 +144,62 @@ it("says what is left behind when contact is lost for good", async () => {
   const outcome = await fakeVrp([], 5).apply();
   assert.equal(outcome.status, "failed");
   assert.match(outcome.message, /nothing was saved/);
+});
+
+it("knows every spelling of the uplink port", () => {
+  for (const bad of [
+    "interface GE0/0/24", "interface GigabitEthernet 0/0/24", "interface g0/0/24", "interface MEth0/0/1", "interface Eth-Trunk1",
+    "interface range GigabitEthernet0/0/1 to GigabitEthernet0/0/24", "port-group 1", "group-member GigabitEthernet0/0/2 GigabitEthernet0/0/24",
+    "port-group group-member GigabitEthernet0/0/20 to GigabitEthernet0/0/28", "port-group group-member GigabitEthernet0/0/2 GigabitEthernet0/0/24",
+  ]) assert.ok(vrp(bad, "shutdown").length > 0, bad);
+  assert.ok(checkChange({ vendor: "huawei_vrp", uplinkPorts: ["GE0/0/24"] }, ["interface GigabitEthernet0/0/24", "shutdown"]).length > 0);
+  assert.ok(vrp("stp disable").length > 0, "outside a port it is for the whole switch");
+  assert.ok(vrp("interface GigabitEthernet0/0/2", "quit", "shutdown").length > 0);
+  assert.deepEqual(vrp("port-group group-member GE0/0/1 to GE0/0/4", "shutdown", "quit"), []);
+  for (const bad of ['set / interface "ethernet-1/1" admin-state disable', 'set / interface "mgmt0" admin-state disable',
+    "delete / network-instance default interface ethernet-1/1.0", "set / network-instance default interface ethernet-1/{1..4}.0", "set / interface lag1 admin-state disable",
+  ]) assert.ok(srl(bad).length > 0, bad);
+});
+
+it("puts every kind of Huawei setting back", () => {
+  const now = ["vlan batch 1 20 to 22", "vlan 20", " name voice", "#", "interface GigabitEthernet0/0/8", " description lobby", " shutdown", " port default vlan 20",
+    " stp disable", " storm-control broadcast cir 200", " undo poe enable", " port trunk allow-pass vlan 5", "#"];
+  const undo = (...c: string[]) => computeUndo("huawei_vrp", c, now);
+  const on8 = (...c: string[]) => undo("interface GE0/0/8", ...c, "quit").slice(1, -1);
+  assert.deepEqual(on8("shutdown", "port default vlan 21"), ["port default vlan 20", "shutdown"]);
+  assert.deepEqual(on8("storm-control broadcast cir 100", "stp enable"), ["stp disable", "storm-control broadcast cir 200"]);
+  assert.deepEqual(on8("poe enable"), ["undo poe enable"]);
+  assert.deepEqual(on8("undo lldp enable"), ["lldp enable"]);
+  assert.deepEqual(on8("port trunk allow-pass vlan 5 10"), ["undo port trunk allow-pass vlan 5 10", "port trunk allow-pass vlan 5"]);
+  assert.deepEqual(undo("vlan 20", "name data", "quit"), ["vlan 20", "name voice", "quit"]);
+  assert.deepEqual(undo("vlan batch 21 50 to 51"), ["undo vlan batch 50 51"]);
+  assert.deepEqual(undo("vlan 60", "name lab", "quit"), ["undo vlan batch 60"]);
+  // A list entry on Nokia is the item, not a value of its neighbor
+  assert.deepEqual(computeUndo("nokia_srl", ["set / network-instance default interface ethernet-1/3.0"], ["set / network-instance default interface ethernet-1/2.0"]),
+    ["delete / network-instance default interface ethernet-1/3.0"]);
+});
+
+it("does not call an ordinary Huawei edit unexpected, but sees it on another port", () => {
+  const one = (before: string, after: string, cmd: string) =>
+    unexpectedLines("huawei_vrp", [PORT, ` ${before}`], [PORT, ` ${after}`], [PORT, cmd]);
+  assert.deepEqual(one("description lobby", "description printer room", "description printer room"), []);
+  assert.deepEqual(one("port trunk allow-pass vlan 5", "port trunk allow-pass vlan 5 10 20", "port trunk allow-pass vlan 10 20"), []);
+  assert.deepEqual(unexpectedLines("huawei_vrp", ["vlan batch 20"], ["vlan batch 20 40 to 45"], ["vlan batch 40 to 45"]), []);
+  const other = ["interface GigabitEthernet0/0/2", " description b"];
+  assert.deepEqual(unexpectedLines("huawei_vrp", [PORT, ...other], [PORT, " description a", other[0]], [PORT, "description a"]), ["description b"]);
+});
+
+it("does not say done when the Huawei switch asked a question or refused", async () => {
+  const asked = fakeVrp([], Infinity, [PORT, "description new", "stp disable"], { "stp disable": "Continue? [Y/N]" });
+  const outcome = await asked.apply();
+  assert.equal(outcome.status, "undone");
+  assert.match(outcome.message, /asked for a confirmation/);
+  assert.ok(asked.typed.includes("n"));
+
+  // One refused undo line does not stop the others
+  const sw = fakeVrp([], Infinity, [PORT, "description new", "port default vlan 999"], {
+    "port default vlan 999": "Error: The VLAN does not exist.", "undo port default vlan": "Error: No default VLAN.",
+  });
+  assert.equal((await sw.apply()).status, "undone");
+  assert.equal(sw.now(), "old");
 });
