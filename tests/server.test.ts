@@ -192,6 +192,19 @@ it("asks for a used second factor before account changes, and records them itsel
     assert.equal(used.status, 200, JSON.stringify(used.body));
     assert.equal((await save(withKey)).status, 200);
     assert.equal((await withKey("/api/auth/admin/create-user", user("z@example.test", "viewer"))).status, 200);
+
+    // Groups: an engineer changes them, a viewer may not
+    assert.equal((await withKey("/api/managed/groups", { name: "Labs", deviceIds: [] })).status, 200);
+    assert.equal((await withKey("/api/managed/groups", { name: "labs", deviceIds: [] })).status, 400);
+    const [labs] = (await withKey("/api/managed/devices")).body.groups;
+    assert.equal(labs.name, "Labs");
+    const viewer = browser();
+    await signIn(viewer, "z@example.test");
+    assert.equal((await viewer("/api/managed/groups/move", { moves: [{ group: "Mine", deviceIds: [] }] })).status, 403);
+    assert.equal((await viewer(`/api/managed/groups/${labs.id}`, undefined, "DELETE")).status, 403);
+    assert.equal((await withKey(`/api/managed/groups/${labs.id}`, { name: "Labs 2" }, "PATCH")).status, 200);
+    assert.equal((await withKey(`/api/managed/groups/${labs.id}`, undefined, "DELETE")).status, 200);
+    assert.equal((await withKey(`/api/managed/groups/${labs.id}`, undefined, "DELETE")).status, 404);
   } finally {
     const closed = new Promise((r) => server.once("exit", r));
     server.kill();

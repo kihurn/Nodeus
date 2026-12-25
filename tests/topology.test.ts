@@ -24,6 +24,21 @@ const big = [
 ];
 
 describe("topology levels", () => {
+  it("can show groups instead of places, switches without one last", () => {
+    const devices = [
+      dev("core", { role: "core", floor: "G" }),
+      dev("a", { parent_device_id: "core" }),
+      dev("b", { building: "sb", group_name: "Labs", parent_device_id: "core" }),
+      dev("c", { group_name: "Labs", effective: "down" }),
+    ];
+    const all = buildTopology(devices, {}, { byGroup: true });
+    assert.deepEqual(all.tiles.map((t) => [t.title, t.devices.length, t.status]), [["Labs", 2, "down"], ["No group", 2, "up"]]);
+    const labs = buildTopology(devices, { group: "Labs" }, { byGroup: true });
+    assert.deepEqual(labs.tiles.map((t) => t.id), ["c", "b"]);
+    assert.deepEqual(labs.upper[0].map((t) => t.id), ["core"]);
+    assert.deepEqual(buildTopology(devices, { group: "" }, { byGroup: true }).tiles.map((t) => t.id), ["a"]);
+  });
+
   it("shows places, not switches, however many switches there are", () => {
     const campus = buildTopology(big, {});
     assert.equal(campus.tiles.length, 40);

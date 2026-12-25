@@ -8,6 +8,7 @@ import {
   HERE,
   inScope,
   isProblem,
+  NO_GROUP,
   placeTiles,
   TILE,
   type LinkTone,
@@ -71,6 +72,7 @@ export function TopologyView({
   onSelectDevice,
 }: TopologyViewProps) {
   const [scope, setScope] = useState<TopologyScope>({});
+  const [byGroup, setByGroup] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -87,7 +89,9 @@ export function TopologyView({
 
   // Only when a building is opened: a poll must not reset the level the user chose
   useEffect(() => {
-    if (focusedBuildingCode) open({ building: focusedBuildingCode });
+    if (!focusedBuildingCode) return;
+    setByGroup(false);
+    open({ building: focusedBuildingCode });
   }, [focusedBuildingCode]);
 
   useLayoutEffect(() => {
@@ -100,8 +104,8 @@ export function TopologyView({
   }, []);
 
   const picture = useMemo(
-    () => buildTopology(devices, scope, { problemsOnly, limit }),
-    [devices, scope, problemsOnly, limit],
+    () => buildTopology(devices, scope, { problemsOnly, limit, byGroup }),
+    [devices, scope, problemsOnly, limit, byGroup],
   );
   const { placed, links, strokes, tileWidth, height } = useMemo(() => placeTiles(picture, width), [picture, width]);
   const problems = useMemo(
@@ -122,6 +126,7 @@ export function TopologyView({
   if (scope.floor !== undefined) {
     path.push({ label: floorLabel(scope.floor), scope: { building: scope.building, floor: scope.floor } });
   }
+  if (scope.group !== undefined) path.push({ label: scope.group || NO_GROUP, scope: { group: scope.group } });
   if (scope.role !== undefined) path.push({ label: ROLE_PLURAL_LABELS[scope.role], scope });
 
   const pick = (tile: TopologyTile) => {
@@ -162,6 +167,26 @@ export function TopologyView({
               Core Drop Simulation Active
             </span>
           )}
+          {devices.some((d) => d.group) && (
+            <div role="group" aria-label="Arrange by" className="flex rounded-md border border-[#c4c4ca] bg-[#e9e9eb] p-0.5">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  aria-pressed={byGroup === v}
+                  onClick={() => {
+                    setByGroup(v);
+                    open({});
+                  }}
+                  className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
+                    byGroup === v ? "bg-[#ffffff] text-[#21201e] shadow-sm" : "text-[#54514b] hover:text-[#21201e]"
+                  }`}
+                >
+                  {v ? "Groups" : "Places"}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             aria-pressed={problemsOnly}
@@ -187,7 +212,7 @@ export function TopologyView({
           <div ref={canvasRef} className="relative" style={{ height }}>
             {width > 0 && (
               <>
-                <svg key={JSON.stringify(scope)} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
+                <svg key={JSON.stringify([scope, byGroup])} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
                   {strokes.map((s) => (
                     <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
                       <path d={s.d} stroke="#f0f0f1" strokeWidth={4} />

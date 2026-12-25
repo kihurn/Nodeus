@@ -13,6 +13,7 @@ import {
   type Collector,
 } from "./collector.js";
 import { diffLines, listBackups, listVersions, oxidizedConfigured, readVersion, requestBackup } from "./configs.js";
+import { createGroup, deleteGroup, GroupError, listGroups, moveToGroups, renameGroup } from "./groups.js";
 import { netboxConfigured, netboxState, retireInNetbox, syncNetbox } from "./netbox.js";
 import { getServerDataMode, listManagedDevices } from "./discovery/db.js";
 import { listAuditEvents, recordAuditEvent } from "./security-audit.js";
@@ -40,6 +41,7 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
     const body = JSON.stringify({
       dataMode: getServerDataMode(),
       devices: listLiveDevices(),
+      groups: listGroups(),
       latency: latencyHistory(),
       collector: collector
         ? { pingSeconds: collector.pingSeconds, sshSeconds: collector.sshSeconds, error: collector.lastError }
@@ -111,6 +113,37 @@ export function registerDeviceRoutes(app: Router, deps: DeviceRouteDeps): void {
     await requestBackup(name);
     res.json({ ok: true });
   });
+
+  // --- Switch groups ---
+  const groupChange =
+    (action: string, change: (req: Request) => string | null) => (req: Request, res: Response) => {
+      let target: string | null;
+      try {
+        target = change(req);
+      } catch (err) {
+        if (err instanceof GroupError) return void res.status(400).json({ error: err.message });
+        throw err;
+      }
+      if (target === null) return void res.status(404).json({ error: "No such group." });
+      const user = userOf(req);
+      recordAuditEvent({
+        actorUserId: user.id,
+        actorEmail: user.email,
+        action,
+        target,
+        ipAddress: deps.getClientIp(req),
+        outcome: "success",
+      });
+      res.json({ ok: true });
+    };
+  app.post("/api/managed/groups", ...engineer, groupChange("group_created", (req) => createGroup(req.body?.name, req.body?.deviceIds)));
+  app.post("/api/managed/groups/move", ...engineer, groupChange("group_switches_moved", (req) => {
+    const moved = moveToGroups(req.body?.moves);
+    const [first, ...more] = req.body.moves as Array<{ group: string | null }>;
+    return `${moved} to ${more.length ? `${more.length + 1} groups` : (first.group ?? "no group")}`;
+  }));
+  app.patch("/api/managed/groups/:id", ...engineer, groupChange("group_renamed", (req) => renameGroup(String(req.params.id), req.body?.name)));
+  app.delete("/api/managed/groups/:id", ...engineer, groupChange("group_deleted", (req) => deleteGroup(String(req.params.id))));
 
   app.post("/api/managed/devices/:id/:action", ...engineer, async (req: Request, res: Response) => {
     const id = String(req.params.id);

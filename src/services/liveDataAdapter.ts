@@ -37,6 +37,7 @@ export interface ManagedDeviceApiRow {
   parent_device_id: string | null;
   effective: string;
   down_behind: string | null;
+  group_name?: string | null;
   health: {
     last_ping_at: string | null;
     latency_ms: number | null;
@@ -57,7 +58,13 @@ export interface ManagedDeviceApiRow {
   } | null;
 }
 
+export interface SwitchGroup {
+  id: string;
+  name: string;
+}
+
 export interface LiveDevicesResponse {
+  groups: SwitchGroup[];
   devices: ManagedDeviceApiRow[];
   latency: Array<{ at: number; avg_ms: number | null; p95_ms: number | null; loss_pct: number }>;
   collector: { pingSeconds: number; sshSeconds: number; error: string | null } | null;
@@ -134,6 +141,7 @@ export function toSwitchDevice(row: ManagedDeviceApiRow): SwitchDevice {
       room: "",
       mapNodeId: row.id,
     },
+    group: row.group_name ?? undefined,
     capabilities: { snmpEnabled: false },
     ping: {
       status: pingStatus,

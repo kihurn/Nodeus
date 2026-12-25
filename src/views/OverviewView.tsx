@@ -119,7 +119,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("all")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 border-[#d7d7db]"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 border-[#d7d7db]"
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Total Fleet</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
@@ -137,7 +137,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("up")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors"
           >
             <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#6e6a62]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-beat" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("degraded")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 border-[#d7d7db]"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 border-[#d7d7db]"
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Degraded</p>
             <p
@@ -166,7 +166,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("down")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors lg:border-t-0"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors lg:border-t-0"
           >
             <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#6e6a62]">
               {overview.downCount > 0 && (
@@ -186,7 +186,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onFilterDevicesByStatus("all")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 sm:border-t lg:border-t-0 border-[#d7d7db]"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors border-r sm:border-r-0 sm:border-t lg:border-t-0 border-[#d7d7db]"
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Avg RTT</p>
             <p
@@ -203,7 +203,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigateTab("ai-diagnostics")}
-            className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors sm:border-t lg:border-t-0 border-[#d7d7db]"
+            className="flex flex-col items-start text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors sm:border-t lg:border-t-0 border-[#d7d7db]"
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Open Alerts</p>
             <p

@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Filter, Search, Wrench, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Filter, GripVertical, Search, Wrench, X } from "lucide-react";
 import { AcknowledgeModal } from "../components/AcknowledgeModal";
 import { useAppInfo } from "../components/AppContext";
 import { MaintenanceForm } from "../components/MaintenanceForm";
 import { Modal } from "../components/Modal";
+import { DRAG_TYPE, GroupDialog, SwitchGroups, type GroupActions } from "../components/SwitchGroups";
 import { ActionError, useAction } from "../hooks/useAction";
 import { DeviceInspectorDrawer } from "../components/DeviceInspectorDrawer";
 import { NetworkDeviceIcon } from "../components/NetworkDeviceIcon";
 import { DeviceStateBadges, StatusLabel } from "../components/StatusLabel";
 import { MiniRttSparkline } from "../components/TelemetryCharts";
+import type { SwitchGroup } from "../services/liveDataAdapter";
+import { NO_GROUP } from "../services/topology";
 import type {
   BuildingCode,
   CampusFloor,
@@ -22,6 +25,9 @@ import { formatRelativeTime } from "../utils/time";
 
 interface DevicesViewProps {
   devices: SwitchDevice[];
+  /** Absent for the sample data */
+  groups?: SwitchGroup[];
+  groupActions: GroupActions;
   selectedBuildingCode: BuildingCode | null;
   selectedFloor: CampusFloor | null;
   selectedStatusFilter: DeviceStatus | "all";
@@ -54,6 +60,9 @@ const ROLES: DeviceRole[] = [
   "ap",
 ];
 
+/** Rows drawn at once: thousands make every click slow */
+const PAGE = 200;
+
 type FilterStatus = EffectiveDeviceStatus | "all";
 type SortField = "device" | "location" | "status" | "rtt";
 type SortDir = "asc" | "desc";
@@ -70,6 +79,8 @@ const STATUS_SORT_RANK: Record<EffectiveDeviceStatus, number> = {
 
 export function DevicesView({
   devices,
+  groups,
+  groupActions,
   selectedBuildingCode,
   selectedFloor,
   selectedStatusFilter,
@@ -95,6 +106,11 @@ export function DevicesView({
   const [maintTarget, setMaintTarget] = useState<SwitchDevice | null>(null);
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
   const { canOperate } = useAppInfo();
+  const [groupFilter, setGroupFilter] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [newGroupFor, setNewGroupFor] = useState<string[] | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const canGroup = canOperate && groups !== undefined;
   const action = useAction();
   const buildings = useMemo(
     () => [...new Map(devices.map((d) => [d.location.buildingCode, d.location.building]))],
@@ -136,18 +152,19 @@ export function DevicesView({
   const filteredDevices = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return devices.filter((d) => {
+      if (groupFilter !== null && (d.group ?? "") !== groupFilter) return false;
       if (effectiveBuilding !== "all" && d.location.buildingCode !== effectiveBuilding) return false;
       if (effectiveFloor !== "all" && d.location.floor !== effectiveFloor) return false;
       if (effectiveRole !== "all" && d.role !== effectiveRole) return false;
       if (effectiveStatus !== "all" && d.effectiveStatus !== effectiveStatus) return false;
       if (q) {
         const hay =
-          `${d.hostname} ${d.ip} ${d.role} ${d.vendor} ${d.model} ${d.location.building} ${d.location.room}`.toLowerCase();
+          `${d.hostname} ${d.ip} ${d.role} ${d.vendor} ${d.model} ${d.location.building} ${d.location.room} ${d.group ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [devices, effectiveBuilding, effectiveFloor, effectiveRole, effectiveStatus, searchText]);
+  }, [devices, groupFilter, effectiveBuilding, effectiveFloor, effectiveRole, effectiveStatus, searchText]);
 
   const sortedDevices = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -175,6 +192,14 @@ export function DevicesView({
     return list;
   }, [filteredDevices, sortField, sortDir]);
 
+  const shownDevices = useMemo(() => sortedDevices.slice(0, limit), [sortedDevices, limit]);
+
+  // Only what passes the filters can move, so no hidden switch goes along
+  const pickedIds = sortedDevices.filter((d) => picked.has(d.id)).map((d) => d.id);
+  const moveTo = async (group: string | null, deviceIds: string[]) => {
+    if (deviceIds.length && (await action.run(() => groupActions.move([{ group, deviceIds }])))) setPicked(new Set());
+  };
+
   const activeDrawerDevice = useMemo(
     () => (selectedDeviceId ? devices.find((d) => d.id === selectedDeviceId) ?? null : null),
     [devices, selectedDeviceId],
@@ -182,6 +207,7 @@ export function DevicesView({
 
   const hasFilters = Boolean(
     searchText ||
+      groupFilter !== null ||
       effectiveBuilding !== "all" ||
       effectiveFloor !== "all" ||
       effectiveRole !== "all" ||
@@ -190,6 +216,7 @@ export function DevicesView({
 
   const handleResetFilters = () => {
     setSearchText("");
+    setGroupFilter(null);
     setBuildingFilter("all");
     setFloorFilter("all");
     setRoleFilter("all");
@@ -210,19 +237,19 @@ export function DevicesView({
 
       const key = e.key.toLowerCase();
       if (key === "j" || key === "k") {
-        if (sortedDevices.length === 0) return;
+        if (shownDevices.length === 0) return;
         e.preventDefault();
         const currentId = focusedDeviceId ?? selectedDeviceId;
-        const idx = currentId ? sortedDevices.findIndex((d) => d.id === currentId) : -1;
+        const idx = currentId ? shownDevices.findIndex((d) => d.id === currentId) : -1;
         const nextIdx =
           key === "j"
             ? idx < 0
               ? 0
-              : Math.min(sortedDevices.length - 1, idx + 1)
+              : Math.min(shownDevices.length - 1, idx + 1)
             : idx < 0
-              ? sortedDevices.length - 1
+              ? shownDevices.length - 1
               : Math.max(0, idx - 1);
-        const nextDev = sortedDevices[nextIdx];
+        const nextDev = shownDevices[nextIdx];
         if (nextDev) {
           setFocusedDeviceId(nextDev.id);
           rowRefs.current[nextDev.id]?.scrollIntoView({ block: "nearest" });
@@ -236,7 +263,7 @@ export function DevicesView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sortedDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget, maintTarget]);
+  }, [shownDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget, maintTarget]);
 
   const nowMs = Date.now();
 
@@ -356,6 +383,17 @@ export function DevicesView({
         </div>
       </section>
 
+      {groups && (
+        <SwitchGroups
+          devices={devices}
+          groups={groups}
+          active={groupFilter}
+          onPick={setGroupFilter}
+          actions={canGroup ? groupActions : undefined}
+          onDrop={(group, ids) => void moveTo(group, ids)}
+        />
+      )}
+
       <ActionError error={action.error} />
 
       <section
@@ -378,6 +416,21 @@ export function DevicesView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#d7d7db] bg-[#e9e9eb]/65 text-[11px] font-medium text-[#54514b]">
+                  {canGroup && (
+                    <th className="w-0 py-2.5 pl-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select all ${sortedDevices.length}`}
+                        title={`Select all ${sortedDevices.length}`}
+                        checked={pickedIds.length === sortedDevices.length}
+                        ref={(el) => {
+                          if (el) el.indeterminate = pickedIds.length > 0 && pickedIds.length < sortedDevices.length;
+                        }}
+                        onChange={(e) => setPicked(new Set(e.target.checked ? sortedDevices.map((d) => d.id) : []))}
+                        className="ml-4 block accent-[#21201e]"
+                      />
+                    </th>
+                  )}
                   <th className="py-2.5 px-4">
                     <button
                       type="button"
@@ -422,7 +475,7 @@ export function DevicesView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#d7d7db]/60 text-xs">
-                {sortedDevices.map((d) => {
+                {shownDevices.map((d) => {
                   const selected = d.id === selectedDeviceId;
                   const focused = d.id === focusedDeviceId && !selected;
                   const parent = d.uplinkParentId ? deviceById.get(d.uplinkParentId) : undefined;
@@ -451,6 +504,34 @@ export function DevicesView({
                               : "hover:bg-[#e9e9eb]/50"
                       }`}
                     >
+                      {canGroup && (
+                        <td className="w-0 py-2.5 pl-4" onClick={(e) => e.stopPropagation()}>
+                          <label
+                            draggable
+                            title="Drag to a group"
+                            onDragStart={(e) => {
+                              const ids = picked.has(d.id) ? pickedIds : [d.id];
+                              e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
+                              e.dataTransfer.effectAllowed = "move";
+                            }}
+                            className="flex cursor-grab items-center gap-0.5"
+                          >
+                            <GripVertical className="h-3.5 w-3.5 text-[#9a968e]" aria-hidden="true" />
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${d.hostname}`}
+                              checked={picked.has(d.id)}
+                              onChange={(e) => {
+                                const next = new Set(picked);
+                                if (e.target.checked) next.add(d.id);
+                                else next.delete(d.id);
+                                setPicked(next);
+                              }}
+                              className="accent-[#21201e]"
+                            />
+                          </label>
+                        </td>
+                      )}
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
                           <NetworkDeviceIcon
@@ -483,6 +564,11 @@ export function DevicesView({
                           {d.location.building} · {floorLabel(d.location.floor)}
                         </div>
                         <div className="font-mono text-[10px] text-[#6e6a62]">{d.location.room}</div>
+                        {d.group && (
+                          <span className="mt-0.5 inline-block rounded-full border border-[#d7d7db] bg-[#f0f0f1] px-1.5 py-0.5 text-[10px] text-[#54514b]">
+                            {d.group}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-2.5 px-3">
@@ -577,10 +663,58 @@ export function DevicesView({
             <span className="tabular-nums">
               {filteredDevices.length} {filteredDevices.length === 1 ? "device" : "devices"}
             </span>
+            {sortedDevices.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + PAGE)}
+                className="rounded-md border border-[#c4c4ca] bg-white px-3 py-1 font-sans text-xs font-medium text-[#21201e] hover:bg-[#e9e9eb]"
+              >
+                Show more ({sortedDevices.length - limit} left)
+              </button>
+            )}
             <span>J/K Navigate · ↵ Inspect · Esc Clear</span>
           </div>
         )}
       </section>
+
+      {canGroup && pickedIds.length > 0 && (
+        <div className="nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-[#21201e] bg-[#21201e] px-4 py-2.5 text-xs text-white shadow-xl">
+          <span className="tabular-nums">{pickedIds.length} selected</span>
+          <select
+            aria-label="Move to group"
+            value=""
+            disabled={action.busy}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "new") setNewGroupFor(pickedIds);
+              else void moveTo(v === "none" ? null : v.slice(2), pickedIds);
+            }}
+            className="max-w-56 rounded-md border border-[#54514b] bg-[#36332f] px-2 py-1 text-white"
+          >
+            <option value="" disabled>Move to…</option>
+            <option value="new">New group…</option>
+            {groups.map((g) => (
+              <option key={g.id} value={`g:${g.name}`}>{g.name}</option>
+            ))}
+            <option value="none">{NO_GROUP}</option>
+          </select>
+          <button type="button" onClick={() => setPicked(new Set())} className="font-medium text-[#d7d7db] hover:text-white">
+            Clear
+          </button>
+        </div>
+      )}
+
+      {newGroupFor && (
+        <GroupDialog
+          deviceIds={newGroupFor}
+          actions={groupActions}
+          onClose={() => setNewGroupFor(null)}
+          onDone={() => {
+            setNewGroupFor(null);
+            setPicked(new Set());
+          }}
+        />
+      )}
 
       <DeviceInspectorDrawer
         device={activeDrawerDevice}

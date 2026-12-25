@@ -196,6 +196,8 @@ export interface SwitchDevice {
   acknowledgement?: AcknowledgementInfo;
   maintenance?: MaintenanceWindow;
   location: CampusLocation;
+  /** Name of the group people put it in */
+  group?: string;
   capabilities: DeviceCapabilities;
   ping: PingTelemetry;
   ssh: SshTelemetry;

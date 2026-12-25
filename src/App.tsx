@@ -24,7 +24,9 @@ import {
   getIdleSimulationState,
   toStateChanges,
   toSwitchDevice,
+  type SwitchGroup,
 } from "./services/liveDataAdapter";
+import type { GroupActions } from "./components/SwitchGroups";
 import {
   loadDemoDataService,
   setLiveDevices,
@@ -107,6 +109,7 @@ export function App() {
 
   const [overview, setOverview] = useState<OverviewSummary | null>(null);
   const [devices, setDevices] = useState<SwitchDevice[]>([]);
+  const [switchGroups, setSwitchGroups] = useState<SwitchGroup[]>([]);
   const [incidents, setIncidents] = useState<AiIncident[]>([]);
   const [configSnapshots, setConfigSnapshots] = useState<SwitchConfigSnapshot[]>([]);
   const [driftFindings, setDriftFindings] = useState<DriftFinding[]>([]);
@@ -210,6 +213,7 @@ export function App() {
       const liveIncidents = buildLiveIncidents(liveDevices, since);
       setDevices(liveDevices);
       setLiveDevices(liveDevices);
+      setSwitchGroups(live.groups);
       setIncidents(liveIncidents);
       setConfigSnapshots([]);
       setDriftFindings([]);
@@ -313,6 +317,15 @@ export function App() {
     () => simulate((demo) => demo.advanceSimulationToHard()),
     [simulate],
   );
+  /** A change on the server, then fresh data. Failures throw. */
+  const liveChange = async (path: string, method: string, body?: object) => {
+    const res = await apiFetch(`/api/managed/${path}`, { method, body: body && JSON.stringify(body) });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      throw new Error(err.message ?? err.error ?? `Request failed (HTTP ${res.status}).`);
+    }
+    await loadLiveWorkspace();
+  };
   /** Device actions: the server when live, the sample service in demo mode. Failures throw. */
   const deviceAction = async (
     id: string,
@@ -322,15 +335,13 @@ export function App() {
   ) => {
     if (isSandbox) throw new Error("The sample data is read-only.");
     if (isDemoActive) return demoAction(sample);
-    const res = await apiFetch(`/api/managed/devices/${encodeURIComponent(id)}/${action}`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      throw new Error(err.message ?? err.error ?? `Request failed (HTTP ${res.status}).`);
-    }
-    await loadLiveWorkspace();
+    await liveChange(`devices/${encodeURIComponent(id)}/${action}`, "POST", body);
+  };
+  const groupActions: GroupActions = {
+    create: (name, deviceIds) => liveChange("groups", "POST", { name, deviceIds }),
+    move: (moves) => liveChange("groups/move", "POST", { moves }),
+    rename: (id, name) => liveChange(`groups/${encodeURIComponent(id)}`, "PATCH", { name }),
+    remove: (id) => liveChange(`groups/${encodeURIComponent(id)}`, "DELETE"),
   };
   const handleRunDiagnostic = (id: string) =>
     deviceAction(id, "check", {}, (demo) => demo.runManualDiagnostic(id));
@@ -681,6 +692,8 @@ export function App() {
         ) : (
           <DevicesView
             devices={displayDevices}
+            groups={isDemoActive ? undefined : switchGroups}
+            groupActions={groupActions}
             selectedBuildingCode={selectedBuildingCode}
             selectedFloor={selectedFloor}
             selectedStatusFilter={selectedStatusFilter}

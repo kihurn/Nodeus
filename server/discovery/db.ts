@@ -62,6 +62,7 @@ export interface ManagedDeviceRow {
   manual_notes: string | null;
   polling_enabled: number;
   source: string;
+  group_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -219,6 +220,11 @@ export function initDiscoverySchema(): void {
     CREATE INDEX IF NOT EXISTS idx_managed_devices_batch
       ON managed_devices (approved_batch_id);
 
+    CREATE TABLE IF NOT EXISTS device_groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE
+    );
+
     CREATE TABLE IF NOT EXISTS managed_links (
       id TEXT PRIMARY KEY,
       source_device_id TEXT NOT NULL,
@@ -326,7 +332,7 @@ export function initDiscoverySchema(): void {
     );
   `);
   // Columns added after the first release. imported_json keeps a switch as it was on the imported list.
-  for (const column of ["imported_json TEXT", "netbox_id INTEGER", "netbox_added INTEGER"]) {
+  for (const column of ["imported_json TEXT", "netbox_id INTEGER", "netbox_added INTEGER", "group_id TEXT"]) {
     const name = column.split(" ")[0];
     if (!db.prepare(`SELECT 1 FROM pragma_table_info('managed_devices') WHERE name = ?`).get(name)) {
       db.exec(`ALTER TABLE managed_devices ADD COLUMN ${column}`);
@@ -593,7 +599,11 @@ export function countPendingCandidates(): number {
 
 export function listManagedDevices(): ManagedDeviceRow[] {
   return db
-    .prepare(`SELECT * FROM managed_devices ORDER BY hostname ASC`)
+    .prepare(
+      `SELECT d.*, g.name AS group_name
+       FROM managed_devices d LEFT JOIN device_groups g ON g.id = d.group_id
+       ORDER BY d.hostname ASC`,
+    )
     .all() as ManagedDeviceRow[];
 }
 
