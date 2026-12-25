@@ -164,7 +164,7 @@ export function PlaceholderView({
   };
 
   return (
-    <div className="space-y-6 nodeus-fade-up">
+    <div className="space-y-6">
       {/* Header Summary Card */}
       <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 max-w-2xl">
@@ -229,7 +229,7 @@ export function PlaceholderView({
           </p>
         </section>
       ) : (
-        <div className="space-y-4">
+        <div className="nodeus-stagger space-y-4">
           {incidents.map((inc) => {
             const isAck = Boolean(inc.acknowledgement?.acknowledged);
             const isFocused = activeIncident?.id === inc.id && Boolean(selectedIncidentId);

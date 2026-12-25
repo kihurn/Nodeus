@@ -51,7 +51,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
   const warningCount = filtered.filter((e) => e.severity === "warning").length;
 
   return (
-    <div className="space-y-5 nodeus-fade-up">
+    <div className="space-y-5">
       {/* Header + Event Volume Chart */}
       <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
         <div className="lg:col-span-6 space-y-1">

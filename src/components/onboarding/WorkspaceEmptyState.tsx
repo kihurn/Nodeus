@@ -52,9 +52,9 @@ export function WorkspaceEmptyState({
   const { Icon } = config;
 
   return (
-    <div className="rounded-lg border border-[#e8e8ec] bg-white px-6 py-12 text-center space-y-4">
+    <div className="rounded-lg border border-[#e8e8ec] bg-white nodeus-stagger px-6 py-12 text-center space-y-4">
       <div className="mx-auto h-10 w-10 rounded-lg border border-[#e8e8ec] bg-[#fafafa] flex items-center justify-center">
-        <Icon className="h-5 w-5 text-[#52525b]" aria-hidden="true" />
+        <Icon className="h-5 w-5 text-[#52525b] nodeus-status-degraded" aria-hidden="true" />
       </div>
       <div className="max-w-md mx-auto space-y-1.5">
         <h2 className="text-sm font-semibold text-[#0e0e10]">{config.title}</h2>

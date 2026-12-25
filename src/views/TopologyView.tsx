@@ -54,7 +54,7 @@ function tileClasses(status: EffectiveDeviceStatus, selected: boolean): string {
 
 function StatusBar({ devices }: { devices: SwitchDevice[] }) {
   return (
-    <span className="mt-1.5 flex h-1 gap-px overflow-hidden rounded-full" aria-hidden="true">
+    <span className="nodeus-bar-slide mt-1.5 flex h-1 gap-px overflow-hidden rounded-full" aria-hidden="true">
       {BAR.map(([states, color]) => {
         const n = devices.filter((d) => states.includes(d.effectiveStatus)).length;
         return n > 0 && <span key={color} className={`${color} min-w-1`} style={{ flexGrow: n, flexBasis: 0 }} />;
@@ -187,7 +187,7 @@ export function TopologyView({
           <div ref={canvasRef} className="relative" style={{ height }}>
             {width > 0 && (
               <>
-                <svg width={width} height={height} className="pointer-events-none absolute inset-0" aria-hidden="true">
+                <svg key={JSON.stringify(scope)} width={width} height={height} className="nodeus-fade-in pointer-events-none absolute inset-0" aria-hidden="true">
                   {strokes.map((s) => (
                     <g key={s.key} fill="none" stroke={LINE[s.tone].color}>
                       <path d={s.d} stroke="#f0f0f1" strokeWidth={4} />
@@ -199,7 +199,7 @@ export function TopologyView({
                     <path key={`${l.from}>${l.to}`} d={l.d} fill="none" stroke="#21201e" strokeWidth={2} />
                   ))}
                 </svg>
-                {placed.map(({ tile, x, y }) => (
+                {placed.map(({ tile, x, y, row }) => (
                   <button
                     key={tile.id}
                     type="button"
@@ -210,8 +210,10 @@ export function TopologyView({
                     onBlur={() => setPointed(null)}
                     title={tile.title}
                     aria-pressed={tile.deviceId ? tile.deviceId === selectedId : undefined}
-                    style={{ left: x, top: y, width: tileWidth, height: TILE.height }}
-                    className={`absolute flex items-center gap-2.5 rounded-lg border px-2.5 text-left transition-colors ${tileClasses(
+                    style={{ left: x, top: y, width: tileWidth, height: TILE.height, animationDelay: `${Math.min(row, 6) * 40}ms` }}
+                    className={`nodeus-rise nodeus-lift absolute flex items-center gap-2.5 rounded-lg border px-2.5 text-left ${
+                      tile.status === "down" ? "nodeus-alarm" : ""
+                    } ${tileClasses(
                       tile.status,
                       tile.deviceId !== undefined && tile.deviceId === selectedId,
                     )}`}

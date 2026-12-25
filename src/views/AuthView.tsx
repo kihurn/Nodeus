@@ -227,7 +227,7 @@ export function AuthView({
           <NodeusLogo tone="light" />
         </div>
 
-        <div className="w-full max-w-[420px] rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth p-7 sm:p-8 space-y-6">
+        <div key={step} className="nodeus-rise w-full max-w-[420px] rounded-lg border border-[#d7d7db] bg-white nodeus-card-depth p-7 sm:p-8 space-y-6">
           {step === "two-factor" ? (
             <>
               <div className="space-y-1.5">

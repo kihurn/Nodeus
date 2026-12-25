@@ -61,7 +61,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
   const nowMs = Date.now();
 
   return (
-    <div className="space-y-5 nodeus-fade-up">
+    <div className="space-y-5">
       {/* KPI Summary + Compact Category Bars */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">

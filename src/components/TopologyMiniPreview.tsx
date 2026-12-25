@@ -12,9 +12,9 @@ interface TopologyMiniPreviewProps {
 const MAX_BUILDINGS = 9;
 
 const DOT: Record<BuildingHealthSummary["status"], string> = {
-  down: "bg-[#dc2626]",
-  degraded: "bg-[#d97706]",
-  up: "bg-[#059669]",
+  down: "bg-[#dc2626] nodeus-beat nodeus-beat-fast",
+  degraded: "bg-[#d97706] nodeus-beat",
+  up: "bg-[#059669] nodeus-beat",
   unknown: "bg-[#9a968e]",
 };
 
@@ -27,7 +27,7 @@ export function TopologyMiniPreview({
 }: TopologyMiniPreviewProps) {
   const cores = devices.filter((d) => d.role === "core");
   const shown = buildings.length > MAX_BUILDINGS ? buildings.slice(0, MAX_BUILDINGS - 1) : buildings;
-  const tile = "min-w-0 rounded-lg border border-[#d7d7db] bg-white px-3 py-2 text-left transition-colors hover:border-[#6e6a62]";
+  const tile = "nodeus-lift min-w-0 rounded-lg border border-[#d7d7db] bg-white px-3 py-2 text-left transition-colors hover:border-[#6e6a62]";
 
   return (
     <div className="w-full space-y-2">
@@ -39,7 +39,7 @@ export function TopologyMiniPreview({
           <span className="block truncate text-[11px] text-[#54514b]">Core · {countLine(cores)}</span>
         </button>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="nodeus-stagger grid grid-cols-2 gap-2 sm:grid-cols-3">
         {shown.map((b) => (
           <button
             key={b.buildingCode}

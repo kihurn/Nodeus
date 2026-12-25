@@ -138,7 +138,7 @@ export function StatusLabel({ status, label, compact = false, past = false }: St
         } ${classes}`}
       >
         <span
-          className={`h-1.5 w-1.5 rounded-full shrink-0 ${dot}`}
+          className={`h-1.5 w-1.5 rounded-full shrink-0 ${dot} ${past ? "" : "nodeus-beat"}`}
           aria-hidden="true"
         />
         <span>{label ?? text}</span>
@@ -157,7 +157,7 @@ export function StatusLabel({ status, label, compact = false, past = false }: St
     >
       {isDown ? (
         <span className="relative inline-flex h-2 w-2 items-center justify-center shrink-0" aria-hidden="true">
-          <span className={`h-1.5 w-1.5 rounded-full bg-[#dc2626] ${past ? "" : "nodeus-status-down"}`} />
+          <span className={`h-1.5 w-1.5 rounded-full bg-[#dc2626] ${past ? "" : "nodeus-beat nodeus-beat-fast"}`} />
         </span>
       ) : isDeg ? (
         <Icon

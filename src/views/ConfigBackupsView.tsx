@@ -56,7 +56,7 @@ export function ConfigBackupsView({
   const nowMs = Date.now();
 
   return (
-    <div className="space-y-5 nodeus-fade-up">
+    <div className="space-y-5">
       {/* Header Strip */}
       <section className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
@@ -121,7 +121,7 @@ export function ConfigBackupsView({
             </div>
           </div>
 
-          <div className="divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
+          <div className="nodeus-stagger divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
             {filteredSnapshots.length === 0 ? (
               <p className="p-4 text-xs text-[#6e6a62]">No matching snapshots found.</p>
             ) : (

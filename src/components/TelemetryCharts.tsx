@@ -144,7 +144,7 @@ export function CampusLatencyAreaChart({
     <div className="relative">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className={`w-full select-none cursor-crosshair ${compact ? "h-[228px]" : "h-[168px]"}`}
+        className={`nodeus-draw w-full select-none cursor-crosshair ${compact ? "h-[228px]" : "h-[168px]"}`}
         role="img"
         aria-label="24-hour campus latency and packet loss trend"
         onMouseMove={handleMouseMove}
@@ -502,7 +502,7 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
     <div className="relative">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-40 select-none cursor-crosshair"
+        className="nodeus-draw w-full h-40 select-none cursor-crosshair"
         role="img"
         aria-label="24-point ICMP round-trip latency history"
         onMouseMove={handleMouseMove}
@@ -699,7 +699,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
     <div className="relative">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-40 select-none cursor-crosshair"
+        className="nodeus-draw w-full h-40 select-none cursor-crosshair"
         role="img"
         aria-label="SNMPv3 interface throughput in Mbps"
         onMouseMove={handleMouseMove}

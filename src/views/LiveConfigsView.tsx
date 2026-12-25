@@ -170,7 +170,7 @@ export function LiveConfigsView({ devices }: { devices: SwitchDevice[] }) {
         {backups?.length === 0 && (
           <p className="p-4 text-xs text-[#6e6a62]">No backups yet. New devices are picked up from NetBox.</p>
         )}
-        <ul className="divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
+        <ul className="nodeus-stagger divide-y divide-[#d7d7db]/70 max-h-[620px] overflow-y-auto">
           {backups?.map((b) => (
             <li key={b.name}>
               <button

@@ -12,7 +12,7 @@ export function NodeusLogo({
   const isDark = tone === "dark";
 
   return (
-    <span className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}>
+    <span className={`flex w-fit items-center gap-2.5 shrink-0 ${className}`}>
       <img
         src="/icon.svg"
         alt="Nodeus"

@@ -292,7 +292,7 @@ export function ReportsSettingsView({
     aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
 
   return (
-    <div className="space-y-6 nodeus-fade-up">
+    <div className="space-y-6">
       <div role="tablist" aria-label="Settings" className="flex flex-wrap gap-1 border-b border-[#d7d7db]">
         {SETTINGS_TABS.filter((t) => t.id !== "sample" || !isLive).map((t) => (
           <button

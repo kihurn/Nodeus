@@ -569,7 +569,7 @@ export function OnboardingWizard({
 
         {/* STEP 1: Network Scope & Naming Convention */}
         {!needsMfa && step === 1 && (
-          <div className="space-y-5">
+          <div className="nodeus-stagger space-y-5">
             <div className="space-y-1.5">
               <label htmlFor="site-name-input" className="text-xs font-semibold text-[#0e0e10]">
                 Site name
@@ -816,7 +816,7 @@ export function OnboardingWizard({
 
         {/* STEP 2: Read-Only Credentials & 1-Host Seed Preflight */}
         {!needsMfa && step === 2 && (
-          <div className="space-y-5">
+          <div className="nodeus-stagger space-y-5">
             <div className="rounded-md border border-[#fcbd1c]/60 bg-[#fffbeb] px-4 py-3 text-xs text-[#78350f] flex items-start gap-2.5">
               <Lock className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="leading-relaxed">
@@ -995,7 +995,7 @@ export function OnboardingWizard({
 
         {/* STEP 3: One-Push Network Scan */}
         {!needsMfa && step === 3 && (
-          <div className="space-y-5">
+          <div className="nodeus-stagger space-y-5">
             <div className="rounded-lg border border-[#e8e8ec] bg-[#fafafa] p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1 max-w-xl">
                 <h3 className="text-sm font-semibold text-[#0e0e10]">Scan the network</h3>
@@ -1134,7 +1134,7 @@ export function OnboardingWizard({
 
         {/* STEP 4: Dry-Run Preview & Smart Approval Triage */}
         {!needsMfa && step === 4 && (
-          <div className="space-y-4">
+          <div className="nodeus-stagger space-y-4">
             <SmartTriagePanel
               candidates={candidates}
               batches={batches}

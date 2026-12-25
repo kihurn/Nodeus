@@ -92,7 +92,7 @@
 }
 
 /*
- * Motion. Healthy things stand still; only a problem moves on its own.
+ * Motion. Healthy things beat slowly, a problem beats fast and red, so it still stands out.
  * transform and opacity only, so nothing is laid out again while it runs.
  */
 :root {
@@ -121,7 +121,42 @@
 
 @keyframes nodeusDrawerIn {
   from {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(var(--from, -100%), 0, 0);
+  }
+}
+
+@keyframes nodeusRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+/* A ring that leaves the dot. Only the ring moves, the dot stays readable */
+@keyframes nodeusBeat {
+  0% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(var(--beat, 3));
+  }
+}
+
+@keyframes nodeusAlarm {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes nodeusDraw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 
@@ -180,6 +215,66 @@
   animation: nodeusViewEnter 180ms var(--ease-ui) backwards;
 }
 
+/*
+ * Opening a page: its sections, table rows and lists come in one after another.
+ * Only the first twelve, so a list of thousands costs nothing. Popups have their own.
+ */
+:is(.nodeus-page > * > :not(.fixed), .nodeus-page tbody tr, .nodeus-stagger > *):nth-child(-n + 12) {
+  animation: nodeusRise 320ms var(--ease-ui) backwards;
+}
+
+:is(.nodeus-page > *, .nodeus-page tbody, .nodeus-stagger) > :nth-child(2) { animation-delay: 40ms; }
+:is(.nodeus-page > *, .nodeus-page tbody, .nodeus-stagger) > :nth-child(3) { animation-delay: 80ms; }
+:is(.nodeus-page > *, .nodeus-page tbody, .nodeus-stagger) > :nth-child(4) { animation-delay: 120ms; }
+:is(.nodeus-page > *, .nodeus-page tbody, .nodeus-stagger) > :nth-child(5) { animation-delay: 160ms; }
+:is(.nodeus-page > *, .nodeus-page tbody, .nodeus-stagger) > :nth-child(n + 6) { animation-delay: 200ms; }
+
+/* One card, or a number that changed (give it the number as key) */
+.nodeus-rise {
+  animation: nodeusRise 320ms var(--ease-ui) backwards;
+}
+
+.nodeus-beat {
+  position: relative;
+}
+
+.nodeus-beat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: nodeusBeat 2.6s ease-out infinite;
+}
+
+.nodeus-beat-fast::after {
+  animation-duration: 1.2s;
+}
+
+/* In a table only problems beat, and only near the top: hundreds of beats slow the page down */
+tbody .nodeus-beat:not(.nodeus-beat-fast)::after,
+tbody tr:nth-child(n + 31) .nodeus-beat::after {
+  animation: none;
+}
+
+/* A card with something down inside. The card must be positioned itself */
+.nodeus-alarm::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid #dc2626;
+  border-radius: 12px;
+  opacity: 0.55;
+  pointer-events: none;
+  animation: nodeusAlarm 1.6s ease-in-out infinite;
+}
+
+.nodeus-draw {
+  animation: nodeusDraw 800ms var(--ease-ui) backwards;
+}
+
 .nodeus-pop-in {
   animation: nodeusPopIn 180ms var(--ease-ui) backwards;
 }
@@ -194,10 +289,6 @@
 
 .nodeus-status-degraded {
   animation: nodeusPulse 2.4s ease-in-out infinite;
-}
-
-.nodeus-status-down {
-  animation: nodeusPulse 1.2s ease-in-out infinite;
 }
 
 .nodeus-live-beacon {
@@ -260,16 +351,42 @@ button:not(.w-full):active:not(:disabled) {
   scale: 0.97;
 }
 
+/* Cards that open something lift a little under the mouse */
+@media (hover: hover) and (pointer: fine) {
+  button.nodeus-lift {
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      box-shadow 150ms ease,
+      translate 150ms var(--ease-ui),
+      scale 120ms ease-out;
+  }
+
+  button.nodeus-lift:hover {
+    translate: 0 -2px;
+    box-shadow: 0 6px 14px rgba(33, 32, 30, 0.1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [class*="nodeus-"] {
-    animation: none;
+  [class*="nodeus-"],
+  [class*="nodeus-"]::before,
+  [class*="nodeus-"]::after,
+  .nodeus-page > * > *,
+  .nodeus-page tbody tr,
+  .nodeus-stagger > * {
+    animation: none !important;
     transition: none;
+  }
+
+  button.nodeus-lift:hover {
+    translate: none;
   }
 
   .nodeus-view-enter,
   .nodeus-pop-in,
   .nodeus-drawer-in {
-    animation: nodeusFadeIn 160ms ease-out backwards;
+    animation: nodeusFadeIn 160ms ease-out backwards !important;
   }
 
   button:not(.w-full):active:not(:disabled) {

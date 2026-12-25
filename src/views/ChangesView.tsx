@@ -147,7 +147,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
           </button>
         </header>
         {changes.length === 0 && <p className="p-4 text-xs text-[#6e6a62]">No changes yet.</p>}
-        <ul className="max-h-[640px] divide-y divide-[#d7d7db]/70 overflow-y-auto">
+        <ul className="nodeus-stagger max-h-[640px] divide-y divide-[#d7d7db]/70 overflow-y-auto">
           {changes.map((c) => (
             <li key={c.id}>
               <button

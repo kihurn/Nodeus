@@ -41,10 +41,12 @@ button:focus-visible{outline:2px solid #1F5EFF;outline-offset:2px}
 .dot.unreachable{background:#6b6e73;border-color:#6b6e73}
 .dot.degraded{background:#d97706;border-color:#d97706}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,156,74,.55)}100%{box-shadow:0 0 0 7px rgba(26,156,74,0)}}
-@media (prefers-reduced-motion:reduce){.dot.up{animation:none;box-shadow:0 0 0 3px rgba(26,156,74,.3)}}
+@media (prefers-reduced-motion:reduce){.tag.bad::after{animation:none}.dot.up{animation:none;box-shadow:0 0 0 3px rgba(26,156,74,.3)}}
 .tag.far{background:none;border-color:transparent;box-shadow:none;color:#5a5d62}
 .tag.far:hover,.tag.far:focus-visible{color:#1a4fd6}
 .tag.bad{border-color:#c0392b;color:#c0392b}
+.tag.bad::after{content:"";position:absolute;inset:-1px;border:2px solid #c0392b;border-radius:inherit;opacity:0;pointer-events:none;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{opacity:.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.18,1.6)}}
 .note{color:#5a5d62;text-shadow:0 0 3px #fff,0 0 3px #fff}
 .room{font-size:9px;letter-spacing:0;line-height:1.15;text-align:center;white-space:pre;color:#2b2d31;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 footer{position:absolute;right:12px;bottom:8px;z-index:2;color:#5a5d62;font-size:11px}
@@ -157,6 +159,7 @@ function tag(text, pos, go, cls = 'tag') {
   el.className = cls; el.textContent = text;
   if (go) el.onclick = () => { location.hash = go; };
   const o = new CSS2DObject(el); o.position.set(...pos);
+  o.go = go;
   stage.add(o); tags.push(o);
   return o;
 }
@@ -434,7 +437,12 @@ function showDetail(d) {
 // floor labels in a stack carry the dashboard's counts
 function labelStack() {
   const { b } = state;
-  if (!feed || !stack) return;
+  if (!feed) return;
+  if (!b) for (const o of tags) if (o.go) {   // campus views: ring the buildings with something wrong
+    const in_ = (campus.areas.find((a) => a.id === o.go)?.buildings ?? [o.go]).map(building);
+    o.element.classList.toggle('bad', in_.some((v) => v && troubled(v.floors.flatMap((f) => switchesOn(v, f))).length > 0));
+  }
+  if (!stack) return;
   stack.floors.forEach((s, i) => {
     const here = switchesOn(b, b.floors[i]), bad = troubled(here).length;
     s.label.element.textContent = b.floors[i].name + (here.length ? ` · ${here.length} sw` : '') + (bad ? ` · ${bad} ${bad === 1 ? 'problem' : 'problems'}` : '');

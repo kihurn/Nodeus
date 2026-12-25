@@ -317,7 +317,7 @@ export function DiscoveryView({
       </div>
 
       {/* Candidate List */}
-      <div className="space-y-3">
+      <div key={filter} className="nodeus-stagger space-y-3">
         {visible.length === 0 ? (
           <div className="rounded-lg border border-[#d7d7db] bg-[#ffffff] nodeus-card-depth px-5 py-8 text-center text-xs text-[#6e6a62]">
             No {filter} discovery candidates. Click <strong className="text-[#21201e]">Scan Network</strong> to sweep configured subnets.

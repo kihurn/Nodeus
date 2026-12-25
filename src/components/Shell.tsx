@@ -255,7 +255,7 @@ export function Shell({
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[#fcbd1c]"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[#fcbd1c] nodeus-bar-grow"
                       />
                     )}
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -271,7 +271,7 @@ export function Shell({
                       </span>
                     )}
                     {id === "ai-diagnostics" && activeAlertsCount > 0 && (
-                      <span className="font-mono text-[10px] font-medium tabular-nums text-red-300 bg-red-500/15 border border-red-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+                      <span className="font-mono text-[10px] font-medium tabular-nums nodeus-beat nodeus-beat-fast [--beat:1.5] text-red-300 bg-red-500/15 border border-red-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {activeAlertsCount}
                       </span>
                     )}
@@ -285,7 +285,7 @@ export function Shell({
                         title={`SNMPv3 enabled on ${snmpEnabledDeviceCount} of ${totalDevices} devices`}
                         className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none"
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 nodeus-beat" aria-hidden="true" />
                         v3
                       </span>
                     )}
@@ -331,7 +331,7 @@ export function Shell({
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                  aiOnline ? "bg-[#0284c7]" : "bg-[#059669]"
+                  aiOnline ? "bg-[#0284c7] nodeus-beat" : "bg-[#059669]"
                 }`}
                 aria-hidden="true"
               />
@@ -481,7 +481,7 @@ export function Shell({
                 className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#21201e] hover:bg-[#f0f0f1] transition-colors whitespace-nowrap shrink-0"
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "bg-[#059669]" : "bg-[#6e6a62]"}`}
+                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${polling ? "bg-[#059669] nodeus-beat" : "bg-[#6e6a62]"}`}
                   aria-hidden="true"
                 />
                 <span className="font-mono text-[11px] tabular-nums">
@@ -522,7 +522,7 @@ export function Shell({
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                  aiOnline ? "bg-[#0284c7]" : "bg-[#6e6a62]"
+                  aiOnline ? "bg-[#0284c7] nodeus-beat" : "bg-[#6e6a62]"
                 }`}
                 aria-hidden="true"
               />
@@ -609,7 +609,7 @@ export function Shell({
         <main className="flex-1 px-4 py-5 lg:px-7 lg:py-6 max-w-[1440px] w-full mx-auto">
           {/* Outside the keyed div: a new boundary would always show its fallback first */}
           <Suspense fallback={<p className="text-xs text-[#6e6a62]">Loading...</p>}>
-            <div key={activeTab} className="nodeus-view-enter">
+            <div key={activeTab} className="nodeus-page">
               {children}
             </div>
           </Suspense>

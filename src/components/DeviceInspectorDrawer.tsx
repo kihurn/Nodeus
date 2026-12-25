@@ -202,7 +202,7 @@ export function DeviceInspectorDrawer({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-3xl h-full bg-[#f0f0f1] border-l border-[#c4c4ca] flex flex-col shadow-2xl nodeus-fade-up">
+      <div className="relative z-10 w-full max-w-3xl h-full bg-[#f0f0f1] border-l border-[#c4c4ca] flex flex-col shadow-2xl nodeus-drawer-in [--from:100%]">
         {/* Drawer Header */}
         <div className="border-b border-[#d7d7db] px-6 py-4 space-y-3.5 bg-[#ffffff]">
           <div className="flex items-start justify-between gap-4">

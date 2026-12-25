@@ -123,7 +123,7 @@ export function OverviewView({
           >
             <p className="text-[11px] font-medium text-[#6e6a62]">Total Fleet</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
-              {overview.totalDevices}
+              <span key={overview.totalDevices} className="inline-block nodeus-rise">{overview.totalDevices}</span>
             </p>
             {notChecked + prepared > 0 && (
               <p className="text-[10px] text-[#6e6a62]">
@@ -139,12 +139,12 @@ export function OverviewView({
             onClick={() => onFilterDevicesByStatus("up")}
             className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors"
           >
-            <p className="text-[11px] font-medium text-[#6e6a62] inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#6e6a62]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-beat" aria-hidden="true" />
               Up
             </p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#21201e]">
-              {overview.upCount}
+              <span key={overview.upCount} className="inline-block nodeus-rise">{overview.upCount}</span>
             </p>
           </button>
 
@@ -159,7 +159,7 @@ export function OverviewView({
                 overview.degradedCount > 0 ? "text-[#b45309]" : "text-[#21201e]"
               }`}
             >
-              {overview.degradedCount}
+              <span key={overview.degradedCount} className="inline-block nodeus-rise">{overview.degradedCount}</span>
             </p>
           </button>
 
@@ -168,13 +168,18 @@ export function OverviewView({
             onClick={() => onFilterDevicesByStatus("down")}
             className="text-left px-4 py-3.5 hover:bg-[#f0f0f1] transition-colors lg:border-t-0"
           >
-            <p className="text-[11px] font-medium text-[#6e6a62]">Down</p>
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#6e6a62]">
+              {overview.downCount > 0 && (
+                <span className="h-1.5 w-1.5 rounded-full bg-[#dc2626] nodeus-beat nodeus-beat-fast" aria-hidden="true" />
+              )}
+              Down
+            </p>
             <p
               className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
                 overview.downCount > 0 ? "text-[#dc2626]" : "text-[#21201e]"
               }`}
             >
-              {overview.downCount}
+              <span key={overview.downCount} className="inline-block nodeus-rise">{overview.downCount}</span>
             </p>
           </button>
 
@@ -206,7 +211,7 @@ export function OverviewView({
                 overview.activeAlertsCount > 0 ? "text-[#dc2626]" : "text-[#21201e]"
               }`}
             >
-              {overview.activeAlertsCount}
+              <span key={overview.activeAlertsCount} className="inline-block nodeus-rise">{overview.activeAlertsCount}</span>
             </p>
           </button>
         </div>
@@ -257,7 +262,7 @@ export function OverviewView({
               <h2 className="text-sm font-semibold text-[#21201e]">Campus Latency &amp; Loss</h2>
               {isLiveStream && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7d7db] bg-[#f0f0f1] px-2 py-0.5 font-mono text-[10px] font-medium text-[#54514b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669] nodeus-beat" aria-hidden="true" />
                   Live
                 </span>
               )}
@@ -295,14 +300,14 @@ export function OverviewView({
               {sortedBuildings.length} buildings
             </span>
           </div>
-          <div className="divide-y divide-[#d7d7db]">
+          <div className="nodeus-stagger divide-y divide-[#d7d7db]">
             {sortedBuildings.map((b) => {
               const totalCount =
                 devices.filter((d) => d.location.buildingCode === b.buildingCode).length ||
                 b.floors.reduce((s, f) => s + f.deviceCount, 0);
               const dotClass =
                 b.status === "down"
-                  ? "bg-[#dc2626] nodeus-status-down"
+                  ? "bg-[#dc2626] nodeus-beat-fast"
                   : b.status === "degraded"
                     ? "bg-[#d97706] nodeus-status-degraded"
                     : b.status === "unknown"
@@ -316,7 +321,7 @@ export function OverviewView({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`}
+                      className={`h-2 w-2 rounded-full shrink-0 nodeus-beat ${dotClass}`}
                       aria-hidden="true"
                     />
                     <button
@@ -478,7 +483,7 @@ export function OverviewView({
             View Logs →
           </button>
         </div>
-        <div className="divide-y divide-[#d7d7db]">
+        <div className="nodeus-stagger divide-y divide-[#d7d7db]">
           {overview.recentStateChanges.slice(0, 5).map((ev) => {
             const dev = devices.find((d) => d.id === ev.deviceId);
             return (
