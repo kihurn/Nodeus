@@ -104,3 +104,48 @@ it("drops samples older than a day and ignores a device retired during the round
   assert.equal(count("gone"), 0);
   assert.equal(db.prepare(`SELECT 1 FROM device_health WHERE device_id = 'gone'`).get(), undefined);
 });
+
+it("raises an alert when a switch shows a new key, and trusts it only after an admin says so", async () => {
+  const { createProbeServer } = await import("../server/worker/probe-server.js");
+  const { WorkerClient } = await import("../server/worker/worker-transport.js");
+  const { SshHostKeyError } = await import("../server/worker/ssh.js");
+  const tofu = await import("../server/discovery/tofu.js");
+  const ip = "10.0.0.1";
+  let loggedIn = 0;
+  // A switch that now has the key "new": the login is only sent when that key is expected
+  const transport = {
+    facts: async (_ip: string, _login: unknown, expected: string | null) => {
+      if (expected && expected !== "SHA256:new") throw new SshHostKeyError("SHA256:new");
+      loggedIn++;
+      return { facts: facts("core", true, []), fingerprint: "SHA256:new" };
+    },
+  };
+  const token = "t".repeat(40);
+  const server = createProbeServer({ token, transport: transport as never }).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  try {
+    const collector = new Collector(
+      new WorkerClient({
+        baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
+        token,
+        getLogin: () => ({ username: "u", password: "p" }),
+        getFingerprint: tofu.trustedFingerprint,
+        onKeyChanged: (hostIp, fingerprintSha256) => void tofu.verifyOrPinSshHostKey({ hostIp, fingerprintSha256 }),
+      }),
+    );
+    tofu.verifyOrPinSshHostKey({ hostIp: ip, fingerprintSha256: "SHA256:old" });
+    const core = listManagedDevices().find((d) => d.id === "core")!;
+    await collector.pollOne(core);
+    await collector.pollOne(core); // the alert itself must not make the new key acceptable
+    const row = tofu.getSshHostKeyByIp(ip)!;
+    assert.equal(row.status, "drift_alert");
+    assert.equal(row.fingerprint_sha256, "SHA256:new");
+    assert.equal(loggedIn, 0);
+    tofu.reTrustSshHostKey(row.id, {});
+    await collector.pollOne(core);
+    assert.equal(loggedIn, 1);
+    assert.equal(listLiveDevices().find((d) => d.id === "core")!.health!.ssh_error, null);
+  } finally {
+    server.close();
+  }
+});

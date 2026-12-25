@@ -7,7 +7,7 @@ import { asVendor, buildReadOnlyCommand, type SwitchVendor } from "../ssh-guard.
 import { checkChange } from "../../src/shared/change-guard.js";
 import { applyChange } from "./apply.js";
 import { readConfig } from "./drivers.js";
-import { connectSsh, type SshLogin } from "./ssh.js";
+import { connectSsh, SshHostKeyError, type SshLogin } from "./ssh.js";
 import { LiveTransport } from "./live-transport.js";
 
 /**
@@ -237,6 +237,7 @@ export function createProbeServer(options: CreateProbeServerOptions) {
     res.status(502).json({
       error: "worker_probe_failed",
       message: err instanceof Error ? err.message : "Probe failed.",
+      newFingerprint: err instanceof SshHostKeyError ? err.fingerprint : undefined,
     });
   });
 

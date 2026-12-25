@@ -24,6 +24,8 @@ export interface WorkerClientOptions {
   getLogin: () => SshLogin | null;
   /** Pinned SSH identity of a switch, if it has been seen before. */
   getFingerprint: (ip: string) => string | null;
+  /** A switch showed another key than the pinned one. The login was not sent to it. */
+  onKeyChanged?: (ip: string, fingerprint: string) => void;
 }
 
 /** No answer at all: unlike an error reply, this does not say whether the work was done. */
@@ -58,7 +60,8 @@ export class WorkerClient implements ScanTransport {
     } catch {
       throw new NoAnswerError("The collector container does not answer.");
     }
-    const data = (await res.json().catch(() => ({}))) as T & { message?: string };
+    const data = (await res.json().catch(() => ({}))) as T & { message?: string; newFingerprint?: string };
+    if (!res.ok && data.newFingerprint) this.options.onKeyChanged?.(String(payload.hostIp), data.newFingerprint);
     if (!res.ok) throw new Error(data.message ?? `Collector error (HTTP ${res.status}).`);
     return data;
   }

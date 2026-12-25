@@ -18,7 +18,7 @@ export class SshAuthError extends Error {}
 export class SshHostKeyError extends Error {
   fingerprint: string;
   constructor(fingerprint: string) {
-    super("The switch identity (SSH key) is not the one on record.");
+    super("The switch identity (SSH key) is not the one on record. An admin can confirm it in Settings, Switch access.");
     this.fingerprint = fingerprint;
   }
 }

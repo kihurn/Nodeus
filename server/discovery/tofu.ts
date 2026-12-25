@@ -25,6 +25,13 @@ export function getSshHostKeyByIp(hostIp: string): SshHostKeyRow | null {
   return row ?? null;
 }
 
+/** The last key an admin or first contact confirmed. During an alert the row holds the new, unconfirmed one. */
+export function trustedFingerprint(hostIp: string): string | null {
+  const row = getSshHostKeyByIp(hostIp);
+  if (!row) return null;
+  return row.status === "drift_alert" ? (row.previous_fingerprint_sha256 ?? "none") : row.fingerprint_sha256;
+}
+
 /**
  * Trust-On-First-Use (TOFU) host key verification.
  * - First seen: pins SHA-256 fingerprint and allows probing.

@@ -32,7 +32,7 @@ import { registerChangeRoutes } from "./server/changes.js";
 import { registerStagingRoutes } from "./server/staging-routes.js";
 import { registerDeviceRoutes } from "./server/device-routes.js";
 import { readDiscoverySecret } from "./server/discovery/db.js";
-import { getSshHostKeyByIp } from "./server/discovery/tofu.js";
+import { trustedFingerprint, verifyOrPinSshHostKey } from "./server/discovery/tofu.js";
 import { createRateLimiter, noStoreApiHeaders, UpstreamError } from "./server/hardening.js";
 import { scrubForAi } from "./server/scrubber/pipeline.js";
 import { checkPresidioHealth, ScrubberError } from "./server/scrubber/presidio-client.js";
@@ -345,7 +345,8 @@ async function startServer() {
                 }
               : null;
           },
-          getFingerprint: (ip) => getSshHostKeyByIp(ip)?.fingerprint_sha256 ?? null,
+          getFingerprint: trustedFingerprint,
+          onKeyChanged: (hostIp, fingerprintSha256) => void verifyOrPinSshHostKey({ hostIp, fingerprintSha256 }),
         })
       : undefined;
   const collector = worker
