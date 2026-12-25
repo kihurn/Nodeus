@@ -24,6 +24,7 @@ import type {
 import { COLUMNS, widthOf, type ColumnChoice, type ColumnId } from "../utils/deviceColumns";
 import { floorLabel, ROLE_LABELS } from "../utils/hostnameParser";
 import { formatRelativeTime } from "../utils/time";
+import { AccessPointsView } from "./AccessPointsView";
 
 interface DevicesViewProps {
   devices: SwitchDevice[];
@@ -187,6 +188,7 @@ export function DevicesView({
   const [focusedDeviceId, setFocusedDeviceId] = useState<string | null>(null);
   const { canOperate } = useAppInfo();
   const groups = useMemo(() => unsorted && [...unsorted].sort((a, b) => compareGroups(a.name, b.name)), [unsorted]);
+  const [showAps, setShowAps] = useState(false);
   const [asList, setAsList] = useState(false);
   // Groups start closed, and open while a filter is on. This holds the ones the user turned around.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
@@ -330,7 +332,7 @@ export function DevicesView({
         return;
       }
       // A dialog is open, or Enter belongs to the focused button
-      if (ackTarget || maintTarget || selectedDeviceId) return;
+      if (showAps || ackTarget || maintTarget || selectedDeviceId) return;
       if (e.key === "Enter" && (tag === "BUTTON" || tag === "A")) return;
 
       const key = e.key.toLowerCase();
@@ -361,7 +363,7 @@ export function DevicesView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shownDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, ackTarget, maintTarget]);
+  }, [shownDevices, focusedDeviceId, selectedDeviceId, onSelectDeviceId, showAps, ackTarget, maintTarget]);
 
   const nowMs = Date.now();
   const resize = (id: ColumnId | "device") => (px?: number) => {
@@ -388,8 +390,55 @@ export function DevicesView({
     </th>
   );
 
+  const tabs = groups && (
+    <div role="group" aria-label="Kind of device" className="flex w-fit rounded-md border border-strong bg-inset p-0.5">
+      {[false, true].map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          aria-pressed={showAps === v}
+          onClick={() => setShowAps(v)}
+          className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
+            showAps === v ? "bg-surface text-ink shadow-sm" : "text-ink-soft hover:text-ink"
+          }`}
+        >
+          {v ? "Access points" : "Switches"}
+        </button>
+      ))}
+    </div>
+  );
+  const drawer = (
+    <DeviceInspectorDrawer
+      device={activeDrawerDevice}
+      parentHostname={
+        activeDrawerDevice?.uplinkParentId
+          ? deviceById.get(activeDrawerDevice.uplinkParentId)?.hostname
+          : undefined
+      }
+      onClose={() => onSelectDeviceId(null)}
+      onRunDiagnostic={onRunDiagnostic}
+      onRetire={onRetireDevice}
+      onPlace={onPlaceDevice}
+      devices={devices}
+      onToggleDeviceSnmp={onToggleDeviceSnmp}
+      onAcknowledgeDevice={onAcknowledgeDevice}
+      onClearDeviceAck={onClearDeviceAck}
+      onToggleDeviceMaintenance={onToggleDeviceMaintenance}
+    />
+  );
+  if (tabs && showAps) {
+    return (
+      <div className="space-y-4">
+        {tabs}
+        <AccessPointsView devices={devices} onOpenDevice={onSelectDeviceId} />
+        {drawer}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {tabs}
       <section
         aria-label="Filter devices"
         className="rounded-lg border border-hairline bg-surface nodeus-card-depth p-5 space-y-3"
@@ -847,23 +896,7 @@ export function DevicesView({
         />
       )}
 
-      <DeviceInspectorDrawer
-        device={activeDrawerDevice}
-        parentHostname={
-          activeDrawerDevice?.uplinkParentId
-            ? deviceById.get(activeDrawerDevice.uplinkParentId)?.hostname
-            : undefined
-        }
-        onClose={() => onSelectDeviceId(null)}
-        onRunDiagnostic={onRunDiagnostic}
-        onRetire={onRetireDevice}
-        onPlace={onPlaceDevice}
-        devices={devices}
-        onToggleDeviceSnmp={onToggleDeviceSnmp}
-        onAcknowledgeDevice={onAcknowledgeDevice}
-        onClearDeviceAck={onClearDeviceAck}
-        onToggleDeviceMaintenance={onToggleDeviceMaintenance}
-      />
+      {drawer}
 
       {maintTarget && (
         <Modal

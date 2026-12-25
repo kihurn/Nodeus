@@ -27,7 +27,7 @@ export function tourSteps(role: NodeusRole | null, needsMfa: boolean): TourStep[
     },
     page("overview", "Overview", "Start here. It shows what is down right now, what changed, and how each building is doing."),
     page("campus-map", "Campus Map", "Find a building and floor on the map."),
-    page("devices", "Devices", "Every switch in one list. Click one to see its status, ports and neighbors."),
+    page("devices", "Devices", "Every switch in one list. Click one to see its status, ports and neighbors. Access points have their own tab."),
     page("topology", "Topology", "How your groups of switches connect. When one fails, you can see what sits behind it."),
     page("ai-diagnostics", "Diagnostics", "Open problems. Take ownership of one, or ask the AI what the likely cause is."),
     page("logs", "Logs", "What happened and when: switches going down, coming back, and changes."),
