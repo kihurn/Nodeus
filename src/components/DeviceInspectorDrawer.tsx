@@ -312,7 +312,7 @@ export function DeviceInspectorDrawer({
                   {formatRelativeTime(device.ssh.lastRoutinePollAt, nowMs)}
                 </span>
                 {!isLive && (
-                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${triggerMeta.tone}`}>
+                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${triggerMeta.tone}`}>
                     {triggerMeta.label}
                   </span>
                 )}
@@ -519,7 +519,7 @@ export function DeviceInspectorDrawer({
                   />
                   <span>{label}</span>
                   {count > 0 && (
-                    <span className="rounded border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-warn-ink">
+                    <span className="rounded border border-amber-200/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warn-ink">
                       {count}
                     </span>
                   )}
@@ -855,7 +855,7 @@ export function DeviceInspectorDrawer({
 
                 {!isLive && (
                 <div className="border-b border-hairline bg-canvas/80 px-4 py-3 space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     CRC &amp; Input Error Distribution
                   </p>
                   <CrcErrorBars interfaces={device.ssh.interfaces} />
@@ -1156,13 +1156,13 @@ export function DeviceInspectorDrawer({
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                           <div className="rounded border border-hairline bg-surface p-2 text-ink-soft">
-                            <span className="block text-[10px] font-sans font-semibold uppercase text-ink-muted mb-0.5">
+                            <span className="block text-[11px] font-sans font-semibold uppercase text-ink-muted mb-0.5">
                               Expected
                             </span>
                             {item.expectedBaseline}
                           </div>
                           <div className="rounded border border-amber-200 bg-amber-50/70 p-2 text-ink">
-                            <span className="block text-[10px] font-sans font-semibold uppercase text-warn-ink mb-0.5">
+                            <span className="block text-[11px] font-sans font-semibold uppercase text-warn-ink mb-0.5">
                               Observed
                             </span>
                             {item.observedSsh}
@@ -1247,19 +1247,19 @@ export function DeviceInspectorDrawer({
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-[11px] text-ink-soft">
                   <div className="rounded border border-hairline bg-surface p-2.5">
-                    <span className="block font-sans text-[10px] font-semibold uppercase text-ink-muted">
+                    <span className="block font-sans text-[11px] font-semibold uppercase text-ink-muted">
                       Syslog
                     </span>
                     UDP/TCP 514 · TLS 6514
                   </div>
                   <div className="rounded border border-hairline bg-surface p-2.5">
-                    <span className="block font-sans text-[10px] font-semibold uppercase text-ink-muted">
+                    <span className="block font-sans text-[11px] font-semibold uppercase text-ink-muted">
                       SNMPv3 Traps
                     </span>
                     UDP 162 (linkUp / PSU)
                   </div>
                   <div className="rounded border border-hairline bg-surface p-2.5">
-                    <span className="block font-sans text-[10px] font-semibold uppercase text-ink-muted">
+                    <span className="block font-sans text-[11px] font-semibold uppercase text-ink-muted">
                       Active Source
                     </span>
                     SSH Buffer ({device.ssh.recentLogs.length} lines)

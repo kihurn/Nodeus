@@ -176,7 +176,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                           : "bg-surface text-ink"
                     }`}
                   >
-                    <span className="w-9 shrink-0 select-none border-r border-hairline/60 px-1.5 py-1 text-right text-[10px] text-ink-muted tabular-nums">
+                    <span className="w-9 shrink-0 select-none border-r border-hairline/60 px-1.5 py-1 text-right text-[11px] font-medium text-ink-muted tabular-nums">
                       {row.prevNum ?? ""}
                     </span>
                     <span className="w-5 shrink-0 select-none px-1 py-1 text-center font-semibold">
@@ -194,7 +194,7 @@ export function ConfigDiffViewer({ snapshot, onOpenProposeModal }: ConfigDiffVie
                           : "bg-surface text-ink"
                     }`}
                   >
-                    <span className="w-9 shrink-0 select-none border-r border-hairline/60 px-1.5 py-1 text-right text-[10px] text-ink-muted tabular-nums">
+                    <span className="w-9 shrink-0 select-none border-r border-hairline/60 px-1.5 py-1 text-right text-[11px] font-medium text-ink-muted tabular-nums">
                       {row.currNum ?? ""}
                     </span>
                     <span className="w-5 shrink-0 select-none px-1 py-1 text-center font-semibold">

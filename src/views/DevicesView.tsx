@@ -333,7 +333,7 @@ export function DevicesView({
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Hostname, IP, model..."
               aria-label="Filter devices by text"
-              className="w-full rounded-md border border-hairline bg-inset/65 pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/35"
+              className="w-full rounded-md border border-hairline bg-inset/65 pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
             />
           </div>
 
@@ -344,7 +344,7 @@ export function DevicesView({
               if (selectedBuildingCode) onClearContext();
               setBuildingFilter(e.target.value as BuildingCode | "all");
             }}
-            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:outline-none"
+            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="all">All buildings</option>
             {buildings.map(([code, name]) => (
@@ -361,7 +361,7 @@ export function DevicesView({
               if (selectedFloor !== null) onClearContext();
               setFloorFilter(e.target.value as CampusFloor | "all");
             }}
-            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:outline-none"
+            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="all">All floors</option>
             {floors.map((fl) => (
@@ -378,7 +378,7 @@ export function DevicesView({
               if (selectedRoleFilter !== "all") onClearContext();
               setRoleFilter(e.target.value as DeviceRole | "all");
             }}
-            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:outline-none"
+            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="all">All types</option>
             {ROLES.map((r) => (
@@ -395,7 +395,7 @@ export function DevicesView({
               if (selectedStatusFilter !== "all") onClearContext();
               setStatusFilter(e.target.value as FilterStatus);
             }}
-            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:outline-none"
+            className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="all">All states</option>
             <option value="up">Up</option>
@@ -621,14 +621,14 @@ export function DevicesView({
                               <span className="font-mono font-semibold text-ink">
                                 {d.hostname}
                               </span>
-                              <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-ink-soft">
+                              <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
                                 {ROLE_LABELS[d.role]}
                               </span>
                             </div>
-                            <div className="font-mono text-[10px] text-ink-muted">
+                            <div className="font-mono text-[11px] font-medium text-ink-muted">
                               {d.ip} · {d.vendor} {d.model}
                             </div>
-                            <div className="font-mono text-[10px] text-ink-muted">
+                            <div className="font-mono text-[11px] font-medium text-ink-muted">
                               {parent ? `↑ ${parent.hostname}` : "no uplink recorded"}
                             </div>
                           </div>
@@ -639,9 +639,9 @@ export function DevicesView({
                         <div className="text-ink">
                           {d.location.building} · {floorLabel(d.location.floor)}
                         </div>
-                        <div className="font-mono text-[10px] text-ink-muted">{d.location.room}</div>
+                        <div className="font-mono text-[11px] font-medium text-ink-muted">{d.location.room}</div>
                         {d.group && !inGroups && (
-                          <span className="mt-0.5 inline-block rounded-full border border-hairline bg-canvas px-1.5 py-0.5 text-[10px] text-ink-soft">
+                          <span className="mt-0.5 inline-block rounded-full border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
                             {d.group}
                           </span>
                         )}
@@ -686,7 +686,7 @@ export function DevicesView({
                             )}
                           </span>
                         </div>
-                        <div className="font-mono text-[10px] text-ink-muted">
+                        <div className="font-mono text-[11px] font-medium text-ink-muted">
                           checked {formatRelativeTime(d.ping.lastPolledAt, nowMs)} · SSH{" "}
                           {formatRelativeTime(d.ssh.lastRoutinePollAt, nowMs)}
                         </div>
@@ -754,7 +754,7 @@ export function DevicesView({
       </section>
 
       {canGroup && pickedIds.length > 0 && (
-        <div className="nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-ink bg-ink px-4 py-2.5 text-xs text-white shadow-xl">
+        <div className="nodeus-dark nodeus-pop-in sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-ink bg-ink px-4 py-2.5 text-xs text-white shadow-xl">
           <span className="tabular-nums">{pickedIds.length} selected</span>
           {sortedDevices.some((d) => d.group && picked.has(d.id)) && (
             <button

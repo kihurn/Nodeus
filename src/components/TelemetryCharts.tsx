@@ -339,7 +339,7 @@ export function CampusLatencyAreaChart({
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2 py-1 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2 py-1 shadow-sm font-mono text-[11px] font-medium text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(24, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
@@ -612,20 +612,20 @@ export function PingRttDetailChart({ points, status }: PingRttDetailChartProps) 
           </g>
         )}
 
-        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           -12m
         </text>
-        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           -6m (30s interval)
         </text>
-        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           now
         </text>
       </svg>
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[11px] font-medium text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",
@@ -711,7 +711,7 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
           return (
             <g key={t}>
               <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="var(--color-inset)" strokeWidth={1} />
-              <text x={padLeft - 7} y={y + 3.5} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+              <text x={padLeft - 7} y={y + 3.5} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
                 {val >= 1000 ? `${(val / 1000).toFixed(1)}G` : `${val}M`}
               </text>
             </g>
@@ -748,20 +748,20 @@ export function SnmpBandwidthChart({ inSeries, outSeries }: SnmpBandwidthChartPr
           </g>
         )}
 
-        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft} y={height - 6} fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           -2h
         </text>
-        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={padLeft + plotW / 2} y={height - 6} textAnchor="middle" fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           SNMPv3 IF-MIB Counters
         </text>
-        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+        <text x={width - padRight} y={height - 6} textAnchor="end" fill="var(--color-ink-muted)" fontSize="10" fontWeight="500" fontFamily="JetBrains Mono, monospace">
           now
         </text>
       </svg>
 
       {hoverIdx !== null && inVal !== null && outVal !== null && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[10px] text-ink tabular-nums whitespace-nowrap"
+          className="pointer-events-none absolute top-1 z-10 rounded-md border border-hairline bg-surface px-2.5 py-1.5 shadow-sm font-mono text-[11px] font-medium text-ink tabular-nums whitespace-nowrap"
           style={{
             left: `${Math.min(72, Math.max(8, (hoveredX / width) * 100))}%`,
             transform: "translateX(-50%)",

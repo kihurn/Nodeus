@@ -101,7 +101,7 @@ export function ConfigBackupsView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter device, IP, SHA..."
                 aria-label="Filter config snapshots"
-                className="w-full rounded-md border border-hairline bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:outline-none"
+                className="w-full rounded-md border border-hairline bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted"
               />
             </div>
 
@@ -111,7 +111,7 @@ export function ConfigBackupsView({
                   type="checkbox"
                   checked={changedOnly}
                   onChange={(e) => setChangedOnly(e.target.checked)}
-                  className="rounded border-strong text-ink focus:ring-gold"
+                  className="rounded border-strong text-ink"
                 />
                 <span>Only diffs ({totalChangedSwitches})</span>
               </label>
@@ -143,11 +143,11 @@ export function ConfigBackupsView({
                         {snap.hostname}
                       </span>
                       {snap.changedLinesCount > 0 ? (
-                        <span className="rounded border border-strong bg-inset px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink whitespace-nowrap">
+                        <span className="rounded border border-strong bg-inset px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink whitespace-nowrap">
                           {snap.changedLinesCount} diff
                         </span>
                       ) : (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-up whitespace-nowrap">
+                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-up whitespace-nowrap">
                           synced
                         </span>
                       )}
@@ -160,7 +160,7 @@ export function ConfigBackupsView({
                         {formatRelativeTime(snap.lastChangedAt, nowMs)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-ink-muted">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] font-medium text-ink-muted">
                       <span>{snap.ip}</span>
                       <span>sha:{snap.sha256Short}</span>
                     </div>
@@ -184,7 +184,7 @@ export function ConfigBackupsView({
                     <span className="font-mono text-xs text-ink-muted">
                       {activeSnapshot.ip}
                     </span>
-                    <span className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-soft">
+                    <span className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft">
                       {activeSnapshot.baselineTag}
                     </span>
                   </div>

@@ -59,13 +59,24 @@
     scrollbar-color: rgba(98, 98, 107, 0.35) transparent;
   }
 
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid rgba(252, 189, 28, 0.78);
+  /* Where the keyboard is. Black on light, and gold on the black parts (class nodeus-dark) */
+  :is(button, a, summary, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--focus, var(--color-ink));
     outline-offset: 2px;
+  }
+
+  :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--focus, var(--color-ink));
+    outline-offset: -1px;
+  }
+
+  .nodeus-dark {
+    --focus: var(--color-gold);
+  }
+
+  /* The dark side scrolls, and would cut off a ring outside its buttons */
+  .nodeus-dark :is(button, a):focus-visible {
+    outline-offset: -2px;
   }
 }
 

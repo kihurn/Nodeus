@@ -198,17 +198,17 @@ export function DeviceStateBadges({
   return (
     <>
       {showState && stateType === "soft" && (
-        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-warn-ink whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-warn-ink whitespace-nowrap">
           Retrying{retryCount ? ` ${retryCount}` : ""}
         </span>
       )}
       {isFlapping && (
-        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-warn-ink whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-warn-ink whitespace-nowrap">
           Unstable
         </span>
       )}
       {acknowledged && (
-        <span className="inline-flex items-center rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-soft whitespace-nowrap">
+        <span className="inline-flex items-center rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft whitespace-nowrap">
           Ack&apos;d
         </span>
       )}

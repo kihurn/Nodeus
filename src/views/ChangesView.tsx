@@ -34,7 +34,7 @@ const STATUS: Record<Change["status"], { label: string; tone: string }> = {
 };
 const CAN_CHANGE = new Set(["Huawei", "Nokia"]);
 const field =
-  "w-full rounded-md border border-hairline bg-surface px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gold/70";
+  "w-full rounded-md border border-hairline bg-surface px-3 py-2 text-xs text-ink";
 const primary =
   "inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-hover disabled:opacity-50";
 const secondary =
@@ -158,7 +158,7 @@ export function ChangesView({ devices }: { devices: SwitchDevice[] }) {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-ink">{c.title}</span>
-                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${STATUS[c.status].tone}`}>
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS[c.status].tone}`}>
                     {STATUS[c.status].label}
                   </span>
                 </span>

@@ -164,7 +164,7 @@ export function DiscoveryView({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-ink">Auto-Discovery</h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium ${
                   isLive && connectionInfo?.sshKeyConfigured
                     ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                     : "border-amber-200 bg-amber-50 text-warn-ink"
@@ -190,7 +190,7 @@ export function DiscoveryView({
               onChange={(e) => setSubnetInput(e.target.value)}
               aria-label="Target CIDR subnets"
               placeholder="10.10.0.0/21"
-              className="w-56 rounded-md border border-hairline bg-inset/70 px-3 py-2 font-mono text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="w-56 rounded-md border border-hairline bg-inset/70 px-3 py-2 font-mono text-xs text-ink focus:bg-surface"
             />
             <button
               type="button"
@@ -354,11 +354,11 @@ export function DiscoveryView({
                           {c.rawHostname}
                         </span>
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${confClass}`}
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${confClass}`}
                         >
                           {c.parseConfidence}
                         </span>
-                        <span className="rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-[10px] text-ink-soft">
+                        <span className="rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft">
                           {SOURCE_LABELS[c.source]}
                         </span>
                       </div>

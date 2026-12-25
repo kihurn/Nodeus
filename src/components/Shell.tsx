@@ -211,20 +211,20 @@ export function Shell({
   const aiOnline = aiGateway.enabled && aiGateway.status === "online" && aiGateway.target !== "none";
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-ink border-r border-side-line px-3 py-4 overflow-y-auto text-side-ink">
+    <div className="nodeus-dark flex h-full flex-col justify-between bg-ink border-r border-side-line px-3 py-4 overflow-y-auto text-side-ink">
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-2 px-1.5">
           <button
             type="button"
             onClick={() => handleSelectNav("overview")}
-            className="text-left rounded-md py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="text-left rounded-md py-0.5"
           >
             <NodeusLogo tone="dark" />
           </button>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden rounded-md p-1.5 text-side-muted hover:bg-side-hover hover:text-side-ink transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+            className="lg:hidden rounded-md p-1.5 text-side-muted hover:bg-side-hover hover:text-side-ink transition-colors shrink-0"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
@@ -234,7 +234,7 @@ export function Shell({
         <nav aria-label="Primary navigation" className="space-y-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading} className="space-y-0.5">
-              <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+              <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
                 {group.heading}
               </p>
               {group.items.map(({ id, label, Icon }) => {
@@ -246,7 +246,7 @@ export function Shell({
                     type="button"
                     onClick={() => handleSelectNav(id)}
                     aria-current={active ? "page" : undefined}
-                    className={`relative w-full flex items-center justify-between gap-2 rounded-md pl-3 pr-2 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${
+                    className={`relative w-full flex items-center justify-between gap-2 rounded-md pl-3 pr-2 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                       active
                         ? "bg-side-active text-side-ink font-medium"
                         : "text-side-muted hover:bg-side-hover hover:text-side-ink"
@@ -266,24 +266,24 @@ export function Shell({
                       <span className="truncate">{label}</span>
                     </span>
                     {id === "discovery" && pendingDiscoveryCount > 0 && (
-                      <span className="font-mono text-[10px] font-medium tabular-nums text-[#fde68a] bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-[#fde68a] bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {pendingDiscoveryCount}
                       </span>
                     )}
                     {id === "ai-diagnostics" && activeAlertsCount > 0 && (
-                      <span className="font-mono text-[10px] font-medium tabular-nums nodeus-beat nodeus-beat-fast [--beat:1.5] text-red-300 bg-red-500/15 border border-red-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+                      <span className="font-mono text-[11px] font-medium tabular-nums nodeus-beat nodeus-beat-fast [--beat:1.5] text-red-300 bg-red-500/15 border border-red-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {activeAlertsCount}
                       </span>
                     )}
                     {id === "drift" && driftCount > 0 && (
-                      <span className="font-mono text-[10px] font-medium tabular-nums text-amber-300 bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-amber-300 bg-amber-500/15 border border-amber-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
                         {driftCount}
                       </span>
                     )}
                     {id === "reports" && (globalSnmpEnabled || snmpEnabledDeviceCount > 0) && (
                       <span
                         title={`SNMPv3 enabled on ${snmpEnabledDeviceCount} of ${totalDevices} devices`}
-                        className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 rounded-full px-1.5 py-0.5 shrink-0 leading-none"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 nodeus-beat" aria-hidden="true" />
                         v3
@@ -305,11 +305,11 @@ export function Shell({
                 <p className="text-[11px] font-medium text-side-ink truncate">
                   {authUser.name}
                 </p>
-                <p className="font-mono text-[10px] text-faint truncate">
+                <p className="font-mono text-[11px] font-medium text-faint truncate">
                   {authUser.email}
                 </p>
               </div>
-              <span className="shrink-0 rounded border border-side-line bg-side-hover px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-gold">
+              <span className="shrink-0 rounded border border-side-line bg-side-hover px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-gold">
                 {ROLE_DISPLAY_LABELS[authRole]}
               </span>
             </div>
@@ -337,11 +337,11 @@ export function Shell({
               />
               {aiLabel}
             </span>
-            <span className="font-mono text-[10px] text-ink-muted">
+            <span className="font-mono text-[11px] font-medium text-ink-muted">
               {isMockMode ? "Demo" : "Live"}
             </span>
           </div>
-          <p className="font-mono text-[10px] text-ink-muted whitespace-nowrap">
+          <p className="font-mono text-[11px] font-medium text-ink-muted whitespace-nowrap">
             / Search · Esc Close
           </p>
         </div>
@@ -374,7 +374,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden rounded-md border border-hairline bg-surface p-1.5 text-ink-soft hover:bg-inset hover:text-ink transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+              className="lg:hidden rounded-md border border-hairline bg-surface p-1.5 text-ink-soft hover:bg-inset hover:text-ink transition-colors shrink-0"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -382,7 +382,7 @@ export function Shell({
             <button
               type="button"
               onClick={() => handleSelectNav("overview")}
-              className="lg:hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 shrink-0"
+              className="lg:hidden rounded-md shrink-0"
               aria-label="Nodeus Home"
             >
               <NodeusLogo compact tone="light" />
@@ -421,9 +421,9 @@ export function Shell({
                 }}
                 placeholder="Search hostname, IP, building..."
                 aria-label="Global search"
-                className="w-full rounded-full border border-hairline bg-subtle pl-8.5 pr-3 sm:pr-9 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70 transition-colors"
+                className="w-full rounded-full border border-hairline bg-subtle pl-8.5 pr-3 sm:pr-9 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:bg-surface transition-colors"
               />
-              <span className="pointer-events-none absolute right-2.5 hidden sm:inline font-mono text-[10px] text-ink-muted border border-hairline bg-surface rounded px-1.5 py-0.5 leading-none">
+              <span className="pointer-events-none absolute right-2.5 hidden sm:inline font-mono text-[11px] font-medium text-ink-muted border border-hairline bg-surface rounded px-1.5 py-0.5 leading-none">
                 /
               </span>
             </div>
@@ -456,7 +456,7 @@ export function Shell({
                             </p>
                           </div>
                           {hit.kind === "discovery" ? (
-                            <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-medium text-warn-ink shrink-0">
+                            <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[11px] font-medium text-warn-ink shrink-0">
                               New
                             </span>
                           ) : hit.status ? (
@@ -535,7 +535,7 @@ export function Shell({
               onClick={onOpenGuide}
               title="Show the guide"
               aria-label="Show the guide"
-              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-2 py-1.5 text-[11px] font-medium text-ink-soft hover:bg-canvas hover:text-ink transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-2 py-1.5 text-[11px] font-medium text-ink-soft hover:bg-canvas hover:text-ink transition-colors shrink-0"
             >
               <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden xl:inline">Guide</span>

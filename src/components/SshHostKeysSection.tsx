@@ -96,7 +96,7 @@ export function SshHostKeysSection({
               Known switch identities (SSH keys)
             </h2>
             {driftCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-700 tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-red-700 tabular-nums">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 {driftCount} drift alert{driftCount > 1 ? "s" : ""}
               </span>
@@ -153,13 +153,13 @@ export function SshHostKeysSection({
                   <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="font-mono font-semibold text-ink">{item.host_ip}</div>
                     {item.hostname && (
-                      <div className="font-mono text-[10px] text-ink-muted">{item.hostname}</div>
+                      <div className="font-mono text-[11px] font-medium text-ink-muted">{item.hostname}</div>
                     )}
                   </td>
                   <td className="py-2.5 px-3 font-mono text-[11px] text-ink-soft">
                     {item.key_type}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-[10px] text-ink-soft max-w-[280px]">
+                  <td className="py-2.5 px-3 font-mono text-[11px] font-medium text-ink-soft max-w-[280px]">
                     <div className="truncate" title={item.fingerprint_sha256}>
                       {item.fingerprint_sha256}
                     </div>

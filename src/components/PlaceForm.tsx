@@ -22,7 +22,7 @@ export function PlaceForm({
   const [uplink, setUplink] = useState(device.uplinkByHand ? (device.uplinkParentId ?? AUTO) : AUTO);
   const action = useAction();
   const field =
-    "mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:outline-none focus:ring-2 focus:ring-gold/70";
+    "mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink";
   const others = devices.filter((d) => d.id !== device.id && d.role !== "ap");
   const options = (list: SwitchDevice[]) =>
     list

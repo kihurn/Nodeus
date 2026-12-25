@@ -344,7 +344,7 @@ export function PlaceholderView({
                               <p className="text-xs font-semibold text-sky-800">
                                 AI answer
                               </p>
-                              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-medium">
                                 {liveDiag.scrubSummary && (
                                   <span className="rounded border border-sky-200 bg-surface px-1.5 py-0.5 text-ink">
                                     {liveDiag.scrubSummary.secretsRedacted} secrets removed ·{" "}

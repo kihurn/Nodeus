@@ -97,7 +97,7 @@ export function SshAllowlistSection({
             <h2 className="text-base font-semibold text-ink">
               Read-Only SSH Command Guardrail
             </h2>
-            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-soft">
+            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-ink-soft">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
               ALLOWLIST ONLY
             </span>
@@ -123,7 +123,7 @@ export function SshAllowlistSection({
               onChange={(e) =>
                 setVendor(e.target.value as "cisco_iosxe" | "huawei_vrp" | "aruba_aoscx")
               }
-              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface"
             >
               <option value="cisco_iosxe">Cisco IOS-XE</option>
               <option value="huawei_vrp">Huawei VRP</option>
@@ -140,7 +140,7 @@ export function SshAllowlistSection({
                 setParamValue(nextSpec?.params[0]?.placeholder ?? "");
                 setResult(null);
               }}
-              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-subtle px-2.5 py-2 text-xs text-ink focus:bg-surface"
             >
               {actions.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -156,7 +156,7 @@ export function SshAllowlistSection({
               value={activeParam ? paramValue : ""}
               onChange={(e) => setParamValue(e.target.value)}
               aria-label="Command parameter"
-              className="rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-xs text-ink disabled:opacity-50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-xs text-ink disabled:opacity-50 focus:bg-surface"
             />
 
             <button

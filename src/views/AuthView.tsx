@@ -188,7 +188,7 @@ export function AuthView({
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Left Obsidian Brand Panel */}
-      <aside className="hidden lg:flex lg:w-[44%] xl:w-[42%] bg-ink border-r border-side-line text-side-ink flex-col justify-between p-10 xl:p-14">
+      <aside className="nodeus-dark hidden lg:flex lg:w-[44%] xl:w-[42%] bg-ink border-r border-side-line text-side-ink flex-col justify-between p-10 xl:p-14">
         <div className="space-y-8">
           <NodeusLogo tone="dark" />
           <div className="space-y-3 max-w-md pt-6">
@@ -269,7 +269,7 @@ export function AuthView({
                     placeholder={useBackupCode ? "XXXXX-XXXXX" : "123456"}
                     value={twoFactorCode}
                     onChange={(e) => setTwoFactorCode(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-sm tracking-widest text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 font-mono text-sm tracking-widest text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -279,7 +279,7 @@ export function AuthView({
                     type="checkbox"
                     checked={trustDevice}
                     onChange={(e) => setTrustDevice(e.target.checked)}
-                    className="rounded border-strong text-ink focus:ring-gold/70"
+                    className="rounded border-strong text-ink"
                   />
                   <span>Trust this device for 30 days</span>
                 </label>
@@ -287,7 +287,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors"
                 >
                   {busy ? "Verifying..." : "Verify & Continue"}
                 </button>
@@ -356,7 +356,7 @@ export function AuthView({
                     placeholder="Alex Tan"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -375,7 +375,7 @@ export function AuthView({
                     placeholder="admin@campus.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -395,7 +395,7 @@ export function AuthView({
                     placeholder="Use a strong passphrase"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -403,7 +403,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors"
                 >
                   {busy ? "Creating administrator..." : "Create Admin Account"}
                 </button>
@@ -480,7 +480,7 @@ export function AuthView({
                     placeholder={import.meta.env.DEV ? "admin or operator@campus.edu" : "operator@campus.edu"}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -499,7 +499,7 @@ export function AuthView({
                     placeholder="••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-full rounded-md border border-hairline bg-subtle px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
                     required
                   />
                 </div>
@@ -507,7 +507,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+                  className="w-full rounded-md border border-ink bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:opacity-60 transition-colors"
                 >
                   {busy ? "Signing in..." : "Sign in"}
                 </button>
@@ -515,7 +515,7 @@ export function AuthView({
 
               <div className="relative flex items-center py-0.5">
                 <div className="grow border-t border-hairline" />
-                <span className="mx-3 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                <span className="mx-3 text-[11px] font-medium font-mono uppercase tracking-wider text-ink-muted">
                   or
                 </span>
                 <div className="grow border-t border-hairline" />
@@ -525,7 +525,7 @@ export function AuthView({
                 type="button"
                 disabled={busy}
                 onClick={() => void handlePasskeySignIn()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-hairline bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:bg-inset disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-hairline bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:bg-inset disabled:opacity-60 transition-colors"
               >
                 <Fingerprint className="h-4 w-4 text-ink" aria-hidden="true" />
                 <span>Sign in with Passkey</span>

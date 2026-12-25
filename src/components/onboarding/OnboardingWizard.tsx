@@ -477,7 +477,7 @@ export function OnboardingWizard({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-ink">Guided Setup Wizard</h2>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-ink-muted border border-inset bg-subtle rounded px-1.5 py-0.5">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted border border-inset bg-subtle rounded px-1.5 py-0.5">
               {isSandbox ? "Sandbox" : "Live"}
             </span>
           </div>
@@ -516,7 +516,7 @@ export function OnboardingWizard({
                         : "text-ink-soft hover:bg-surface"
                   }`}
                 >
-                  <span className="font-mono text-[10px] tabular-nums">{num}</span>
+                  <span className="font-mono text-[11px] font-medium tabular-nums">{num}</span>
                   <span>{label}</span>
                 </button>
                 {num < STEP_LABELS.length && (
@@ -581,7 +581,7 @@ export function OnboardingWizard({
                 onChange={(e) => setSiteName(e.target.value)}
                 disabled={isSandbox || !isAdmin}
                 placeholder="Primary Site"
-                className="w-full rounded-md border border-inset bg-subtle px-3 py-2 text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                className="w-full rounded-md border border-inset bg-subtle px-3 py-2 text-xs text-ink focus:bg-surface"
               />
             </div>
             <div className="space-y-1.5">
@@ -627,7 +627,7 @@ export function OnboardingWizard({
                     setLargeCidrsWarning([]);
                   }}
                   placeholder="10.10.0.0/24, 192.168.10.0/24"
-                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface"
                 />
                 <p className="text-[11px] text-ink-muted">
                   Only private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) are allowed.
@@ -649,7 +649,7 @@ export function OnboardingWizard({
                     }
                   }}
                   placeholder="10.10.0.1, 10.10.0.2"
-                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                  className="w-full rounded-md border border-inset bg-subtle px-3 py-2 font-mono text-xs text-ink focus:bg-surface"
                 />
                 <p className="text-[11px] text-ink-muted">
                   Used as Layer-3 LLDP/CDP crawl anchors and for the 1-host preflight check.
@@ -717,7 +717,7 @@ export function OnboardingWizard({
                     placeholder="^(?<building>[a-z]+)-(?<floor>[a-z0-9]+)-(?<role>[a-z]+)-\\d+$"
                     className="w-full rounded-md border border-inset bg-surface px-3 py-1.5 font-mono text-xs text-ink"
                   />
-                  <p className="text-[10px] text-ink-muted">
+                  <p className="text-[11px] font-medium text-ink-muted">
                     Named groups: <span className="font-mono">building</span>,{" "}
                     <span className="font-mono">floor</span>,{" "}
                     <span className="font-mono">role</span>. Unsafe nested quantifiers are blocked.
@@ -833,7 +833,7 @@ export function OnboardingWizard({
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     Read-Only SSH Credentials
                   </span>
-                  <span className="font-mono text-[10px] text-ink-muted">
+                  <span className="font-mono text-[11px] font-medium text-ink-muted">
                     {status?.credentials.sshConfigured ? "Configured in vault" : "Not configured"}
                   </span>
                 </div>
@@ -870,7 +870,7 @@ export function OnboardingWizard({
                   <span className="text-xs font-semibold text-ink">
                     Optional SNMPv3 (Read-Only)
                   </span>
-                  <span className="font-mono text-[10px] text-ink-muted">
+                  <span className="font-mono text-[11px] font-medium text-ink-muted">
                     {status?.credentials.snmpv3Configured ? "Configured" : "Optional"}
                   </span>
                 </div>
@@ -1073,7 +1073,7 @@ export function OnboardingWizard({
                     ) : st.status === "failed" ? (
                       <XCircle className="h-3.5 w-3.5 text-red-600 shrink-0" />
                     ) : (
-                      <span className="font-mono text-[10px] text-ink-muted uppercase">
+                      <span className="font-mono text-[11px] font-medium text-ink-muted uppercase">
                         {st.status}
                       </span>
                     )}

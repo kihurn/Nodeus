@@ -366,7 +366,7 @@ export function ReportsSettingsView({
                 Live Collector Setup
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                   isLive
                     ? "border-emerald-200 bg-emerald-50 text-up"
                     : "border-strong bg-inset text-ink"
@@ -398,7 +398,7 @@ export function ReportsSettingsView({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-md border border-hairline bg-canvas p-3 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Seed Subnets (CIDR)
             </p>
             <p className="font-mono text-xs text-ink truncate">
@@ -409,7 +409,7 @@ export function ReportsSettingsView({
           </div>
 
           <div className="rounded-md border border-hairline bg-canvas p-3 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Seed Core Routers
             </p>
             <p className="font-mono text-xs text-ink truncate">
@@ -420,7 +420,7 @@ export function ReportsSettingsView({
           </div>
 
           <div className="rounded-md border border-hairline bg-canvas p-3 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1">
               <KeyRound className="h-3 w-3" aria-hidden="true" />
               Read-Only SSH
             </p>
@@ -436,7 +436,7 @@ export function ReportsSettingsView({
           </div>
 
           <div className="rounded-md border border-hairline bg-canvas p-3 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Optional Integrations
             </p>
             <p className="font-mono text-xs text-ink">
@@ -507,7 +507,7 @@ export function ReportsSettingsView({
                         aria-hidden="true"
                       />
                       {selected && (
-                        <span className="font-mono text-[10px] font-bold text-ink">
+                        <span className="font-mono text-[11px] font-bold text-ink">
                           Active
                         </span>
                       )}
@@ -534,7 +534,7 @@ export function ReportsSettingsView({
                 type="url"
                 value={endpointDraft}
                 onChange={(e) => setEndpointDraft(e.target.value)}
-                className="flex-1 min-w-[200px] rounded-md border border-hairline bg-canvas px-3 py-1.5 font-mono text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none"
+                className="flex-1 min-w-[200px] rounded-md border border-hairline bg-canvas px-3 py-1.5 font-mono text-xs text-ink focus:bg-surface"
               />
               <button
                 type="button"

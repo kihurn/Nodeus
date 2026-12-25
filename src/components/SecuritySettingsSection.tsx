@@ -501,7 +501,7 @@ export function SecuritySettingsSection({
                 Security, MFA &amp; Access Control
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                   securityStatus.mfaEnrolled
                     ? "border-emerald-200 bg-emerald-50 text-up"
                     : securityStatus.mfaRequired
@@ -559,7 +559,7 @@ export function SecuritySettingsSection({
                 </p>
               </div>
               <span
-                className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded border ${
+                className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                   securityStatus.twoFactorEnabled
                     ? "border-emerald-200 bg-emerald-50 text-up"
                     : "border-strong bg-surface text-ink-muted"
@@ -591,7 +591,7 @@ export function SecuritySettingsSection({
                     placeholder="123456"
                     value={totpVerifyCode}
                     onChange={(e) => setTotpVerifyCode(e.target.value)}
-                    className="w-36 rounded-md border border-hairline bg-subtle px-3 py-1.5 font-mono text-xs tracking-widest text-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+                    className="w-36 rounded-md border border-hairline bg-subtle px-3 py-1.5 font-mono text-xs tracking-widest text-ink focus:bg-surface"
                     required
                   />
                   <button
@@ -671,7 +671,7 @@ export function SecuritySettingsSection({
                   placeholder="Current password"
                   value={totpPassword}
                   onChange={(e) => setTotpPassword(e.target.value)}
-                  className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gold/70"
+                  className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink"
                   required
                 />
                 <button
@@ -723,7 +723,7 @@ export function SecuritySettingsSection({
                   placeholder="Confirm current password"
                   value={totpPassword}
                   onChange={(e) => setTotpPassword(e.target.value)}
-                  className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gold/70"
+                  className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink"
                   required
                 />
                 <button
@@ -764,7 +764,7 @@ export function SecuritySettingsSection({
                   Hardware keys, Touch ID, or Windows Hello for phishing-resistant sign-in.
                 </p>
               </div>
-              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded border border-strong bg-surface text-ink">
+              <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-strong bg-surface text-ink">
                 {passkeys.length} registered
               </span>
             </div>
@@ -775,7 +775,7 @@ export function SecuritySettingsSection({
                 placeholder="Friendly name (e.g. MacBook Touch ID)"
                 value={newPasskeyName}
                 onChange={(e) => setNewPasskeyName(e.target.value)}
-                className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gold/70"
+                className="flex-1 min-w-[160px] rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink"
               />
               <button
                 type="submit"
@@ -802,7 +802,7 @@ export function SecuritySettingsSection({
                             type="text"
                             value={renameDraft}
                             onChange={(e) => setRenameDraft(e.target.value)}
-                            className="flex-1 rounded border border-hairline bg-surface px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+                            className="flex-1 rounded border border-hairline bg-surface px-2 py-1 text-xs"
                           />
                           <button
                             type="button"
@@ -824,7 +824,7 @@ export function SecuritySettingsSection({
                           <div className="min-w-0">
                             <p className="font-medium text-ink truncate">{label}</p>
                             {pk.createdAt && (
-                              <p className="font-mono text-[10px] text-ink-muted">
+                              <p className="font-mono text-[11px] font-medium text-ink-muted">
                                 Added {formatRelativeTime(String(pk.createdAt))}
                               </p>
                             )}
@@ -938,7 +938,7 @@ export function SecuritySettingsSection({
                       <td className="py-2 px-4 font-mono text-[11px] text-ink whitespace-nowrap">
                         {s.ipAddress || "local"}
                         {s.isCurrent && (
-                          <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-up">
+                          <span className="ml-2 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-up">
                             Current
                           </span>
                         )}
@@ -1003,7 +1003,7 @@ export function SecuritySettingsSection({
               placeholder="Full name"
               value={newUserName}
               onChange={(e) => setNewUserName(e.target.value)}
-              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
               required
             />
             <input
@@ -1011,7 +1011,7 @@ export function SecuritySettingsSection({
               placeholder="user@campus.edu"
               value={newUserEmail}
               onChange={(e) => setNewUserEmail(e.target.value)}
-              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
               required
             />
             <input
@@ -1020,14 +1020,14 @@ export function SecuritySettingsSection({
               minLength={12}
               value={newUserPassword}
               onChange={(e) => setNewUserPassword(e.target.value)}
-              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
               required
             />
             <select
               value={newUserRole}
               onChange={(e) => setNewUserRole(e.target.value as NodeusRole)}
               aria-label="New user role"
-              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
             >
               <option value="viewer">Viewer</option>
               <option value="operator">Operator</option>
@@ -1065,7 +1065,7 @@ export function SecuritySettingsSection({
                         <p className="font-medium text-ink">
                           {u.name}
                           {isSelf && (
-                            <span className="ml-1.5 font-mono text-[10px] text-ink-muted">(you)</span>
+                            <span className="ml-1.5 font-mono text-[11px] font-medium text-ink-muted">(you)</span>
                           )}
                         </p>
                         <p className="font-mono text-[11px] text-ink-muted">{u.email}</p>
@@ -1082,7 +1082,7 @@ export function SecuritySettingsSection({
                               e.target.value as NodeusRole,
                             )
                           }
-                          className="rounded border border-hairline bg-surface px-2 py-1 text-xs disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-gold/70"
+                          className="rounded border border-hairline bg-surface px-2 py-1 text-xs disabled:opacity-60"
                         >
                           <option value="viewer">Viewer</option>
                           <option value="operator">Operator</option>
@@ -1091,7 +1091,7 @@ export function SecuritySettingsSection({
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span
-                          className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded border ${
+                          className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             u.twoFactorEnabled
                               ? "border-emerald-200 bg-emerald-50 text-up"
                               : "border-hairline bg-canvas text-ink-muted"
@@ -1102,7 +1102,7 @@ export function SecuritySettingsSection({
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span
-                          className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded border ${
+                          className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             u.banned
                               ? "border-red-200 bg-red-50 text-red-700"
                               : "border-emerald-200 bg-emerald-50 text-up"
@@ -1210,7 +1210,7 @@ export function SecuritySettingsSection({
                       </td>
                       <td className="py-2 px-4 text-right whitespace-nowrap">
                         <span
-                          className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded border ${
+                          className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
                             ev.outcome === "success"
                               ? "border-emerald-200 bg-emerald-50 text-up"
                               : ev.outcome === "denied"

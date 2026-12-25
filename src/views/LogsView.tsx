@@ -110,7 +110,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
             aria-label="Filter by log source"
-            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none"
+            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:bg-surface"
           >
             <option value="all">All Sources</option>
             <option value="icmp_probe">ICMP Probes</option>
@@ -123,7 +123,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             value={buildingFilter}
             onChange={(e) => setBuildingFilter(e.target.value as BuildingCode | "all")}
             aria-label="Filter by building"
-            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none"
+            className="rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink focus:bg-surface"
           >
             <option value="all">All buildings</option>
             {buildingOptions.map(([code, name]) => (
@@ -145,7 +145,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search facility, message, device..."
             aria-label="Filter logs"
-            className="w-full rounded-md border border-hairline bg-canvas pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none"
+            className="w-full rounded-md border border-hairline bg-canvas pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
           />
         </div>
       </section>
@@ -176,7 +176,7 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                   <tr key={entry.id} className="hover:bg-inset/50 transition-colors">
                     <td className="py-2.5 px-4 font-mono text-[11px] text-ink-soft whitespace-nowrap tabular-nums">
                       <div>{formatClock(entry.timestamp)}</div>
-                      <div className="text-[10px] text-ink-muted">
+                      <div className="text-[11px] font-medium text-ink-muted">
                         {formatRelativeTime(entry.timestamp, nowMs)}
                       </div>
                     </td>
@@ -192,13 +192,13 @@ export function LogsView({ logs, onSelectDevice }: LogsViewProps) {
                       ) : (
                         <span className="font-mono font-semibold text-ink">{entry.hostname}</span>
                       )}
-                      <div className="text-[10px] text-ink-muted">
+                      <div className="text-[11px] font-medium text-ink-muted">
                         {entry.buildingCode.toUpperCase()} · {floorShort(entry.floor)}
                       </div>
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
                       <span
-                        className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${
+                        className={`inline-block rounded border px-1.5 py-0.5 text-[11px] ${
                           entry.source === "discovery"
                             ? "border-strong bg-inset text-ink font-semibold"
                             : "border-hairline bg-canvas text-ink-soft"

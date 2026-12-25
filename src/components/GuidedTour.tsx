@@ -126,7 +126,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
           <button
             type="button"
             onClick={onClose}
-            className={`rounded-md px-2 py-1.5 text-xs text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${last ? "invisible" : ""}`}
+            className={`rounded-md px-2 py-1.5 text-xs text-ink-muted hover:text-ink ${last ? "invisible" : ""}`}
           >
             Skip
           </button>
@@ -135,7 +135,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
               <button
                 type="button"
                 onClick={() => go(-1)}
-                className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+                className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium hover:bg-canvas"
               >
                 Back
               </button>
@@ -144,7 +144,7 @@ export function GuidedTour({ steps, onOpenTab, onClose }: GuidedTourProps) {
               ref={nextRef}
               type="button"
               onClick={() => (last ? onClose() : go(1))}
-              className="rounded-md border border-ink bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+              className="rounded-md border border-ink bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover"
             >
               {last ? "Done" : "Next"}
             </button>

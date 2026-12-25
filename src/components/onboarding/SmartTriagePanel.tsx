@@ -428,7 +428,7 @@ export function SmartTriagePanel({
             <h3 className="text-xs font-semibold text-ink">
               Auto-Approved &amp; Manual Batches
             </h3>
-            <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+            <span className="font-mono text-[11px] font-medium text-ink-muted tabular-nums">
               {batches.length} recorded
             </span>
           </div>
@@ -447,7 +447,7 @@ export function SmartTriagePanel({
                     <span className="font-mono tabular-nums">{b.device_count}</span> device
                     {b.device_count !== 1 ? "s" : ""}
                   </span>
-                  <span className="font-mono text-[10px] text-ink-muted">
+                  <span className="font-mono text-[11px] font-medium text-ink-muted">
                     {formatRelativeTime(b.approved_at)}
                   </span>
                 </div>
@@ -462,7 +462,7 @@ export function SmartTriagePanel({
                     <span>Undo Batch</span>
                   </button>
                 ) : (
-                  <span className="font-mono text-[10px] text-ink-muted">Undone</span>
+                  <span className="font-mono text-[11px] font-medium text-ink-muted">Undone</span>
                 )}
               </div>
             ))}
@@ -547,7 +547,7 @@ export function SmartTriagePanel({
             <span className="font-mono text-[11px] text-ink-muted tabular-nums">
               {reviewQueue.length}
             </span>
-            <span className="hidden sm:inline font-mono text-[10px] text-ink-muted">
+            <span className="hidden sm:inline font-mono text-[11px] font-medium text-ink-muted">
               J/K Move &middot; A Approve &middot; D Dismiss
             </span>
           </div>
@@ -676,7 +676,7 @@ export function SmartTriagePanel({
                                 {c.mgmt_ip}
                               </span>
                               {c.dedup_reason && (
-                                <span className="font-mono text-[10px] font-semibold text-red-700">
+                                <span className="font-mono text-[11px] font-semibold text-red-700">
                                   Duplicate ({c.dedup_reason})
                                 </span>
                               )}
@@ -782,7 +782,7 @@ export function SmartTriagePanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-ink">{sig.label}</span>
-                      <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+                      <span className="font-mono text-[11px] font-medium text-ink-muted tabular-nums">
                         +{sig.passed ? sig.weight : 0}/{sig.weight}
                       </span>
                     </div>

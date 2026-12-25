@@ -90,7 +90,7 @@ export function ProposeConfigModal({
                 <Terminal className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                 Candidate CLI Preview
               </span>
-              <span className="font-mono text-[10px] text-ink-muted">dry-run</span>
+              <span className="font-mono text-[11px] font-medium text-ink-muted">dry-run</span>
             </div>
             <pre className="p-3.5 font-mono text-xs text-ink overflow-x-auto leading-relaxed">
               {cliPreview.join("\n")}
@@ -104,7 +104,7 @@ export function ProposeConfigModal({
                   <Undo2 className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                   Rollback Sequence
                 </span>
-                <span className="font-mono text-[10px] text-ink-muted">auto-prepared</span>
+                <span className="font-mono text-[11px] font-medium text-ink-muted">auto-prepared</span>
               </div>
               <pre className="p-3.5 font-mono text-xs text-ink-soft overflow-x-auto leading-relaxed">
                 {rollbackPreview.join("\n")}

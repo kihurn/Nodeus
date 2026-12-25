@@ -147,7 +147,7 @@ export function DriftView({ findings, onSelectDevice }: DriftViewProps) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter hostname, VLAN, LLDP, OS..."
             aria-label="Filter drift findings"
-            className="w-full rounded-md border border-hairline bg-canvas pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-strong focus:bg-surface focus:outline-none"
+            className="w-full rounded-md border border-hairline bg-canvas pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:bg-surface"
           />
         </div>
       </section>

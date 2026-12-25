@@ -126,7 +126,7 @@ export function OverviewView({
               <span key={overview.totalDevices} className="inline-block nodeus-rise">{overview.totalDevices}</span>
             </p>
             {notChecked + prepared > 0 && (
-              <p className="text-[10px] text-ink-muted">
+              <p className="text-[11px] font-medium text-ink-muted">
                 {[notChecked && `${notChecked} not checked`, prepared && `${prepared} ready to deploy`]
                   .filter(Boolean)
                   .join(" · ")}
@@ -253,7 +253,7 @@ export function OverviewView({
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">Campus Latency &amp; Loss</h2>
               {isLiveStream && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2 py-0.5 font-mono text-[10px] font-medium text-ink-soft">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-ink-soft">
                   <span className="h-1.5 w-1.5 rounded-full bg-up nodeus-beat" aria-hidden="true" />
                   Live
                 </span>

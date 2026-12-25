@@ -141,7 +141,7 @@ export function UnreachableTracePanel({
                   <p className="text-xs font-semibold text-ink">
                     {step.stepNumber}. {step.title}
                   </p>
-                  <span className="font-mono text-[10px] font-medium text-ink-soft">
+                  <span className="font-mono text-[11px] font-medium text-ink-soft">
                     {step.summary}
                   </span>
                 </div>
@@ -189,7 +189,7 @@ export function UnreachableTracePanel({
                 AI Hypothesis
               </span>
               {trace.aiConfidence !== undefined && (
-                <span className="font-mono text-[10px] text-sky-800 tabular-nums">
+                <span className="font-mono text-[11px] font-medium text-sky-800 tabular-nums">
                   {trace.aiConfidence}%
                 </span>
               )}

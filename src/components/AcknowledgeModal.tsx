@@ -81,7 +81,7 @@ export function AcknowledgeModal({
               onChange={(e) => setOwner(e.target.value)}
               required
               placeholder="e.g. Wong KH"
-              className="w-full rounded-md border border-hairline bg-inset/60 px-3 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="w-full rounded-md border border-hairline bg-inset/60 px-3 py-1.5 text-xs text-ink focus:bg-surface"
             />
           </div>
 
@@ -96,7 +96,7 @@ export function AcknowledgeModal({
               onChange={(e) => setNote(e.target.value)}
               required
               placeholder="e.g. SFP replacement dispatched"
-              className="w-full rounded-md border border-hairline bg-inset/60 px-3 py-1.5 text-xs text-ink focus:border-strong focus:bg-surface focus:outline-none focus:ring-2 focus:ring-gold/70"
+              className="w-full rounded-md border border-hairline bg-inset/60 px-3 py-1.5 text-xs text-ink focus:bg-surface"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {QUICK_NOTES.map((preset) => (
@@ -116,7 +116,7 @@ export function AcknowledgeModal({
         <ActionError error={action.error} />
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <span className="font-mono text-[10px] text-ink-muted">
+          <span className="font-mono text-[11px] font-medium text-ink-muted">
             {isMac ? "Esc Close · ⌘↵ Submit" : "Esc Close · Ctrl+Enter Submit"}
           </span>
           <div className="flex items-center gap-2">

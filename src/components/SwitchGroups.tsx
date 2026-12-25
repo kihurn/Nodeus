@@ -89,7 +89,7 @@ export function GroupDialog({
             required
             maxLength={60}
             autoFocus
-            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
           />
         </label>
         <label className="block space-y-1 text-xs font-medium text-ink">
@@ -97,7 +97,7 @@ export function GroupDialog({
           <select
             value={parent}
             onChange={(e) => setParent(e.target.value)}
-            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/70"
+            className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
           >
             <option value="">No other group</option>
             <GroupOptions groups={group ? groups.filter((g) => !inGroup(g.name, group.name)) : groups} />
