@@ -9,7 +9,7 @@ process.env.NODEUS_DB_PATH = path.join(dir, "t.db");
 const { db } = await import("../server/db.js");
 const { listManagedDevices } = await import("../server/discovery/db.js");
 const { Collector, listLiveDevices, recordFacts } = await import("../server/collector.js");
-const { addToNetbox, netboxState, retireBatchInNetbox, retireInNetbox, syncNetbox } = await import("../server/netbox.js");
+const { addToNetbox, keptInNetbox, netboxState, retireBatchInNetbox, retireInNetbox, syncNetbox } = await import("../server/netbox.js");
 const { commitApprovalBatch, undoApprovalBatch } = await import("../server/discovery/batch-service.js");
 const { UpstreamError } = await import("../server/hardening.js");
 const { diffLines } = await import("../server/configs.js");
@@ -173,6 +173,17 @@ it("leaves a NetBox record alone that was there before the batch", async () => {
   await syncNetbox(nb as never);
   await retireBatchInNetbox(batch.id, nb as never);
   assert.notEqual(records[0].status?.value, "decommissioning");
+  // NetBox still says it exists, so it comes back: the engineer is told before that
+  assert.deepEqual(keptInNetbox(batch.id), ["known"]);
+  undoApprovalBatch(batch.id, {});
+  await syncNetbox(nb as never);
+  assert.ok(row("known"));
+});
+
+it("does not prepare a switch with an address Nodeus never checks", async () => {
+  const { conflicts } = await import("../server/staging-routes.js");
+  assert.match(conflicts({ hostname: "new-one", mgmtIp: "100.64.0.9" })[0], /private/);
+  assert.deepEqual(conflicts({ hostname: "new-one", mgmtIp: "10.77.0.9" }), []);
 });
 
 it("retires a switch whose record is already gone from NetBox", async () => {

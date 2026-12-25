@@ -311,6 +311,11 @@ export class Collector {
   }
 
   start(): void {
+    for (const d of listManagedDevices()) {
+      if (d.polling_enabled && !validateSeedIp(d.mgmt_ip).ok) {
+        addDeviceEvent(d.id, "warning", `Not checked: ${d.mgmt_ip} is not a private address`);
+      }
+    }
     const run = (fn: () => Promise<void>) => void fn().catch((e) => console.error("[collector]", e));
     setInterval(() => run(() => this.pingAll()), this.pingSeconds * 1000).unref();
     setInterval(() => run(() => this.pollAll()), this.sshSeconds * 1000).unref();

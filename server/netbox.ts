@@ -236,6 +236,17 @@ export async function retireInNetbox(netboxId: number, nb: Fetcher = netboxFetch
   }
 }
 
+/** Switches of this batch whose NetBox record was not made by Nodeus: the next sync imports them again. */
+export function keptInNetbox(batchId: string): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT hostname FROM managed_devices WHERE approved_batch_id = ? AND netbox_id IS NOT NULL AND netbox_added IS NOT 1`,
+      )
+      .all(batchId) as Array<{ hostname: string }>
+  ).map((d) => d.hostname);
+}
+
 /** Before a batch is undone: without this the next sync would import the records Nodeus made for it. */
 export async function retireBatchInNetbox(batchId: string, nb: Fetcher = netboxFetch): Promise<void> {
   // A sync already under way could still add these switches back

@@ -12,7 +12,7 @@ import {
   listDiscoveryBatches,
   undoApprovalBatch,
 } from "./batch-service.js";
-import { netboxConfigured, retireBatchInNetbox } from "../netbox.js";
+import { keptInNetbox, netboxConfigured, retireBatchInNetbox } from "../netbox.js";
 import { validateDeclaredCidrs, validateSeedIp } from "./cidr-guard.js";
 import {
   addIgnoreRule,
@@ -827,13 +827,14 @@ export function registerDiscoveryRoutes<
       const user = req.nodeusUser!;
       // NetBox first: if it does not answer, nothing changes here and undo can be tried again
       if (netboxConfigured) await retireBatchInNetbox(paramStr(req.params.id));
+      const keptIn = netboxConfigured ? keptInNetbox(paramStr(req.params.id)) : [];
       try {
         const result = undoApprovalBatch(paramStr(req.params.id), {
           userId: user.id,
           email: user.email,
           ipAddress: getClientIp(req),
         });
-        res.json({ ok: true, ...result });
+        res.json({ ok: true, ...result, keptInNetbox: keptIn });
       } catch (err) {
         res.status(400).json({
           error: err instanceof Error ? err.message : "Could not undo approval batch.",

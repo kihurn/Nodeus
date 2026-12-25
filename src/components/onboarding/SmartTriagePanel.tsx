@@ -267,13 +267,18 @@ export function SmartTriagePanel({
         error?: string;
         message?: string;
         restoredCandidates?: number;
+        keptInNetbox?: string[];
       };
       if (!res.ok) {
         throw new Error(data.message || data.error || `Undo failed (HTTP ${res.status})`);
       }
       setFeedback({
         kind: "ok",
-        message: `Batch undone. Restored ${data.restoredCandidates ?? 0} device(s) to Review Queue (manual notes preserved).`,
+        message: `Batch undone. Restored ${data.restoredCandidates ?? 0} device(s) to Review Queue (manual notes preserved).${
+          data.keptInNetbox?.length
+            ? ` NetBox already listed ${data.keptInNetbox.join(", ")}, so the next sync adds them again unless you retire them there.`
+            : ""
+        }`,
       });
       await onRefresh();
     } catch (err) {
