@@ -27,6 +27,8 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
 
 /** One echo request. Returns the round trip in ms, or null when nothing answered. */
 export function pingOnce(ip: string): Promise<number | null> {
+  // Only IP characters: an address starting with "-" would otherwise be read as a ping option
+  if (!/^[0-9a-fA-F:.]+$/.test(ip)) return Promise.resolve(null);
   return new Promise((resolve, reject) => {
     const child = spawn("ping", ["-n", "-c", "1", "-W", "1", ip], { stdio: ["ignore", "pipe", "pipe"] });
     let out = "";

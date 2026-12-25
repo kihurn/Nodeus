@@ -654,7 +654,16 @@ export function SmartTriagePanel({
                     return (
                       <div
                         key={c.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setFocusedId(c.id)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setFocusedId(c.id);
+                          }
+                        }}
                         className={`px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors ${
                           focused ? "bg-warn-soft/60" : "hover:bg-subtle"
                         }`}

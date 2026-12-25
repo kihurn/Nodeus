@@ -563,3 +563,36 @@ describe("AI settings saves", () => {
     saveAiSettings({ mode: "disabled", baseUrl: "", clearApiKey: true }, actor);
   });
 });
+
+describe("Scrubber covers more vendor secret shapes", () => {
+  it("redacts keys the first pass used to miss, and keeps structure", () => {
+    for (const [line, secret] of [
+      [" ip ospf authentication-key 7 094F471A1A0A", "094F471A1A0A"],
+      ["standby 1 authentication md5 key-string SeCrEt1", "SeCrEt1"],
+      ["vrrp 1 authentication text MyVrrpPass", "MyVrrpPass"],
+      ["ntp authentication-key 1 md5 NtpKey9", "NtpKey9"],
+      ["ppp chap password 0 ChapPass1", "ChapPass1"],
+      ["ftp password FtpSecret3", "FtpSecret3"],
+      ["  authentication-key cipher Ab12Cd34", "Ab12Cd34"],
+      ['set / system snmp community "public123"', "public123"],
+      ["the password is Hunter2xyz", "Hunter2xyz"],
+      ["  secret 0 EnablePass7", "EnablePass7"],
+      ["pre-shared-key address 1.2.3.4 key MyPsk99", "MyPsk99"],
+      ["the secret is Hunter2xyz", "Hunter2xyz"],
+    ] as const) {
+      const res = stripVendorSecrets(line);
+      assert.ok(!res.text.includes(secret), `leaked: ${line}`);
+      assert.ok(res.text.includes(REDACTED_SECRET), `no redaction mark: ${line}`);
+    }
+    // A redacted line must read as clean, or the final leak check blocks the whole AI request
+    for (const line of ["enable secret level 15 5 $1$a$b", "secret 5 $1$a$b", "vrrp vrid 1 authentication-mode md5 Abc99x", "standby 1 authentication MyPlain9"]) {
+      const { text } = stripVendorSecrets(line);
+      assert.ok(!/\$1\$|Abc99x|MyPlain9/.test(text), `leaked: ${line}`);
+      assert.equal(stripVendorSecrets(text).count, 0, `not stable: ${text}`);
+    }
+    assert.equal(stripVendorSecrets("the secret room is locked").count, 0);
+    // The access type and a description that merely says "secret" must survive
+    assert.ok(stripVendorSecrets("snmp-agent community read cipher %@%@z%@%@").text.includes("read"));
+    assert.equal(stripVendorSecrets("description the secret room").text, "description the secret room");
+  });
+});

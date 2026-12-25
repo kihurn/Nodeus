@@ -528,6 +528,7 @@ export async function testAiConnection(
       method: "GET",
       headers: buildHeaders({ apiKey, extraHeaders }),
       signal: controller.signal,
+      redirect: "error", // a redirect could send the key to another host
     });
     const latencyMs = Date.now() - startedAt;
 
@@ -724,6 +725,7 @@ export async function diagnoseWithAi(req: DiagnoseRequest): Promise<DiagnoseResp
         headers: buildHeaders(cfg),
         body: JSON.stringify(requestBody),
         signal: controller.signal,
+        redirect: "error", // a redirect could send the prompt and key to another host
       });
 
       const latencyMs = Date.now() - startedAt;

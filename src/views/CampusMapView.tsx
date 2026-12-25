@@ -208,7 +208,7 @@ export function CampusMapView({
   // Listen for nodeus:ready from campus/index.html and detect stalled/blocked renders
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
+      if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow || !event.data || typeof event.data !== "object") return;
       const data = event.data as {
         type?: string; name?: string; building?: string; floor?: string; x?: number; y?: number; kind?: SpotKind; id?: string; spot?: string;
       };

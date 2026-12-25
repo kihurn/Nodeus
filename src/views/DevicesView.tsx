@@ -203,7 +203,7 @@ export function DevicesView({
     () => [...new Map(devices.map((d) => [d.location.buildingCode, d.location.building]))],
     [devices],
   );
-  const floors = useMemo(() => [...new Set(devices.map((d) => d.location.floor))].sort(), [devices]);
+  const floors = useMemo(() => [...new Set(devices.map((d) => d.location.floor))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [devices]);
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [choice, setChoice] = useColumns();

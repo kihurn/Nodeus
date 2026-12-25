@@ -31,6 +31,28 @@ const COMMAND_SECRETS: Array<[string, RegExp]> = [
     "snmp_community",
     /^(\s*snmp-server\s+host\s+\S+(?:\s+vrf\s+\S+)?(?:\s+(?:traps|informs))?(?:\s+version\s+(?:1|2c|3(?:\s+(?:auth|noauth|priv))?))?\s+)(?!(?:vrf|traps|informs|version)\b)(\S+)/i,
   ],
+  // OSPF/RIP interface authentication keys (plaintext or Cisco type-7)
+  ["routing_auth", /\b((?:ip\s+)?(?:ospf|rip)\s+authentication-key\s+(?:[0-7]\s+)?)(\S+)/i],
+  // Generic keyed authentication-key (SR Linux / VRP cipher forms)
+  ["routing_auth", /\b(authentication-key\s+(?:cipher|md5|hmac-sha-?\d*|simple|plain)\s+)(%@%@[\s\S]*?%@%@|\S+)/i],
+  // HSRP / VRRP group authentication
+  ["hsrp_vrrp_auth", /\b((?:standby|vrrp)\s+\d+\s+authentication\s+(?:md5\s+key-string|text)\s+(?:[0-7]\s+)?)(\S+)/i],
+  ["hsrp_vrrp_auth", /\b(standby\s+\d+\s+authentication\s+)(?!(?:md5|text)\b)(\S+)/i],
+  ["hsrp_vrrp_auth", /\b(vrrp\s+vrid\s+\d+\s+authentication-mode\s+(?:simple|md5)\s+(?:(?:plain|cipher)\s+)?)(\S+)/i],
+  // NTP authentication key
+  ["ntp_auth", /\b(ntp\s+authentication-key\s+\d+\s+(?:md5|sha1|sha256)\s+)(\S+)/i],
+  // PPP CHAP/PAP credentials
+  ["ppp_auth", /\b(ppp\s+(?:chap|pap)\s+(?:password|secret)\s+(?:[0-7]\s+)?)(\S+)/i],
+  // service account passwords (ftp/tftp/smtp)
+  ["service_password", /\b((?:ftp|tftp|smtp)\s+password\s+(?:[0-7]\s+)?)(\S+)/i],
+  // IKE/IPsec pre-shared key (the key sits after "key", not after "address")
+  ["pre_shared_key", /\b(pre-shared-key\b[\s\S]*?\bkey\s+(?:cipher\s+)?)(\S+)/i],
+  // "secret <type> <value>" on its own line ("enable secret" has its own rule below)
+  ["line_secret", /^(\s*secret\s+(?:[0-9]\s+)?)(?!(?:is|are)\b)(\S+)/i],
+  // quoted SNMP community (SR Linux: set / system ... community "X")
+  ["snmp_community", /\b(community\s+)("(?:[^"\\]|\\.)*")/i],
+  // credential written out in free text
+  ["freetext_password", /\b((?:password|passphrase|secret)s?\s*(?:is|are|:|=)\s*)(\S+)/i],
 ];
 
 function shannonEntropy(input: string): number {

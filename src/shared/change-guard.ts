@@ -43,16 +43,16 @@ export function checkChange(target: ChangeTarget, commands: string[]): string[] 
       return;
     }
     const m = SRL_LINE.exec(line);
-    const plain = line.replace(/ "[^"]*\s[^"]*"/g, ""); // names never hold spaces, descriptions do
-    const name = m?.[3].replace(/"/g, "") ?? "";
-    // "network-instance default interface ethernet-1/1.0" also decides whether that port works
-    const member = /^\S+ \/ network-instance \S+ interface (\S+)/.exec(line)?.[1].replace(/"|\.\d+"?$/g, "");
+    // Everything but description text is checked, wherever it sits: any port or connection the line names counts.
+    const plain = line.replace(/\bdescription\s+("[^"]*"|\S+)/g, "description");
+    const named = plain.split(/\s+/).map((t) => t.replace(/"/g, "").replace(/\.\d+$/, ""));
     if (!m) say("only set or delete on an interface or network-instance is allowed.");
+    else if (line.includes("\\") || line.split('"').length % 2 === 0) say("quotes must come in pairs, without backslashes.");
     else if (!m[4]) say("this would remove the whole item; name the setting to change.");
-    else if ([name, member].some((n) => /^mgmt\d*$/.test(n ?? ""))) say("this is the management connection.");
+    else if (named.some((n) => /^mgmt\d*$/.test(n))) say("this is the management connection.");
     else if (/[*{[]/.test(plain)) say("name one item at a time.");
-    else if ([name, member].some((n) => /^lag\d+$/.test(n ?? ""))) say("a port bundle usually leads to the rest of the network; change it on site.");
-    else if (hasPort(target.uplinkPorts, member ?? (m[2] === "interface" ? name : ""))) say(UPLINK);
+    else if (named.some((n) => /^lag\d+$/.test(n))) say("a port bundle usually leads to the rest of the network; change it on site.");
+    else if (named.some((n) => hasPort(target.uplinkPorts, n))) say(UPLINK);
   });
   return bad;
 }

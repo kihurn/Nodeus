@@ -62,7 +62,7 @@ export class VrpSession {
   }
 
   error(cmd) {
-    return `${" ".repeat(this.prompt().length)}^\nError: Unrecognized command found at '^' position.${cmd ? "" : ""}`;
+    return `${" ".repeat(this.prompt().length)}^\nError: Unrecognized command found at '^' position.`;
   }
 
   run(cmd) {

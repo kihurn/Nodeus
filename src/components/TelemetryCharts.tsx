@@ -100,7 +100,7 @@ export function CampusLatencyAreaChart({
   const padLeft = compact ? 34 : 42;
   const padRight = compact ? 10 : 16;
   const padTop = compact ? 16 : 18;
-  const padBottom = compact ? 26 : 26;
+  const padBottom = 26;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 

@@ -22,6 +22,7 @@ const vrp = (...c: string[]) => checkChange({ vendor: "huawei_vrp", uplinkPorts:
 it("allows ordinary port changes", () => {
   assert.deepEqual(srl('set / interface ethernet-1/2 description "printer room"', "delete / interface ethernet-1/2 description"), []);
   assert.deepEqual(srl("set / interface ethernet-1/10 admin-state disable"), []); // 1/10 is not 1/1
+  assert.deepEqual(srl('set / interface ethernet-1/2 description "goes near interface ethernet-1/1"'), []); // the word in a description is not a target
   assert.deepEqual(vrp("vlan batch 40", "interface GigabitEthernet0/0/2", "port default vlan 40", "undo shutdown", "quit"), []);
   assert.deepEqual(vrp("interface GigabitEthernet0/0/2", "description reset button room"), []); // words in a description are harmless
 });
@@ -40,6 +41,14 @@ it("refuses anything that could lock us out or restart the switch", () => {
     "bash rm -rf /",
     "set / interface ethernet-1/2 description a\nset / system name host-name x",
     "set / interface ethernet-1/2 description $(reboot) | tee x",
+    // the uplink named through a network-instance, hidden behind extra spaces or a description
+    "delete / network-instance default  interface ethernet-1/1.0",
+    "set / network-instance default description x interface ethernet-1/1.0",
+    "set /  interface  ethernet-1/1  admin-state disable",
+    'delete / network-instance default interface "ethernet-1/1.0"',
+    'delete / network-instance default interface "ethernet-1/1.0 "',
+    'set / interface ethernet-1/2 description "\\" " interface ethernet-1/1.0 description "x"',
+    'set / interface ethernet-1/2 description "x',
   ]) assert.ok(srl(bad).length > 0, bad);
   for (const bad of [
     "reboot", "reset saved-configuration", "undo vlan 99", "aaa", "local-user x privilege level 15",

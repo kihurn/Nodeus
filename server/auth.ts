@@ -260,8 +260,10 @@ export function getTotalUserCount(): number {
       | { count: number }
       | undefined;
     return row?.count ?? 0;
-  } catch {
-    return 0;
+  } catch (err) {
+    // Fail closed: a read error must not read as "no users" and unlock first-run bootstrap
+    console.error("[auth] could not count users; treating the install as already set up:", err);
+    return 1;
   }
 }
 

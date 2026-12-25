@@ -328,7 +328,8 @@ async function startServer() {
   app.use("/api/settings", settingsRateLimiter);
 
   // A whole site in one file is larger than anything else that is sent here
-  app.use(["/api/map/import", "/api/discovery/import"], express.json({ limit: "4mb" }));
+  // Authenticate before parsing a 4 MB body, so an anonymous caller cannot make the server read one.
+  app.use(["/api/map/import", "/api/discovery/import"], requireAuth, express.json({ limit: "4mb" }));
   app.use(express.json({ limit: "256kb" }));
 
   const workerUrl = (process.env.NODEUS_WORKER_URL || "").trim();
@@ -629,7 +630,7 @@ async function startServer() {
     }
   });
 
-  app.post("/api/security/sessions/revoke", requireAuth, (req: AuthedRequest, res) => {
+  app.post("/api/security/sessions/revoke", requireAuth, requireMfaForMutations, (req: AuthedRequest, res) => {
     const user = req.nodeusUser!;
     const sessionId =
       typeof (req.body as { sessionId?: unknown })?.sessionId === "string"
@@ -938,8 +939,8 @@ async function startServer() {
       res.redirect(302, "/campus-map/campus/index.html");
       return;
     }
-    if (subPath === "/campus" || subPath === "/3d") {
-      res.redirect(302, `/campus-map${subPath}/index.html`);
+    if (subPath === "/campus") {
+      res.redirect(302, "/campus-map/campus/index.html");
       return;
     }
     const found = resolveCampusAsset(subPath);
