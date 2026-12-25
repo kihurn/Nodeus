@@ -2,7 +2,7 @@
 """Turn data/sunway.json (from parse_deck.py) into a Containerlab topology of lab switches.
 
 Each switch keeps the deck's last two octets on the lab management network:
-172.16.16.135 -> 172.20.16.135. Every link becomes a trunk between two lab switches
+<site>.x.y -> 172.20.x.y. Every link becomes a trunk between two lab switches
 (Linux bridge with STP on, because the deck has redundant links). Lab only.
 Writes topology.clab.yml and data/mgmt-ips.txt (both not in Git).
 """

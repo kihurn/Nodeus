@@ -3,6 +3,9 @@
 # Note: Docker Desktop may require a commercial license for larger organizations,
 # and WSL2/macOS container NAT limits Layer-2 ARP/CDP/ICMP discovery.
 
+# Fixed, so the data volume does not depend on the name of the folder
+name: nodeus-app
+
 services:
   nodeus-gateway:
     build:
@@ -121,4 +124,6 @@ networks:
   # Restrict egress on the Linux host firewall (iptables/nftables) to approved RFC1918 CIDRs only.
   nodeus_mgmt_egress:
     driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: ${NODEUS_MGMT_BRIDGE:-br-nodeus-mgmt}
     internal: false

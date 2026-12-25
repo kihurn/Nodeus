@@ -56,10 +56,14 @@ export interface VerifyBackupResult {
   metadata: BackupMetadataHeader;
   integrityCheck: string;
   sha256: string;
+  /** The plain database, for a restore. */
+  db: Buffer;
 }
 
 export interface ExportKeyEscrowOptions {
   masterKey: string;
+  /** Without it, restored two-step login codes stop working. */
+  authSecret?: string;
   outPath: string;
   passphrase: string;
 }
@@ -67,6 +71,8 @@ export interface ExportKeyEscrowOptions {
 export interface VerifyKeyEscrowResult {
   ok: true;
   masterKey: string;
+  /** Missing in escrow files made before it was added. */
+  authSecret?: string;
   metadata: BackupMetadataHeader;
 }
 
@@ -370,6 +376,7 @@ export function verifyEncryptedBackup(options: {
       metadata,
       integrityCheck,
       sha256: metadata.sha256,
+      db: plaintext,
     };
   } finally {
     secureUnlink(tempSnap);
@@ -382,7 +389,7 @@ export function verifyEncryptedBackup(options: {
 }
 
 /**
- * Exports NODEUS_MASTER_KEY into a separate `.escrow` encrypted envelope.
+ * Exports NODEUS_MASTER_KEY and BETTER_AUTH_SECRET into a separate `.escrow` encrypted envelope.
  * Store separately from `.nbak` database backups (dual-custody).
  */
 export function exportKeyEscrow(options: ExportKeyEscrowOptions): CreateBackupResult {
@@ -401,6 +408,7 @@ export function exportKeyEscrow(options: ExportKeyEscrowOptions): CreateBackupRe
       type: "nodeus_master_key_escrow",
       exportedAt: new Date().toISOString(),
       masterKey: keyStr,
+      authSecret: options.authSecret?.trim() || undefined,
     }),
     "utf8",
   );
@@ -422,7 +430,7 @@ export function exportKeyEscrow(options: ExportKeyEscrowOptions): CreateBackupRe
     salt: crypto.randomBytes(SALT_BYTES).toString("base64"),
     iv: crypto.randomBytes(IV_BYTES).toString("base64"),
     custodyNote:
-      "SEPARATE CUSTODY: Stores encrypted NODEUS_MASTER_KEY only. Do NOT store alongside .nbak database backups.",
+      "SEPARATE CUSTODY: Stores encrypted NODEUS_MASTER_KEY and BETTER_AUTH_SECRET. Do NOT store alongside .nbak database backups.",
   };
 
   const sizeBytes = writeEnvelope(
@@ -463,6 +471,7 @@ export function verifyKeyEscrow(options: {
   const parsed = JSON.parse(plaintext.toString("utf8")) as {
     type?: string;
     masterKey?: string;
+    authSecret?: string;
   };
   if (parsed.type !== "nodeus_master_key_escrow" || !parsed.masterKey) {
     throw new Error("Invalid key escrow payload.");
@@ -470,6 +479,7 @@ export function verifyKeyEscrow(options: {
   return {
     ok: true,
     masterKey: parsed.masterKey,
+    authSecret: parsed.authSecret,
     metadata,
   };
 }

@@ -88,6 +88,35 @@ export function loadEnvFile(envPath: string): Record<string, string> {
   return parseEnvFile(fs.readFileSync(envPath, "utf8"));
 }
 
+/** Changes only the given keys; every other line, secrets included, stays as it is. */
+export function updateEnvFile(envPath: string, values: Record<string, string>): void {
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const [key, value] of Object.entries(values)) {
+    const at = lines.findIndex((line) => line.startsWith(`${key}=`));
+    if (at >= 0) lines[at] = `${key}=${value}`;
+    else lines.splice(lines.at(-1) === "" ? -1 : lines.length, 0, `${key}=${value}`);
+  }
+  const tmp = `${envPath}.tmp`;
+  fs.writeFileSync(tmp, lines.join("\n"), { mode: 0o600 });
+  fs.renameSync(tmp, envPath);
+}
+
+/** Moves an existing install to another port and keeps its secrets. */
+export function changePort(dir: string, port: number): void {
+  validatePort(port);
+  const configPath = path.join(dir, "nodeus.config.json");
+  updateEnvFile(path.join(dir, "nodeus.env"), {
+    BETTER_AUTH_URL: `http://localhost:${port}`,
+    NODEUS_PORT: String(port),
+  });
+  writeConfigFile(configPath, { ...loadConfigFile(configPath), port });
+}
+
+/** A flag that was not passed keeps its saved value; `--flag off` turns it off. */
+export function savedSwitch(flag: string | boolean | undefined, saved: boolean): boolean {
+  return flag === undefined ? saved : flag !== "off" && flag !== "false";
+}
+
 export function loadConfigFile(configPath: string): NodeusConfig {
   const defaults: NodeusConfig = {
     mode: "live",
@@ -200,11 +229,16 @@ export function runInit(options: InitOptions = {}): InitResult {
 
   if (fs.existsSync(envPath) && !force) {
     throw new Error(
-      `Refusing to overwrite existing ${envPath}. Re-run with --force to regenerate secrets.`,
+      `Refusing to overwrite existing ${envPath}. To change the port, use --port <n>. --force makes new secrets: saved switch logins and two-step login codes then stop working.`,
     );
   }
 
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+
+  // --force: without the old keys, the old database can never be read again
+  if (fs.existsSync(envPath)) {
+    fs.copyFileSync(envPath, `${envPath}.replaced-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+  }
 
   const betterAuthSecret = crypto.randomBytes(32).toString("base64");
   const masterKey = crypto.randomBytes(32).toString("base64");
@@ -363,7 +397,7 @@ export async function runDoctorChecks(dir?: string): Promise<DoctorCheckResult[]
           name: `Loopback port ${config.port}`,
           status: "warn",
           message: `127.0.0.1:${config.port} is already in use (may already be running Nodeus).`,
-          fix: "Run nodeus status to inspect, or choose another port with nodeus init --port <n>.",
+          fix: "Run nodeus status to inspect, or choose another port with nodeus init --port <n> (keeps your secrets).",
         },
   );
 
@@ -497,14 +531,14 @@ export async function runDoctorChecks(dir?: string): Promise<DoctorCheckResult[]
 
 function findComposeDir(): string {
   // The compiled CLI sits one level deeper (dist-cli/cli) than the source
-  const candidates = [process.cwd(), REPO_ROOT, path.dirname(REPO_ROOT)];
+  const candidates = [REPO_ROOT, path.dirname(REPO_ROOT)];
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, "docker-compose.yml"))) {
       return dir;
     }
   }
   throw new Error(
-    "Could not find docker-compose.yml in the current directory or Nodeus package root.",
+    `Could not find docker-compose.yml in ${REPO_ROOT}. Run npm link again from the Nodeus folder.`,
   );
 }
 
@@ -816,13 +850,15 @@ Usage:
   nodeus init [--mode live|demo] [--dir <path>] [--port <n>] [--force]
   nodeus doctor [--dir <path>]
   nodeus start [--dir <path>] [--bind-lan --domain <fqdn>] [--with-presidio] [--with-egress] [--foreground]
+      (options are remembered; turn one off with e.g. --with-egress off)
   nodeus stop [--dir <path>]
   nodeus status [--dir <path>]
   nodeus backup [--dir <path>] [--out <path>] [--passphrase-env <VAR>]
   nodeus key-escrow [--dir <path>] [--out <path>] [--passphrase-env <VAR>]
   nodeus restore-verify <archive> [--passphrase-env <VAR>]
+  nodeus restore <archive.nbak> [--escrow <file.escrow>] [--dir <path>] [--passphrase-env <VAR>] [--escrow-passphrase-env <VAR>] [--yes]
   nodeus upgrade [--dir <path>] [--passphrase-env <VAR>]
-  nodeus demo [--port <n>] [--dir <path>]
+  nodeus demo [--port <n>] [--stop] [--dir <path>]
   nodeus admin create [--dir <path>]
   nodeus admin reset-mfa --email <addr> [--dir <path>] [--confirm-host-recovery] [--reason <text>]
 `);
@@ -848,6 +884,11 @@ async function main(): Promise<void> {
       throw new Error(`Invalid --mode "${modeArg}". Expected "live" or "demo".`);
     }
     const portArg = getStringFlag(flags, "port");
+    if (portArg && !flags.force && !modeArg && fs.existsSync(envPath)) {
+      changePort(stateDir, Number(portArg));
+      console.log(`Port changed to ${portArg}; secrets kept. Run nodeus start to apply it.`);
+      return;
+    }
     const result = runInit({
       dir: stateDir,
       mode: modeArg === "demo" ? "demo" : "live",
@@ -880,15 +921,17 @@ async function main(): Promise<void> {
       throw new Error("Preflight checks failed. Fix [FAIL] items above before starting.");
     }
 
-    const bindLan = Boolean(flags["bind-lan"]);
-    const domainCheck = bindLan ? validateBindLanDomain(getStringFlag(flags, "domain")) : null;
+    const config = loadConfigFile(configPath);
+    const bindLan = savedSwitch(flags["bind-lan"], config.bindLanDomain !== null);
+    const domainCheck = bindLan
+      ? validateBindLanDomain(getStringFlag(flags, "domain") ?? config.bindLanDomain ?? undefined)
+      : null;
     if (domainCheck && !domainCheck.ok) {
       throw new Error(domainCheck.error);
     }
 
-    const config = loadConfigFile(configPath);
-    config.withPresidio = Boolean(flags["with-presidio"]);
-    config.withEgress = Boolean(flags["with-egress"]);
+    config.withPresidio = savedSwitch(flags["with-presidio"], config.withPresidio);
+    config.withEgress = savedSwitch(flags["with-egress"], config.withEgress);
     config.bindLanDomain = domainCheck?.ok ? domainCheck.domain : null;
     writeConfigFile(configPath, config);
 
@@ -930,7 +973,7 @@ async function main(): Promise<void> {
     const config = loadConfigFile(configPath);
     const boundUrl = config.bindLanDomain
       ? `https://${config.bindLanDomain}`
-      : `http://127.0.0.1:${config.port}`;
+      : `http://localhost:${config.port}`;
     console.log(`Nodeus Status (${stateDir})`);
     console.log(`  URL:      ${boundUrl}`);
     console.log(`  Mode:     ${config.mode}`);
@@ -980,7 +1023,12 @@ async function main(): Promise<void> {
     );
     const outPath = path.resolve(getStringFlag(flags, "out") || defaultOut);
     const passphrase = await resolvePassphrase(getStringFlag(flags, "passphrase-env"), true);
-    const result = exportKeyEscrow({ masterKey, outPath, passphrase });
+    const result = exportKeyEscrow({
+      masterKey,
+      authSecret: env.BETTER_AUTH_SECRET,
+      outPath,
+      passphrase,
+    });
     console.log(`Key escrow archive written: ${result.outPath}`);
     console.log(`  SHA256: ${result.sha256}`);
     console.log(
@@ -1008,12 +1056,89 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cmd === "restore") {
+    if (!sub) throw new Error("Usage: nodeus restore <archive.nbak> [--escrow <file.escrow>]");
+    if (!fs.existsSync(envPath)) {
+      throw new Error("Nodeus is not set up here yet. Run nodeus start once, then restore.");
+    }
+    // Open both files before anything is stopped or changed
+    console.log("Backup file:");
+    const backup = verifyEncryptedBackup({
+      archivePath: sub,
+      passphrase: await resolvePassphrase(getStringFlag(flags, "passphrase-env"), false),
+    });
+    const escrowPath = getStringFlag(flags, "escrow");
+    if (flags.escrow && !escrowPath) throw new Error("--escrow needs the path of the .escrow file.");
+    if (escrowPath) console.log("Key escrow file:");
+    const escrow = escrowPath
+      ? verifyKeyEscrow({
+          escrowPath,
+          passphrase: await resolvePassphrase(
+            getStringFlag(flags, "escrow-passphrase-env") ?? getStringFlag(flags, "passphrase-env"),
+            false,
+          ),
+        })
+      : null;
+
+    if (
+      !flags.yes &&
+      !(await confirmYes(
+        `Replace the current database with the backup from ${backup.metadata.createdAt}? Everything recorded since then goes. Type "yes": `,
+      ))
+    ) {
+      throw new Error("Nothing was restored (type yes, or pass --yes in a script).");
+    }
+
+    const runtime = requireRuntime();
+    const config = loadConfigFile(configPath);
+    const compose = (...subcommand: string[]) => {
+      const { args, env } = composeCall(config, envPath, subcommand);
+      return { args: [...runtime.baseArgs, ...args], env: { ...process.env, ...env } };
+    };
+    const start = () => {
+      const up = compose("up", "-d");
+      return spawnSync(runtime.bin, up.args, { stdio: "inherit", env: up.env }).status === 0;
+    };
+
+    const stop = compose("stop", "nodeus-gateway");
+    if (spawnSync(runtime.bin, stop.args, { stdio: "inherit", env: stop.env }).status !== 0) {
+      throw new Error("Could not stop Nodeus. Nothing was restored.");
+    }
+    const swap = compose("run", "--rm", "--no-deps", "-T", "nodeus-gateway", "node", "dist-server/server/ops/restore-db.js");
+    const swapped = spawnSync(runtime.bin, swap.args, {
+      input: backup.db,
+      stdio: ["pipe", "pipe", "inherit"],
+      env: swap.env,
+    });
+    if (swapped.status !== 0) {
+      start();
+      throw new Error("The backup could not be put in place. Nodeus was started again as it was.");
+    }
+    if (escrow) {
+      fs.copyFileSync(envPath, `${envPath}.before-restore`);
+      updateEnvFile(envPath, {
+        NODEUS_MASTER_KEY: escrow.masterKey,
+        ...(escrow.authSecret ? { BETTER_AUTH_SECRET: escrow.authSecret } : {}),
+      });
+    }
+    if (!start() || !(await waitForHealth(`http://127.0.0.1:${config.port}/api/health`))) {
+      throw new Error("The backup is in place, but Nodeus did not start. See nodeus status.");
+    }
+    console.log(`Restored the backup from ${backup.metadata.createdAt}. Nodeus is running.`);
+    console.log("  The database it replaced is kept in the data volume as nodeus.db.before-restore.");
+    if (escrow) console.log(`  The keys it replaced are in ${envPath}.before-restore.`);
+    if (escrow && !escrow.authSecret) {
+      console.log("  This escrow file is an old one without the login secret: two-step login may need a reset.");
+    }
+    return;
+  }
+
   if (cmd === "upgrade") {
     const runtime = requireRuntime();
     const config = loadConfigFile(configPath);
     const engine = runtime.bin === "docker" ? "docker" : "podman";
     const images = [config.gatewayImage, config.workerImage];
-    const previous = (image: string) => `${image.split(":")[0]}:previous`;
+    const previous = (image: string) => `${image.replace(/:[^:/]+$/, "")}:previous`;
     const tag = (from: string, to: string) => {
       if (spawnSync(engine, ["tag", from, to], { stdio: "inherit" }).status !== 0) {
         throw new Error(`Could not tag ${from} as ${to}. Nothing was changed.`);
@@ -1043,13 +1168,26 @@ async function main(): Promise<void> {
     const back = composeCall(config, envPath, ["up", "-d", "--no-build", "--force-recreate"]);
     runCompose(runtime, back.args, back.env, true);
     throw new Error(
-      `Upgrade rolled back. The database was not restored; if it was changed, use ${bak.outPath}.`,
+      `Upgrade rolled back. The database was not restored; if it was changed, run: nodeus restore "${bak.outPath}"`,
     );
   }
 
   if (cmd === "demo") {
     const runtime = detectComposeRuntime();
     if (!runtime) throw new Error("No container runtime found.");
+    if (flags.stop) {
+      const demoEnv = path.join(stateDir, "demo-env", "nodeus.env");
+      const args = buildComposeArgs({
+        composeDir: findComposeDir(),
+        envPath: demoEnv,
+        demo: true,
+        subcommandArgs: ["-p", "nodeus-demo", "down"],
+      });
+      if (runCompose(runtime, args, { NODEUS_ENV_FILE: demoEnv }) !== 0) {
+        throw new Error("The demo could not be stopped.");
+      }
+      return;
+    }
     const portArg = getStringFlag(flags, "port");
     const demoPort = validatePort(portArg ? Number.parseInt(portArg, 10) : 3001);
     const demoDir = path.join(stateDir, "demo-env");
@@ -1075,7 +1213,7 @@ async function main(): Promise<void> {
       true,
     );
     if (code !== 0) throw new Error(`Demo compose exited with code ${code}.`);
-    console.log(`Isolated Nodeus demo running at http://127.0.0.1:${demoPort} (ephemeral tmpfs, live volume untouched).`);
+    console.log(`Isolated Nodeus demo running at http://localhost:${demoPort} (ephemeral tmpfs, live volume untouched).`);
     return;
   }
 

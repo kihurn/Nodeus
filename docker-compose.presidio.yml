@@ -5,6 +5,7 @@
 services:
   nodeus-gateway:
     environment:
+      PRESIDIO_ENABLED: "true"
       PRESIDIO_ANALYZER_URL: http://presidio-analyzer:3000
       PRESIDIO_ANONYMIZER_URL: http://presidio-anonymizer:3000
 

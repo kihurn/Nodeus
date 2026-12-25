@@ -45,6 +45,7 @@ x-netbox-volumes: &netbox-volumes
 
 services:
   netbox:
+    restart: unless-stopped
     image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7-5.1.2}
     depends_on: [postgres, redis, redis-cache]
     environment: *netbox-env
@@ -63,6 +64,7 @@ services:
       interval: 15s
     volumes: *netbox-volumes
   netbox-worker:
+    restart: unless-stopped
     image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:-v4.7-5.1.2}
     depends_on:
       netbox:
@@ -79,6 +81,7 @@ services:
     volumes: *netbox-volumes
 
   postgres:
+    restart: unless-stopped
     image: docker.io/postgres:18-alpine
     mem_limit: ${NETBOX_DB_MEM:-512m}
     environment:
@@ -95,6 +98,7 @@ services:
       - netbox-postgres:/var/lib/postgresql
 
   redis:
+    restart: unless-stopped
     image: docker.io/valkey/valkey:9.1-alpine
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?}
@@ -109,6 +113,7 @@ services:
     volumes:
       - netbox-redis-data:/data
   redis-cache:
+    restart: unless-stopped
     image: docker.io/valkey/valkey:9.1-alpine
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?}

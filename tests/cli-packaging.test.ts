@@ -7,10 +7,14 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import Database from "better-sqlite3";
+import { restoreDb } from "../server/ops/restore-db.js";
 import {
+  changePort,
+  loadConfigFile,
   loadEnvFile,
   parseCliArgs,
   runInit,
+  savedSwitch,
   validateBindLanDomain,
 } from "../cli/nodeus.js";
 import {
@@ -196,6 +200,20 @@ describe("1. nodeus init & CLI Flag Hardening", () => {
     assert.throws(() => runInit({ dir: dirA, mode: "live" }), /Refusing to overwrite/);
     const forced = runInit({ dir: dirA, mode: "live", force: true });
     assert.ok(fs.existsSync(forced.envPath));
+    const kept = fs.readdirSync(dirA).filter((f) => f.startsWith("nodeus.env.replaced-"));
+    assert.deepEqual(kept.map((f) => loadEnvFile(path.join(dirA, f))), [envA], "the old keys are kept");
+  });
+
+  it("changes the port without touching the secrets, and remembers start options", () => {
+    const dir = makeTempDir("nodeus-port-");
+    const { envPath, configPath } = runInit({ dir, port: 3000 });
+    const before = loadEnvFile(envPath);
+    changePort(dir, 3100);
+    assert.deepEqual(loadEnvFile(envPath), { ...before, BETTER_AUTH_URL: "http://localhost:3100", NODEUS_PORT: "3100" });
+    assert.equal(loadConfigFile(configPath).port, 3100);
+    assert.throws(() => changePort(dir, Number("abc")), /Invalid port/);
+    assert.deepEqual([undefined, true, "off", "false"].map((f) => savedSwitch(f, true)), [true, true, false, false]);
+    assert.equal(savedSwitch(undefined, false), false);
   });
 
   it("never prints generated secrets to stdout and blocks --passphrase CLI flag", () => {
@@ -313,16 +331,47 @@ describe("3. WAL-Safe Encrypted Backups (.nbak) & Separate Key Escrow (.escrow)"
     }
   });
 
+  it("puts a backup back and keeps the database it replaced, even a damaged one", async () => {
+    const dir = makeTempDir("nodeus-restore-test-");
+    const dbPath = path.join(dir, "live.db");
+    const archivePath = path.join(dir, "b.nbak");
+    const passphrase = "Correct-Horse-Battery-Staple-99!";
+    createSyntheticAuthAndAuditDb(dbPath);
+    await createEncryptedBackup({ dbPath, outPath: archivePath, passphrase });
+    const later = new Database(dbPath);
+    later.prepare(`INSERT INTO sample_devices (id, hostname) VALUES ('d-2', 'added-later')`).run();
+    later.close();
+
+    const { db: bytes } = verifyEncryptedBackup({ archivePath, passphrase });
+    const names = (file: string) => {
+      const db = new Database(file);
+      const rows = db.prepare(`SELECT hostname FROM sample_devices ORDER BY id`).pluck().all();
+      db.close();
+      return rows;
+    };
+    const { keptAs } = restoreDb(dbPath, bytes);
+    assert.deepEqual(names(dbPath), ["hq-f1-core-01"]);
+    assert.deepEqual(names(keptAs!), ["hq-f1-core-01", "added-later"]);
+
+    assert.throws(() => restoreDb(dbPath, Buffer.from("not a database at all")));
+    assert.deepEqual(names(dbPath), ["hq-f1-core-01"], "a bad file must not replace anything");
+    fs.writeFileSync(dbPath, "broken");
+    restoreDb(dbPath, bytes);
+    assert.deepEqual(names(dbPath), ["hq-f1-core-01"]);
+  });
+
   it("exports and verifies NODEUS_MASTER_KEY in separate .escrow envelope", () => {
     const dir = makeTempDir("nodeus-escrow-test-");
     const escrowPath = path.join(dir, "master.escrow");
     const masterKey = crypto.randomBytes(32).toString("base64");
     const passphrase = "Escrow-Passphrase-Long-42!";
 
-    exportKeyEscrow({ masterKey, outPath: escrowPath, passphrase });
+    const authSecret = crypto.randomBytes(32).toString("base64");
+    exportKeyEscrow({ masterKey, authSecret, outPath: escrowPath, passphrase });
     const ok = verifyKeyEscrow({ escrowPath, passphrase });
     assert.equal(ok.ok, true);
     assert.equal(ok.masterKey, masterKey);
+    assert.equal(ok.authSecret, authSecret);
 
     assert.throws(
       () => verifyKeyEscrow({ escrowPath, passphrase: "Wrong-Escrow-Passphrase-99!" }),

@@ -17,7 +17,7 @@ PASSKEY_RP_ID=localhost
 EOF
 fi
 set -a; . ./.env; set +a
-export NODEUS_ENV_FILE="$ENV"
+export NODEUS_ENV_FILE="$ENV" NODEUS_MGMT_BRIDGE=br-nodeus-lab
 export NETBOX_URL=http://172.20.20.50:8080 OXIDIZED_URL=http://172.20.20.60:8888
 export NETBOX_TOKEN="nbt_${NETBOX_SUPERUSER_API_KEY}.${NETBOX_SUPERUSER_API_TOKEN}"
 exec docker compose -p nodeus-lab --env-file "$ENV" -f docker-compose.yml -f lab/nodeus.yml "$@"

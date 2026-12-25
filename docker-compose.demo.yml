@@ -15,3 +15,8 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
       - /app/data:rw,noexec,nosuid,nodev,size=128m,uid=10001,gid=10001
+
+networks:
+  nodeus_mgmt_egress:
+    driver_opts:
+      com.docker.network.bridge.name: br-nodeus-demo
